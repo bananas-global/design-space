@@ -6,6 +6,20 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## 0.14.2 (2026-12-17)
+
+**Patch.** Correção em `daysBetween`; nenhum contrato muda.
+
+### Corrigido
+
+- **`daysBetween` não erra mais um dia ao cruzar uma mudança de horário.** Entre
+  duas datas sem horário a conta dividia o tempo decorrido por 24 horas, e onde
+  existe horário de verão um dia do ano tem 23 horas: de `2026-03-01` a
+  `2026-04-01` saíam 30 dias em vez de 31 num navegador em Lisboa ou Nova York, e
+  de `2018-11-04` a `2018-11-05` saía 0 em São Paulo. Agora a diferença entre
+  datas sem horário é de calendário, igual em qualquer fuso. Quando alguma das
+  duas traz horário, continua valendo o tempo decorrido.
+
 ## 0.14.1 (2026-11-18)
 
 **Patch.** Correção na descrição do PR; nenhum contrato muda.

@@ -48,9 +48,38 @@ export function ageInYears(birthDate: string, reference: string): number {
   return age;
 }
 
-/** Diferença em dias completos entre duas datas, positiva quando `to` é depois. */
+const DAY_MS = 86_400_000;
+const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * Diferença em dias completos entre duas datas, positiva quando `to` é depois.
+ *
+ * Entre duas datas sem horário a conta é de **calendário**, não de tempo
+ * decorrido. Onde existe horário de verão, de uma meia-noite local à seguinte
+ * passam 23 ou 25 horas uma vez por ano, e dividir o intervalo por 24 horas
+ * perde ou ganha um dia — o mesmo erro de um dia que este módulo existe para
+ * evitar, e invisível num CI que roda em UTC.
+ *
+ * Quando alguma das duas traz horário, o que se mede são instantes, e vale o
+ * tempo decorrido.
+ */
 export function daysBetween(from: string, to: string): number {
+  const startDay = calendarDay(from);
+  const endDay = calendarDay(to);
+  if (startDay !== undefined && endDay !== undefined) return endDay - startDay;
+
   const start = parseIsoDate(from);
   const end = parseIsoDate(to);
-  return Math.floor((end.getTime() - start.getTime()) / 86_400_000);
+  return Math.floor((end.getTime() - start.getTime()) / DAY_MS);
+}
+
+/**
+ * Número do dia de uma data sem horário, ou `undefined` quando a string traz
+ * horário. Lê os campos da própria string: passar pelo `Date` local falha no dia
+ * em que a meia-noite não existe.
+ */
+function calendarDay(iso: string): number | undefined {
+  const match = DATE_ONLY.exec(iso);
+  if (!match) return undefined;
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])) / DAY_MS;
 }

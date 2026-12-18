@@ -4,6 +4,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DesignSpace } from "./shell/DesignSpace.js";
 import { DEFAULT_LABELS } from "./shell/labels.js";
+import { TIP_DELAY } from "./shell/Tip.js";
 import { FRAME_PARAM } from "./frame/index.js";
 import type {
   ComponentPreviewProps,
@@ -237,15 +238,16 @@ describe("chrome", () => {
       // O rótulo continua no DOM das duas: é o nome acessível da aba.
       expect(label.textContent).toBe(tab.textContent);
       const selected = tab.getAttribute("aria-selected") === "true";
-      expect(tab.getAttribute("title")).toBe(selected ? null : label.textContent);
+      expect(tab.getAttribute("data-ds-tip")).toBe(selected ? null : label.textContent);
+      expect(tab.hasAttribute("title")).toBe(false);
     }
     expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "true", "false"]);
 
     // Trocar de aba troca qual das duas mostra o rótulo.
     await click(button(container, DEFAULT_LABELS.sidebar.componentsTab));
     const [screensTab, componentsTab] = [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar .ds-tab")];
-    expect(screensTab!.getAttribute("title")).toBe(DEFAULT_LABELS.sidebar.screensTab);
-    expect(componentsTab!.hasAttribute("title")).toBe(false);
+    expect(screensTab!.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.sidebar.screensTab);
+    expect(componentsTab!.hasAttribute("data-ds-tip")).toBe(false);
   });
 
   it("as setas levam à aba fechada, nas duas barras, e o painel de cada uma aponta para a aba aberta", async () => {
@@ -480,7 +482,7 @@ describe("chrome", () => {
         "/requests?scenario=queue&persona=requester&network=slow&viewport=mobile&appearance=dark&zoom=75&tab=info",
       );
       const openFrame = button(container, DEFAULT_LABELS.topbar.openFrame);
-      expect(openFrame.title).toBe(DEFAULT_LABELS.topbar.openFrame);
+      expect(openFrame.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.openFrame);
 
       await click(openFrame);
       expect(open).toHaveBeenCalledWith(
@@ -629,6 +631,132 @@ describe("chrome", () => {
       vi.useRealTimers();
       vi.restoreAllMocks();
     }
+  });
+
+  describe("dica dos botões de ícone", () => {
+    const over = (element: Element) =>
+      act(async () => {
+        element.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+      });
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
+    const shown = (container: HTMLElement) => container.querySelector(".ds-tip");
+
+    it("nenhum botão de ícone usa a dica do navegador: o texto vai em `data-ds-tip`, igual ao nome", async () => {
+      const container = await mount("/orders", flowDefinition());
+      const iconOnly = [...container.querySelectorAll(".ds-btn--icon, .ds-tab:not([aria-selected='true'])")];
+      expect(iconOnly.length).toBeGreaterThan(12);
+      for (const item of iconOnly) {
+        expect(item.hasAttribute("title"), item.outerHTML).toBe(false);
+        const text = item.getAttribute("data-ds-tip");
+        expect(text, item.outerHTML).toBeTruthy();
+        if (item.hasAttribute("aria-label")) expect(item.getAttribute("aria-label")).toBe(text);
+      }
+    });
+
+    it("espera antes da primeira, mostra a do vizinho na hora e fecha ao sair", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const mobile = button(container, DEFAULT_LABELS.viewport.mobile!);
+        const tablet = button(container, DEFAULT_LABELS.viewport.tablet!);
+
+        await over(mobile);
+        await wait(TIP_DELAY - 1);
+        expect(shown(container)).toBeNull();
+        await wait(1);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.mobile);
+        // Só visual: o nome do botão já diz o mesmo ao leitor de tela.
+        expect(shown(container)!.getAttribute("aria-hidden")).toBe("true");
+        expect(shown(container)!.hasAttribute("data-instant")).toBe(false);
+
+        // O vizinho, com uma dica à vista: na hora e sem animação.
+        await over(tablet);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.tablet);
+        expect(shown(container)!.hasAttribute("data-instant")).toBe(true);
+
+        // Fora de qualquer botão com dica, fecha.
+        await over(container.querySelector(".ds-topbar__name")!);
+        expect(shown(container)).toBeNull();
+
+        // Depois de um tempo sem dica, volta a esperar.
+        await wait(1000);
+        await over(mobile);
+        expect(shown(container)).toBeNull();
+        await wait(TIP_DELAY);
+        expect(shown(container)).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("clicar fecha, e o texto novo do botão aparece como resposta ao clique", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const t = DEFAULT_LABELS.topbar;
+        const theme = button(container, t.darkMode);
+        await over(theme);
+        await wait(TIP_DELAY);
+        expect(shown(container)!.textContent).toBe(t.darkMode);
+
+        await act(async () => {
+          theme.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        });
+        expect(shown(container)).toBeNull();
+        await click(theme);
+        // O observador do atributo roda numa microtarefa.
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(shown(container)!.textContent).toBe(t.lightMode);
+
+        // Um botão cujo texto não muda continua fechado depois do clique.
+        const mobile = button(container, DEFAULT_LABELS.viewport.mobile!);
+        await over(mobile);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.mobile);
+        await act(async () => {
+          mobile.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        });
+        await click(mobile);
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(shown(container)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("com o foco do teclado aparece na hora, e Esc fecha", async () => {
+      const container = await mount("/requests?scenario=queue");
+      const rotate = button(container, DEFAULT_LABELS.topbar.zoomIn);
+      await act(async () => rotate.focus());
+      expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.topbar.zoomIn);
+      await act(async () => {
+        rotate.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(shown(container)).toBeNull();
+
+      await act(async () => rotate.focus());
+      await act(async () => rotate.blur());
+      expect(shown(container)).toBeNull();
+    });
+
+    it("no toque não há dica", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const touch = new MouseEvent("pointerover", { bubbles: true });
+        Object.defineProperty(touch, "pointerType", { value: "touch" });
+        await act(async () => {
+          button(container, DEFAULT_LABELS.viewport.mobile!).dispatchEvent(touch);
+        });
+        await wait(TIP_DELAY * 2);
+        expect(shown(container)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 
   it("segue o sistema por padrão e lembra a troca de tema", async () => {
@@ -1048,7 +1176,9 @@ describe("fluxos e controles", () => {
 
     const panel = container.querySelector(".ds-panel")!;
     expect(panel.textContent).not.toContain("Rows of the table.");
-    expect(table.querySelector(".ds-vcard__head")!.getAttribute("title")).toBe("Order table — Rows of the table.");
+    // A nota fica no título, não no cabeçalho inteiro: não aparece junto com a dica do botão ao lado.
+    expect(table.querySelector(".ds-vcard__title")!.getAttribute("title")).toBe("Order table — Rows of the table.");
+    expect(table.querySelector(".ds-vcard__head")!.hasAttribute("title")).toBe(false);
 
     // Botão só de ícone: o nome acessível vem do aria-label, sem texto visível.
     const link = table.querySelector<HTMLButtonElement>(".ds-vcard__link")!;

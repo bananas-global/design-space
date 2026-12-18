@@ -16,6 +16,7 @@ import type { ChromeTheme, ViewportSetting } from "../types/index.js";
 import { ENGINE_PACKAGE, ENGINE_VERSION } from "../version.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
+import { tip } from "./Tip.js";
 
 /** Presets na ordem da barra. `custom` só existe por URL. */
 const PRESETS: { id: string; icon: IconName }[] = [
@@ -132,8 +133,7 @@ export function Topbar({
                 type="button"
                 className="ds-btn ds-btn--icon"
                 aria-pressed={viewportId === preset.id}
-                aria-label={label}
-                title={label}
+                {...tip(label)}
                 onClick={() => onViewport(preset.id)}
               >
                 <Icon name={preset.icon} />
@@ -144,8 +144,7 @@ export function Topbar({
             type="button"
             className="ds-btn ds-btn--icon"
             aria-pressed={rotated}
-            aria-label={t.rotate}
-            title={t.rotate}
+            {...tip(t.rotate)}
             disabled={!canRotate}
             onClick={onRotate}
           >
@@ -157,8 +156,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--icon"
-            aria-label={t.zoomOut}
-            title={t.zoomOut}
+            {...tip(t.zoomOut)}
             disabled={zoom <= ZOOM_MIN}
             onClick={() => onZoom(nextZoom(zoom, -1))}
           >
@@ -167,8 +165,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--zoom"
-            aria-label={t.zoomReset}
-            title={t.zoomReset}
+            {...tip(t.zoomReset)}
             onClick={() => onZoom(ZOOM_DEFAULT)}
           >
             {t.zoomValue(zoom)}
@@ -176,8 +173,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--icon"
-            aria-label={t.zoomIn}
-            title={t.zoomIn}
+            {...tip(t.zoomIn)}
             disabled={zoom >= ZOOM_MAX}
             onClick={() => onZoom(nextZoom(zoom, 1))}
           >
@@ -189,8 +185,7 @@ export function Topbar({
           type="button"
           className="ds-btn ds-btn--icon"
           aria-pressed={highlight}
-          aria-label={t.highlight}
-          title={t.highlight}
+          {...tip(t.highlight)}
           onClick={onHighlight}
         >
           <Icon name="components" />
@@ -199,8 +194,7 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={t.cleanReview}
-          title={t.cleanReview}
+          {...tip(t.cleanReview)}
           onClick={onCleanReview}
         >
           <Icon name="fullscreen" />
@@ -208,8 +202,7 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={t.openFrame}
-          title={t.openFrame}
+          {...tip(t.openFrame)}
           onClick={onOpenFrame}
         >
           <Icon name="external" />
@@ -220,8 +213,7 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={copyLabel}
-          title={copyLabel}
+          {...tip(copyLabel)}
           onClick={copyLink}
         >
           <span key={copyIcon} className="ds-swap" data-animate={swapped ? "" : undefined}>
@@ -231,8 +223,7 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={theme === "dark" ? t.lightMode : t.darkMode}
-          title={theme === "dark" ? t.lightMode : t.darkMode}
+          {...tip(theme === "dark" ? t.lightMode : t.darkMode)}
           onClick={() => {
             setSwapped(true);
             onToggleTheme();
@@ -283,8 +274,7 @@ function DiagnosticsIndicator({ issues }: { issues: ValidationIssue[] }) {
         className="ds-btn ds-diagnostics__trigger"
         data-level={errors > 0 ? "error" : "warning"}
         aria-expanded={open}
-        aria-label={summary}
-        title={summary}
+        {...tip(summary)}
         onClick={() => setOpen((value) => !value)}
       >
         <Icon name="alert" />

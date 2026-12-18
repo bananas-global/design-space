@@ -1342,6 +1342,30 @@
   left: 0;
 }
 
+/* ---------------------------------------------------------------- dica */
+
+/* A dica de um botão só com ícone: uma por vez, para o chrome inteiro,
+   posicionada pela raiz junto do botão (ver `Tip.tsx`). Invertida — fundo na
+   cor do texto —, para se soltar de qualquer superfície do chrome. */
+.ds-tip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 30;
+  max-width: 260px;
+  padding: 4px 8px;
+  overflow: hidden;
+  border-radius: calc(var(--ds-radius) - 2px);
+  background: var(--ds-fg);
+  color: var(--ds-bg);
+  font-size: var(--ds-fs-sm);
+  font-weight: 500;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* O ícone que troca dentro de um botão (copiar vira confirmado, sol vira lua)
    vai num invólucro próprio, para a troca poder ser animada. */
 .ds-swap {
@@ -1469,6 +1493,21 @@
     .ds-diagnostics__popover {
       opacity: 0;
       transform: translateY(-4px) scale(0.97);
+    }
+  }
+
+  /* Dica: a primeira cresce a partir do botão; a do vizinho, com uma já à
+     vista ou recém-fechada, aparece na hora. */
+  .ds-tip {
+    transition:
+      opacity 125ms var(--ds-ease-out),
+      transform 125ms var(--ds-ease-out);
+  }
+
+  @starting-style {
+    .ds-tip:not([data-instant]) {
+      opacity: 0;
+      transform: scale(0.97);
     }
   }
 

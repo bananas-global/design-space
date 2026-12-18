@@ -353,6 +353,16 @@ describe("fronteira visual", () => {
     expect(ruleBody(marked[0]!)).toContain("background: var(--ds-tint-hover)");
   });
 
+  it("a dica é invertida, não recebe ponteiro, e só a primeira se anima", () => {
+    const tip = ruleBody(".ds-tip");
+    expect(tip).toContain("position: fixed");
+    expect(tip).toContain("background: var(--ds-fg)");
+    expect(tip).toContain("color: var(--ds-bg)");
+    expect(tip).toContain("pointer-events: none");
+    // A do vizinho, com uma já à vista, não tem estilo de entrada.
+    expect(css).toMatch(/@starting-style \{\s*\.ds-tip:not\(\[data-instant\]\) \{/);
+  });
+
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {
     const key = ruleBody(".ds-kbd");
     expect(key).toContain("border: 1px solid var(--ds-tint)");

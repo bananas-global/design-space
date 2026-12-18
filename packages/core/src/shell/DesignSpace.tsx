@@ -32,6 +32,7 @@ import { Panel } from "./Panel.js";
 import { Canvas } from "./Canvas.js";
 import { FrameView } from "./FrameView.js";
 import { LabelsContext, resolveLabels, useLabels } from "./labels.js";
+import { tip, useTips } from "./Tip.js";
 import {
   STORAGE_KEYS,
   storedTheme,
@@ -226,6 +227,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   const panelTab: PanelTab = controls.panelTab ?? "variations";
   const zoom = controls.zoom ?? 100;
   const [effectiveZoom, setEffectiveZoom] = useState(zoom);
+  const tips = useTips();
 
   return (
     <div
@@ -234,6 +236,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       data-chrome={controls.chrome ? "visible" : "hidden"}
       data-resizing={resizing ? "true" : undefined}
       data-viewport={viewport.id}
+      {...tips.handlers}
     >
       {controls.chrome && (
         <Topbar
@@ -323,13 +326,13 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
         <button
           type="button"
           className="ds-restore"
-          aria-label={labels.shell.restoreChrome}
-          title={labels.shell.restoreChrome}
+          {...tip(labels.shell.restoreChrome)}
           onClick={toggleChrome}
         >
           <span className="ds-restore__dot" aria-hidden="true" />
         </button>
       )}
+      {tips.element}
     </div>
   );
 }

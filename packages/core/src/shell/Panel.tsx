@@ -38,6 +38,7 @@ import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
 import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
+import { TIP_ATTRIBUTE, tip } from "./Tip.js";
 
 export type PanelProps = {
   registry: Registry;
@@ -124,7 +125,7 @@ export function Panel(props: PanelProps) {
           aria-selected={tab === "variations"}
           aria-controls={bodyId}
           tabIndex={tab === "variations" ? 0 : -1}
-          title={tab === "variations" ? undefined : labels.variationsTab}
+          {...{ [TIP_ATTRIBUTE]: tab === "variations" ? undefined : labels.variationsTab }}
           onClick={() => onTab("variations")}
         >
           <Icon name="variations" />
@@ -138,7 +139,7 @@ export function Panel(props: PanelProps) {
           aria-selected={tab === "info"}
           aria-controls={bodyId}
           tabIndex={tab === "info" ? 0 : -1}
-          title={tab === "info" ? undefined : labels.infoTab}
+          {...{ [TIP_ATTRIBUTE]: tab === "info" ? undefined : labels.infoTab }}
           onClick={() => onTab("info")}
         >
           <Icon name="info" />
@@ -381,7 +382,9 @@ function Variations({
  * linha só e, embaixo, os selects. Sem moldura — a caixa aqui é o select. No
  * cabeçalho, à direita, cabem uma ação em texto, que age sobre os campos da
  * seção, e uma seta discreta para o componente no catálogo. A nota do grupo
- * fica no `title` do cabeçalho — contexto sob demanda, sem ocupar o painel.
+ * fica no `title` do título — contexto sob demanda, sem ocupar o painel. Fica
+ * no título, e não no cabeçalho inteiro, para não aparecer junto com a dica
+ * dos botões ao lado.
  */
 function Card({
   title,
@@ -398,8 +401,12 @@ function Card({
 }) {
   return (
     <section className="ds-vcard" data-ds-filter-group>
-      <header className="ds-vcard__head" title={hint ? `${title} — ${hint}` : title}>
-        <h3 className="ds-vcard__title ds-section__title" data-ds-filter-title>
+      <header className="ds-vcard__head">
+        <h3
+          className="ds-vcard__title ds-section__title"
+          data-ds-filter-title
+          title={hint ? `${title} — ${hint}` : title}
+        >
           {title}
         </h3>
         {action && (
@@ -418,8 +425,7 @@ function Card({
           <button
             type="button"
             className="ds-btn ds-btn--icon ds-vcard__link"
-            aria-label={link.label}
-            title={link.label}
+            {...tip(link.label)}
             onClick={link.onOpen}
           >
             <Icon name="arrow-up-right" size={14} />

@@ -9,6 +9,7 @@
 
 import type { RefObject } from "react";
 import { Icon } from "./icons.js";
+import { tip } from "./Tip.js";
 
 export type SearchFieldProps = {
   inputRef: RefObject<HTMLInputElement | null>;
@@ -55,8 +56,7 @@ export function SearchField({
         <button
           type="button"
           className="ds-btn ds-btn--icon ds-search__clear"
-          aria-label={clearLabel}
-          title={clearLabel}
+          {...tip(clearLabel)}
           onClick={() => {
             onChange("");
             inputRef.current?.focus();

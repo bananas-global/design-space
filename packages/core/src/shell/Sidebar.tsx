@@ -18,6 +18,7 @@ import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
 import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
+import { TIP_ATTRIBUTE } from "./Tip.js";
 
 type SidebarTab = "screens" | "components";
 
@@ -343,7 +344,7 @@ function TabButton({
       aria-selected={selected}
       aria-controls={controls}
       tabIndex={selected ? 0 : -1}
-      title={selected ? undefined : label}
+      {...{ [TIP_ATTRIBUTE]: selected ? undefined : label }}
       onClick={onSelect}
     >
       <Icon name={icon} />

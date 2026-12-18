@@ -36,6 +36,19 @@ Continua preto e branco, claro e escuro.
   "Ajustar" e na revisão limpa não aparece. O texto vem de
   `labels.shell.frameSize`.
 
+- **Dica própria nos botões só com ícone**, no lugar da dica do navegador
+  (`title`), que demorava cerca de um segundo e tinha o desenho do sistema. Uma
+  dica só para o chrome inteiro, invertida, junto do botão: espera 400ms sob o
+  ponteiro; com uma já à vista ou recém-fechada, a do vizinho aparece na hora;
+  com o foco do teclado, na hora. Clicar fecha, e se o clique mudou o texto do
+  botão — "Copiar link" vira "Link copiado" — o texto novo aparece. Esc e a
+  roda do mouse fecham; no toque não há dica. O texto é o mesmo do nome
+  acessível, então a dica é só visual. Vale para os botões da barra, a aba
+  fechada, a seta para o catálogo, o botão de limpar e o de voltar da revisão
+  limpa. As dicas descritivas — nota de um grupo, `description` de um controle,
+  nome inteiro de um grupo cortado — continuam no `title`; a nota do grupo
+  passa do cabeçalho da seção para o título dela.
+
 ### Alterado
 
 - **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão

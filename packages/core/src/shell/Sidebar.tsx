@@ -136,7 +136,8 @@ export function Sidebar({
         />
       </div>
 
-      <div className="ds-sidebar__list ds-scroll" role="tabpanel">
+      {/* `data-searching`: durante a busca a lista muda a cada tecla, e o CSS não a anima. */}
+      <div className="ds-sidebar__list ds-scroll" role="tabpanel" data-searching={searching ? "true" : undefined}>
         {currentTab === "screens" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>

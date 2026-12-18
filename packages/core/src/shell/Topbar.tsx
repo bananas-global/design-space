@@ -76,6 +76,9 @@ export function Topbar({
   const labels = useLabels();
   const t = labels.topbar;
   const [copied, setCopied] = useState(false);
+  // A troca de ícone de um botão só se anima depois de um clique: na carga da
+  // página o ícone já está no lugar.
+  const [swapped, setSwapped] = useState(false);
   // Girar só faz sentido em aparelho: monitor e "Ajustar" não têm retrato.
   const canRotate = (viewportId === "mobile" || viewportId === "tablet") && Boolean(viewport.width && viewport.height);
 
@@ -87,6 +90,7 @@ export function Topbar({
       // entrega o texto selecionável em vez de falhar calado.
       window.prompt(t.copyPrompt, linkUrl);
     }
+    setSwapped(true);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
@@ -207,16 +211,23 @@ export function Topbar({
           title={copied ? t.copied : t.copyLink}
           onClick={copyLink}
         >
-          <Icon name={copied ? "check" : "link"} />
+          <span key={copied ? "check" : "link"} className="ds-swap" data-animate={swapped ? "" : undefined}>
+            <Icon name={copied ? "check" : "link"} />
+          </span>
         </button>
         <button
           type="button"
           className="ds-btn ds-btn--icon"
           aria-label={theme === "dark" ? t.lightMode : t.darkMode}
           title={theme === "dark" ? t.lightMode : t.darkMode}
-          onClick={onToggleTheme}
+          onClick={() => {
+            setSwapped(true);
+            onToggleTheme();
+          }}
         >
-          <Icon name={theme === "dark" ? "sun" : "moon"} />
+          <span key={theme} className="ds-swap" data-animate={swapped ? "" : undefined}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </span>
         </button>
         {issues.length > 0 && <DiagnosticsIndicator issues={issues} />}
       </div>

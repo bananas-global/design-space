@@ -437,6 +437,34 @@ describe("chrome", () => {
     expect(button(mobile, DEFAULT_LABELS.topbar.rotate).disabled).toBe(false);
   });
 
+  it("a lista sabe que está em busca, para não se mover a cada tecla", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const list = () => container.querySelector(".ds-sidebar__list")!;
+    expect(list().hasAttribute("data-searching")).toBe(false);
+
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    await act(async () => setInputValue(input, "button"));
+    expect(list().getAttribute("data-searching")).toBe("true");
+
+    await act(async () => setInputValue(input, ""));
+    expect(list().hasAttribute("data-searching")).toBe(false);
+  });
+
+  it("o ícone que troca num botão só se anima depois de um clique, nunca na carga", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const swaps = () => [...container.querySelectorAll(".ds-topbar .ds-swap")];
+    expect(swaps()).toHaveLength(2);
+    for (const swap of swaps()) expect(swap.hasAttribute("data-animate")).toBe(false);
+
+    const before = button(container, DEFAULT_LABELS.topbar.darkMode).querySelector(".ds-swap");
+    await click(button(container, DEFAULT_LABELS.topbar.darkMode));
+    const after = button(container, DEFAULT_LABELS.topbar.lightMode).querySelector(".ds-swap")!;
+    // Elemento novo, não o mesmo com outro ícone: é a entrada dele que se anima.
+    expect(after).not.toBe(before);
+    expect(after.hasAttribute("data-animate")).toBe(true);
+    expect(after.querySelector("svg.ds-icon")).not.toBeNull();
+  });
+
   it("segue o sistema por padrão e lembra a troca de tema", async () => {
     const container = await mount("/requests?scenario=queue");
     const rootElement = () => container.querySelector(".ds-root")!;

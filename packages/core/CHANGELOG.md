@@ -68,9 +68,25 @@ Continua preto e branco, claro e escuro.
 - **Linha de lista com 32px.** Item e cabeçalho de grupo ficam mais baixos que
   um controle; botões, campos, abas e a busca continuam com 36px. A variável
   `--ds-row-h` deixa de acompanhar `--ds-control-h`.
-- **Realce e foco em transição de 120ms** (fundo, cor, borda e halo de botões,
-  abas, itens, campos e cabeçalhos de grupo), só com
-  `prefers-reduced-motion: no-preference`.
+- **Microinterações no chrome.** Todo movimento mora num bloco só de
+  `shell.css`, que só vale com `prefers-reduced-motion: no-preference`; sem
+  ele, cada estado troca na hora. Só se anima cor, opacidade, filtro e
+  `transform`, nunca por mais de 200ms, sem laço e sem quadros-chave:
+  - realce, foco e estado desabilitado em transição de 120ms (botões, abas,
+    itens, campos, links e cabeçalhos de grupo);
+  - tudo que é clicável cede um pouco ao ser pressionado;
+  - ao abrir uma aba, o rótulo dela chega do lado do ícone; ao trocar a aba do
+    painel, o conteúdo novo sobe um pouco ao chegar;
+  - ao abrir um grupo, os itens descem do cabeçalho; o trecho da linha-guia
+    cresce ao lado do item aberto. Durante a busca, em que a lista muda a cada
+    tecla, nada se move;
+  - o ícone que troca num botão (copiar vira confirmado, tema claro e escuro)
+    cresce no lugar do antigo, só depois de um clique;
+  - com o foco na busca, a lupa acende e o atalho sai; a linha do
+    redimensionador aparece aos poucos, e só para o ponteiro que parou nela;
+  - o popover de diagnóstico cresce a partir do botão que o abriu;
+  - com ponteiro de verdade, a seta do select e a do atalho para o catálogo se
+    deslocam sob o ponteiro.
 - **As seções do painel Variações perdem a moldura.** O select já é uma caixa,
   e a moldura em volta dava caixa dentro de caixa. Quem separa uma seção da
   outra é o espaço e o título, como nas Informações. Os campos alinham com a

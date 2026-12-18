@@ -43,6 +43,10 @@
   --ds-fs-sm: 12px;
   --ds-radius: 8px;
   /* Botões, campos e abas: tudo com 36px; os quadrados, 36×36. */
+  /* Curvas de movimento: saída forte para o que entra ou responde a um
+     clique; as curvas nomeadas do CSS são fracas demais para ler como
+     intenção. */
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ds-control-h: 36px;
   /* Linha de lista — item e cabeçalho de grupo: mais baixa que um controle,
      para a lista longa caber sem apertar o alvo do clique. */
@@ -421,6 +425,11 @@
   pointer-events: none;
 }
 
+/* Com o foco no campo, a lupa acende. */
+.ds-search:focus-within > .ds-icon {
+  color: var(--ds-fg);
+}
+
 .ds-input.ds-search__input {
   padding-left: 34px;
   padding-right: 44px;
@@ -445,6 +454,11 @@
   letter-spacing: 0.5px;
   line-height: 1;
   pointer-events: none;
+}
+
+/* Com o foco no campo, o atalho já cumpriu o papel e sai. */
+.ds-search:focus-within .ds-kbd {
+  opacity: 0;
 }
 
 .ds-input,
@@ -629,7 +643,7 @@
   border-left: 1px solid var(--ds-tint);
 }
 
-.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before {
+.ds-group-section__head + .ds-items .ds-item::before {
   content: "";
   position: absolute;
   top: 0;
@@ -637,6 +651,11 @@
   left: -9px;
   width: 1px;
   background: var(--ds-fg);
+  opacity: 0;
+}
+
+.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before {
+  opacity: 1;
 }
 
 .ds-item:hover {
@@ -779,27 +798,6 @@
   gap: 6px;
 }
 
-.ds-group-section__head .ds-icon {
-  transition: transform 120ms ease;
-}
-
-/* Realce e foco entram e saem em 120ms, em vez de piscar. Só cor, fundo, borda
-   e halo — nada que mude o layout — e só para quem não pediu menos movimento. */
-@media (prefers-reduced-motion: no-preference) {
-  .ds-btn,
-  .ds-tab,
-  .ds-item,
-  .ds-input,
-  .ds-select,
-  .ds-group-section__head::after {
-    transition:
-      background-color 120ms ease,
-      border-color 120ms ease,
-      box-shadow 120ms ease,
-      color 120ms ease;
-  }
-}
-
 .ds-group-section__head[aria-expanded="true"] .ds-icon {
   transform: rotate(90deg);
 }
@@ -839,10 +837,26 @@
   left: -4px;
 }
 
-.ds-resizer:hover,
-.ds-resizer:focus-visible,
-.ds-root[data-resizing="true"] .ds-resizer {
-  background: linear-gradient(var(--ds-fg), var(--ds-fg)) center / 1px 100% no-repeat;
+/* A linha do redimensionador é um pseudo-elemento, para poder aparecer aos
+   poucos: um gradiente de fundo não tem transição. */
+.ds-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 1px;
+  background: var(--ds-fg);
+  opacity: 0;
+}
+
+.ds-resizer:hover::after,
+.ds-resizer:focus-visible::after,
+.ds-root[data-resizing="true"] .ds-resizer::after {
+  opacity: 1;
+}
+
+.ds-resizer:focus-visible {
   outline: none;
 }
 
@@ -1287,4 +1301,186 @@
   top: 0;
   bottom: auto;
   left: 0;
+}
+
+/* O ícone que troca dentro de um botão (copiar vira confirmado, sol vira lua)
+   vai num invólucro próprio, para a troca poder ser animada. */
+.ds-swap {
+  display: flex;
+}
+
+/* --------------------------------------------------------------- movimento */
+
+/* Toda transição do chrome mora aqui, e só vale para quem não pediu menos
+   movimento: sem este bloco, cada estado troca na hora e nada se perde.
+
+   As regras: só `transform`, `opacity` e cor — nada que refaça o layout;
+   nunca mais de 200ms; curva de saída em tudo que entra ou responde a um
+   clique; nenhuma animação em laço, e nenhuma em resposta à digitação. Entrada
+   usa `@starting-style`; saída é imediata. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Realce, foco e estado desabilitado entram e saem em vez de piscar. */
+  .ds-btn,
+  .ds-tab,
+  .ds-item,
+  .ds-input,
+  .ds-select,
+  .ds-group-section__head::after {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      color 120ms ease,
+      opacity 120ms ease,
+      transform 140ms var(--ds-ease-out);
+  }
+
+  .ds-link {
+    transition: text-decoration-color 120ms ease;
+  }
+
+  /* Pressionar: tudo que é clicável cede um pouco sob o ponteiro. Quanto
+     menor o alvo, mais ele precisa ceder para o olho notar. */
+  .ds-btn:active:not(:disabled),
+  .ds-tab:active {
+    transform: scale(0.97);
+  }
+
+  .ds-btn--icon:active:not(:disabled) {
+    transform: scale(0.93);
+  }
+
+  .ds-item:active,
+  .ds-group-section__head:active {
+    transform: scale(0.985);
+  }
+
+  .ds-group-section__head {
+    transition: transform 140ms var(--ds-ease-out);
+  }
+
+  /* Aba: ao abrir, o rótulo chega do lado do ícone. Fechar é imediato. */
+  .ds-tab:not([aria-selected="true"]) .ds-tab__label {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+
+  .ds-tab[aria-selected="true"] .ds-tab__label {
+    transition:
+      opacity 180ms var(--ds-ease-out),
+      transform 180ms var(--ds-ease-out);
+  }
+
+  /* Acordeão: a seta gira, e os itens do grupo descem do cabeçalho ao abrir.
+     Durante a busca a lista muda a cada tecla, e ali nada se move. */
+  .ds-group-section__head .ds-icon {
+    transition: transform 160ms var(--ds-ease-out);
+  }
+
+  .ds-sidebar__list:not([data-searching]) .ds-group-section__head + .ds-items {
+    transition:
+      opacity 160ms var(--ds-ease-out),
+      transform 160ms var(--ds-ease-out);
+  }
+
+  @starting-style {
+    .ds-sidebar__list:not([data-searching]) .ds-group-section__head + .ds-items {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  /* O trecho da linha-guia cresce ao lado do item que acabou de abrir. */
+  .ds-group-section__head + .ds-items .ds-item::before {
+    transform: scaleY(0.4);
+    transition:
+      opacity 160ms var(--ds-ease-out),
+      transform 160ms var(--ds-ease-out);
+  }
+
+  .ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before {
+    transform: none;
+  }
+
+  /* Painel: ao trocar de aba, o conteúdo novo sobe um pouco ao chegar. */
+  .ds-panel__body > .ds-vcards,
+  .ds-panel__body > .ds-info {
+    transition:
+      opacity 160ms var(--ds-ease-out),
+      transform 160ms var(--ds-ease-out);
+  }
+
+  @starting-style {
+    .ds-panel__body > .ds-vcards,
+    .ds-panel__body > .ds-info {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+  }
+
+  /* Diagnóstico: o popover cresce a partir do botão que o abriu. */
+  .ds-diagnostics__popover {
+    transform-origin: top right;
+    transition:
+      opacity 160ms var(--ds-ease-out),
+      transform 160ms var(--ds-ease-out);
+  }
+
+  @starting-style {
+    .ds-diagnostics__popover {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.97);
+    }
+  }
+
+  /* Troca de ícone num botão — copiar vira confirmado, sol vira lua: o ícone
+     novo cresce e ganha foco no lugar do antigo. Só depois de um clique. */
+  .ds-swap {
+    transition:
+      filter 180ms var(--ds-ease-out),
+      opacity 180ms var(--ds-ease-out),
+      transform 180ms var(--ds-ease-out);
+  }
+
+  @starting-style {
+    .ds-swap[data-animate] {
+      filter: blur(2px);
+      opacity: 0;
+      transform: scale(0.5);
+    }
+  }
+
+  /* Busca e redimensionador. A linha do redimensionador espera um instante
+     para aparecer: o ponteiro que só atravessa a borda não a acende. */
+  .ds-search > .ds-icon,
+  .ds-kbd {
+    transition:
+      color 120ms ease,
+      opacity 120ms ease;
+  }
+
+  .ds-resizer::after {
+    transition: opacity 120ms ease;
+  }
+
+  .ds-resizer:hover::after {
+    transition-delay: 80ms;
+  }
+
+  /* Só com ponteiro de verdade: no toque, `:hover` gruda depois do toque. */
+  @media (hover: hover) and (pointer: fine) {
+    .ds-select-wrap > .ds-icon,
+    .ds-vcard__link .ds-icon {
+      transition: transform 160ms var(--ds-ease-out);
+    }
+
+    /* A seta do select desce um pouco; a do atalho para o catálogo aponta. */
+    .ds-select-wrap:hover > .ds-icon {
+      transform: rotate(90deg) translateX(1.5px);
+    }
+
+    .ds-vcard__link:hover .ds-icon {
+      transform: translate(1px, -1px);
+    }
+  }
 }

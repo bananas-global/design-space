@@ -220,22 +220,89 @@ describe("fronteira visual", () => {
     expect(guide).toContain("border-left: 1px solid var(--ds-tint)");
     // A linha fica sob o centro da seta do cabeçalho: 6px de respiro + 6px.
     expect(guide).toContain("margin-left: 11px");
-    // O único `::before` de item é o trecho da linha ao lado do item aberto.
-    expect(selectors().filter((selector) => /\.ds-item\b.*::before/.test(selector))).toEqual([
+    // O único `::before` de item é o trecho da linha ao lado do item aberto:
+    // existe em todo item do grupo, invisível, para poder aparecer aos poucos.
+    expect([...new Set(selectors().filter((selector) => /\.ds-item\b.*::before/.test(selector)))]).toEqual([
+      ".ds-group-section__head + .ds-items .ds-item::before",
       '.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before',
     ]);
+    const mark = ruleBody(".ds-group-section__head + .ds-items .ds-item::before");
+    expect(mark).toContain("background: var(--ds-fg)");
+    expect(mark).toContain("opacity: 0");
     expect(ruleBody('.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before')).toContain(
-      "background: var(--ds-fg)",
+      "opacity: 1",
     );
   });
 
-  it("transição de realce só existe para quem não pediu menos movimento, e não mexe em layout", () => {
-    const transitions = [...css.matchAll(/transition:\s*([^;]+);/g)].map((match) => match[1]!.replace(/\s+/g, " "));
-    expect(transitions).toEqual([
-      "transform 120ms ease",
-      "background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, color 120ms ease",
-    ]);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^@]*background-color 120ms ease/);
+  describe("movimento", () => {
+    const MOTION = "@media (prefers-reduced-motion: no-preference) {";
+    const start = css.indexOf(MOTION);
+    const motion = css.slice(start);
+    const transitions = [...motion.matchAll(/transition:\s*([^;]+);/g)].flatMap((match) =>
+      match[1]!.split(",").map((part) => part.trim().replace(/\s+/g, " ")),
+    );
+
+    it("todo movimento mora num bloco só, que só vale para quem não pediu menos movimento", () => {
+      expect(start).toBeGreaterThan(0);
+      expect(css.split(MOTION)).toHaveLength(2);
+      // O bloco é o fim do arquivo: nada depois dele escapa da condição.
+      expect(motion.trimEnd().endsWith("\n}")).toBe(true);
+      expect(motion).not.toMatch(/\n\}\n+[^\s}]/);
+      // Antes dele, nenhum estado se move: troca na hora.
+      expect(css.slice(0, start)).not.toMatch(/transition(-[a-z]+)?:|@starting-style \{|:active[^{]*\{[^}]*transform/);
+      expect(transitions.length).toBeGreaterThan(0);
+    });
+
+    it("só anima cor, opacidade, filtro e transform — nada que refaça o layout", () => {
+      const allowed = [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "color",
+        "filter",
+        "opacity",
+        "text-decoration-color",
+        "transform",
+      ];
+      for (const transition of transitions) expect(allowed).toContain(transition.split(" ")[0]);
+      expect(css).not.toMatch(/transition:\s*all\b/);
+    });
+
+    it("nenhuma transição passa de 200ms, nem começa devagar", () => {
+      for (const transition of transitions) {
+        const [, duration, ...easing] = transition.split(" ");
+        expect(Number.parseInt(duration!, 10)).toBeLessThanOrEqual(200);
+        expect(duration).toMatch(/^\d+ms$/);
+        expect(["ease", "var(--ds-ease-out)"]).toContain(easing.join(" "));
+      }
+      // O atraso existe num lugar só: a linha do redimensionador sob o ponteiro.
+      expect(css.match(/transition-delay/g)).toHaveLength(1);
+    });
+
+    it("não há animação em laço nem por quadros-chave: entrada é `@starting-style`", () => {
+      expect(css).not.toMatch(/@keyframes|animation(-[a-z]+)?:/);
+      expect(motion.match(/@starting-style/g)!.length).toBeGreaterThan(0);
+    });
+
+    it("pressionar cede pouco, e movimento sob o ponteiro só existe com ponteiro de verdade", () => {
+      const scales = [...motion.matchAll(/scale\(([\d.]+)\)/g)].map((match) => Number(match[1]));
+      // Nada nasce do nada nem encolhe até sumir.
+      for (const scale of scales) expect(scale).toBeGreaterThanOrEqual(0.5);
+      const pressed = [...motion.matchAll(/:active[^{]*\{\s*transform: scale\(([\d.]+)\)/g)].map((match) =>
+        Number(match[1]),
+      );
+      expect(pressed.length).toBeGreaterThanOrEqual(3);
+      for (const scale of pressed) expect(scale).toBeGreaterThanOrEqual(0.93);
+      // `:hover` que desloca fica atrás de `(hover: hover) and (pointer: fine)`.
+      const fine = motion.indexOf("@media (hover: hover) and (pointer: fine) {");
+      expect(fine).toBeGreaterThan(0);
+      expect(motion.slice(0, fine)).not.toMatch(/:hover[^{]*\{[^}]*transform/);
+    });
+
+    it("durante a busca a lista não se move: muda a cada tecla", () => {
+      const animated = selectors().filter((selector) => selector.endsWith(".ds-group-section__head + .ds-items"));
+      expect(animated).toContain(".ds-sidebar__list:not([data-searching]) .ds-group-section__head + .ds-items");
+    });
   });
 
   it("a barra de rolagem do chrome é estreita, sem trilho e no tom", () => {

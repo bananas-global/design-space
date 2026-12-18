@@ -47,6 +47,8 @@ export type Labels = {
     copyPrompt: string;
     cleanReview: string;
     highlight: string;
+    /** O mesmo botão, com contornos do destaque fora da área visível do quadro. */
+    highlightOutside: (count: number) => string;
     /** Abre o quadro sozinho, sem o chrome, numa janela própria. */
     openFrame: string;
     lightMode: string;
@@ -247,6 +249,7 @@ export const DEFAULT_LABELS: Labels = {
     copyPrompt: "Copie o link:",
     cleanReview: "Revisão limpa (Shift+C)",
     highlight: "Destacar componentes",
+    highlightOutside: (count) => `Destacar componentes: ${count} fora da área visível`,
     openFrame: "Abrir em nova janela",
     lightMode: "Tema claro",
     darkMode: "Tema escuro",
@@ -435,6 +438,7 @@ export const EN_US_LABELS: Labels = {
     copyPrompt: "Copy the link:",
     cleanReview: "Clean review (Shift+C)",
     highlight: "Highlight components",
+    highlightOutside: (count) => `Highlight components: ${count} outside the visible area`,
     openFrame: "Open in new window",
     lightMode: "Light theme",
     darkMode: "Dark theme",

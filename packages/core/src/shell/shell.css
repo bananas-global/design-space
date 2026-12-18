@@ -310,8 +310,31 @@
 }
 
 .ds-btn--icon {
+  position: relative;
   width: var(--ds-control-h);
   padding: 0;
+}
+
+/* Contagem no canto do botão: o que ele achou e não está à vista. Invertida,
+   com um aro da cor do fundo para se soltar da borda do botão. */
+.ds-btn__count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  box-sizing: border-box;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--ds-fg);
+  box-shadow: 0 0 0 2px var(--ds-bg);
+  color: var(--ds-bg);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .ds-group .ds-btn--icon {

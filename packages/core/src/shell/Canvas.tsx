@@ -44,6 +44,8 @@ export type CanvasProps = {
   resizing: boolean;
   onFrameNavigate: (url: string, replace: boolean) => void;
   onShortcut: (key: FrameShortcut) => void;
+  /** Com o destaque ligado, quantos contornos o quadro tem fora da área visível. */
+  onHighlightOutside: (count: number) => void;
   /** O `<iframe>`, com o dono no chrome: "Abrir em nova janela" lê o endereço dele. */
   frameRef: RefObject<HTMLIFrameElement | null>;
 };
@@ -59,6 +61,7 @@ export function Canvas({
   resizing,
   onFrameNavigate,
   onShortcut,
+  onHighlightOutside,
   onEffectiveZoom,
   frameRef,
 }: CanvasProps) {
@@ -112,6 +115,9 @@ export function Canvas({
 
       switch (message.type) {
         case "ready": {
+          // Documento novo no quadro: a contagem do anterior não vale mais, e o
+          // destaque dele manda a sua depois da primeira medida.
+          onHighlightOutside(0);
           if (message.url === shownRef.current) return;
           if (message.url === loadedRef.current) {
             // O quadro montou no endereço pedido, mas o estado mudou enquanto
@@ -137,13 +143,16 @@ export function Canvas({
         case "shortcut":
           onShortcut(message.key);
           return;
+        case "highlight":
+          onHighlightOutside(message.outside);
+          return;
         default:
           return;
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frameRef, onFrameNavigate, onShortcut, origin]);
+  }, [frameRef, onFrameNavigate, onHighlightOutside, onShortcut, origin]);
 
   const fixed = Boolean(viewport.width);
   const gutter = fixed ? GUTTER : 0;

@@ -15,7 +15,7 @@ installDevtoolsHook(window);
 const { createRoot } = await import("react-dom/client");
 const { DesignSpace } = await import("./shell/DesignSpace.js");
 const { DEFAULT_LABELS } = await import("./shell/labels.js");
-const { measureComponents } = await import("./shell/Highlight.js");
+const { countOutside, measureComponents } = await import("./shell/Highlight.js");
 const { resetReadWarning } = await import("./fiber/read.js");
 
 beforeAll(() => {
@@ -93,13 +93,28 @@ afterEach(() => {
  * Cada elemento com `data-box` ocupa uma faixa própria; o resto não aparece.
  * Com `nested`, o cartão passa a envolver as faixas dos outros.
  */
-function mockRects({ nested = false } = {}) {
+function mockRects({ nested = false, away = [] as string[] } = {}) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const order = ["card", "primary", "button", "badge", "legacy", "loose"].indexOf(this.dataset.box ?? "");
     if (order === -1) return DOMRect.fromRect({ width: 0, height: 0 });
     if (nested && order === 0) return DOMRect.fromRect({ x: 0, y: 30, width: 400, height: 400 });
-    return DOMRect.fromRect({ x: 10, y: 40 + order * 40, width: 200, height: 30 });
+    // `away`: depois da borda direita da janela, como numa tabela que rola.
+    const x = away.includes(this.dataset.box!) ? window.innerWidth + 40 : 10;
+    return DOMRect.fromRect({ x, y: 40 + order * 40, width: 200, height: 30 });
   });
+}
+
+/** O quadro dentro de um pai de mentira, que só recebe mensagem. */
+async function withParent(run: (parent: { postMessage: ReturnType<typeof vi.fn> }) => Promise<void>) {
+  const parent = { postMessage: vi.fn() };
+  const descriptor = Object.getOwnPropertyDescriptor(window, "parent");
+  Object.defineProperty(window, "parent", { configurable: true, value: parent });
+  try {
+    await run(parent);
+  } finally {
+    if (descriptor) Object.defineProperty(window, "parent", descriptor);
+    else delete (window as { parent?: unknown }).parent;
+  }
 }
 
 /** Ponteiro sobre um ponto do quadro; `pointerleave` é a saída do quadro. */
@@ -213,6 +228,58 @@ describe("propriedades do componente destacado", () => {
       document.documentElement.dispatchEvent(new MouseEvent("pointerleave"));
     });
     expect(tip()).toBeUndefined();
+  });
+});
+
+describe("contornos fora da área visível", () => {
+  const box = (left: number, top: number) => ({ key: `${left},${top}`, ids: ["a"], props: {}, top, left, width: 50, height: 20 });
+
+  it("conta só o que não tem nenhum pedaço dentro da janela", () => {
+    expect(
+      countOutside(
+        [
+          box(10, 10),
+          // Um pedaço à vista ainda é visível.
+          box(380, 10),
+          box(-40, 10),
+          // Fora por cada um dos quatro lados.
+          box(400, 10),
+          box(-50, 10),
+          box(10, 300),
+          box(10, -20),
+        ],
+        400,
+        300,
+      ),
+    ).toBe(4);
+    expect(countOutside([], 400, 300)).toBe(0);
+  });
+
+  it("o quadro avisa o pai da contagem, e zera ao sair", () =>
+    withParent(async (parent) => {
+      mockRects({ away: ["button", "badge"] });
+      await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+      const reports = () =>
+        parent.postMessage.mock.calls
+          .map((call) => call[0] as { type: string; outside?: number })
+          .filter((message) => message.type === "highlight")
+          .map((message) => message.outside);
+      expect(reports()).toEqual([2]);
+      expect(parent.postMessage).toHaveBeenLastCalledWith(
+        { ds: 1, type: "highlight", outside: 2 },
+        window.location.origin,
+      );
+
+      act(() => root?.unmount());
+      root = undefined;
+      expect(reports()).toEqual([2, 0]);
+    }));
+
+  it("sozinho numa janela, sem pai, o quadro não manda nada", async () => {
+    mockRects({ away: ["button"] });
+    const post = vi.spyOn(window, "postMessage");
+    await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+    expect(post.mock.calls.filter((call) => (call[0] as { type?: string })?.type === "highlight")).toEqual([]);
   });
 });
 

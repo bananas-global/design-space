@@ -196,6 +196,8 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     () => setControls({ chrome: !controls.chrome }),
     [controls.chrome, setControls],
   );
+  const [highlightOutside, setHighlightOutside] = useState(0);
+
   const onShortcut = useCallback(
     (key: FrameShortcut) => {
       if (key === "C") {
@@ -280,6 +282,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           zoom={effectiveZoom}
           rotated={Boolean(controls.rotated)}
           highlight={Boolean(controls.highlight)}
+          highlightOutside={controls.highlight ? highlightOutside : 0}
           theme={theme}
           issues={issues}
           linkUrl={linkUrl}
@@ -355,6 +358,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               resizing={resizing}
               onFrameNavigate={onFrameNavigate}
               onShortcut={onShortcut}
+              onHighlightOutside={setHighlightOutside}
               frameRef={frameRef}
             />
           )}

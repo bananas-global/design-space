@@ -56,6 +56,11 @@ export type FrameMessage =
   | { ds: 1; type: "navigate"; url: string; replace: boolean }
   /** Quadro → pai: atalho do chrome pressionado com o foco dentro do quadro. */
   | { ds: 1; type: "shortcut"; key: FrameShortcut }
+  /**
+   * Quadro → pai: com o destaque ligado, quantos contornos estão inteiros fora
+   * da área visível do quadro. Zero quando todos aparecem e ao desligar.
+   */
+  | { ds: 1; type: "highlight"; outside: number }
   /** Pai → quadro: novo estado, sem recarregar. */
   | { ds: 1; type: "location"; url: string };
 
@@ -154,6 +159,10 @@ function isFrameMessage(data: unknown): data is FrameMessage {
       return typeof (message as { url?: unknown }).url === "string";
     case "shortcut":
       return ["C", "K", "F"].includes((message as { key?: unknown }).key as string);
+    case "highlight": {
+      const outside = (message as { outside?: unknown }).outside;
+      return Number.isInteger(outside) && (outside as number) >= 0;
+    }
     default:
       return false;
   }

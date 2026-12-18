@@ -23,6 +23,11 @@
  * de dentro sob o ponteiro; a marcação manual não tem instância e fica sem
  * dica. O ponteiro é lido no documento, sem tirar o clique do produto.
  *
+ * Contorno que não tem nenhum pedaço dentro da janela do quadro — o fim de uma
+ * tabela que rola, o pé de uma tela longa — é contado e a contagem vai para o
+ * chrome, que a mostra no botão do destaque: sem ela, ligar o destaque numa
+ * tela em que tudo ficou fora da vista não mostra nada.
+ *
  * Nada aqui toca nos elementos do produto. Os contornos são uma camada fixa por
  * cima da UI, sem receber ponteiro, montada no `body` do quadro: um `transform`
  * no wrapper do produto não desloca a camada. Vale o mesmo preto e branco do
@@ -32,7 +37,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Registry } from "../registry/index.js";
-import { COMPONENT_ATTRIBUTE } from "../frame/index.js";
+import { COMPONENT_ATTRIBUTE, postFrameMessage } from "../frame/index.js";
 import { installDevtoolsHook, subscribeCommits } from "../fiber/hook.js";
 import { indexImplementations, type CataloguedNode, type ImplementationIndex } from "../fiber/tree.js";
 import { readCatalogued } from "../fiber/read.js";
@@ -113,6 +118,13 @@ export function boxAt(boxes: readonly Box[], x: number, y: number): Box | undefi
   return found;
 }
 
+/** Quantos contornos não têm nenhum pedaço dentro de uma janela `width` × `height`. */
+export function countOutside(boxes: readonly Box[], width: number, height: number): number {
+  return boxes.filter(
+    (box) => box.left >= width || box.top >= height || box.left + box.width <= 0 || box.top + box.height <= 0,
+  ).length;
+}
+
 function sameBoxes(a: Box[], b: Box[]): boolean {
   return (
     a.length === b.length &&
@@ -147,6 +159,8 @@ export function Highlight({ registry }: { registry: Registry }) {
   const measured = useRef<Box[]>([]);
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
   const tipRef = useRef<HTMLDivElement>(null);
+  /** A última contagem de contornos fora da vista que o chrome recebeu. */
+  const reported = useRef<number | undefined>(undefined);
 
   // Remede no próximo quadro de animação a cada coisa que pode mover um
   // componente: commit do React, rolagem em qualquer contêiner, janela
@@ -156,6 +170,15 @@ export function Highlight({ registry }: { registry: Registry }) {
     // encadear no DevTools real, se houver.
     installDevtoolsHook(window);
     let frame = 0;
+    // Só quando muda, e só com um pai para ouvir: aberto sozinho numa janela, o
+    // quadro não tem botão de destaque a quem avisar.
+    const report = (outside: number) => {
+      if (reported.current === outside) return;
+      reported.current = outside;
+      if (window.parent !== window) {
+        postFrameMessage(window.parent, { ds: 1, type: "highlight", outside }, window.location.origin);
+      }
+    };
     const schedule = () => {
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
@@ -167,6 +190,7 @@ export function Highlight({ registry }: { registry: Registry }) {
         // A rolagem move os contornos sem mover o ponteiro: o que está sob ele muda.
         measured.current = next;
         setHoverKey(pointer.current && boxAt(next, pointer.current.x, pointer.current.y)?.key);
+        report(countOutside(next, window.innerWidth, window.innerHeight));
       });
     };
     // O ponteiro é lido no documento: a camada não o recebe, e o produto segue
@@ -208,6 +232,7 @@ export function Highlight({ registry }: { registry: Registry }) {
       document.removeEventListener("pointerdown", track, true);
       document.documentElement.removeEventListener("pointerleave", leave);
       unsubscribe();
+      if (reported.current) report(0);
     };
   }, [index]);
 

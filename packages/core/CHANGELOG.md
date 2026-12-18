@@ -25,6 +25,17 @@ Continua preto e branco, claro e escuro.
   dica. A camada continua sem receber ponteiro: a UI do produto segue clicável.
   Rótulo novo, sobrescrevível: `highlight.noProps`.
 
+- **O botão de destaque avisa do que ficou fora da vista.** Com o destaque
+  ligado, o quadro conta os contornos que não têm nenhum pedaço dentro da
+  janela dele — o fim de uma tabela que rola, o pé de uma tela longa — e o
+  botão "Destacar componentes" mostra o número no canto, com a dica "Destacar
+  componentes: 5 fora da área visível". Antes, numa tela em que tudo o que foi
+  achado estava fora da vista, ligar o destaque não mostrava nada. A contagem
+  vai por uma mensagem nova do protocolo do quadro (`highlight`), some quando
+  tudo aparece e ao desligar. Componente cortado por uma área de rolagem
+  interna, mas dentro da janela do quadro, conta como visível. Rótulo novo,
+  sobrescrevível: `topbar.highlightOutside`.
+
 - **`ComponentPreview.groupTags`** (`string[]`, opcional): etiquetas do grupo.
   Cada texto aparece numa etiqueta sem cor ao lado do nome do grupo, no
   cabeçalho da aba Componentes e em Informações, e a busca o encontra. Serve

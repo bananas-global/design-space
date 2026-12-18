@@ -336,6 +336,8 @@ carrega. Com o React DevTools aberto, o gancho dele é respeitado.
 - Com o ponteiro sobre um contorno, uma dica lista as propriedades daquela
   instância — texto, número e booleano que a tela passou, sem o conteúdo. A
   marcação manual não tem instância, então não tem dica.
+- Contorno inteiro fora da área visível do quadro é contado, e o botão mostra
+  o número: é o sinal de que há componente para ver rolando a tela.
 - Sem o import, ou se uma versão do React mudar a forma da árvore, o destaque
   fica só com a marcação manual e avisa uma vez no console.
 

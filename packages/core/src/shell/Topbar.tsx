@@ -51,6 +51,8 @@ export type TopbarProps = {
   zoom: number;
   rotated: boolean;
   highlight: boolean;
+  /** Contornos do destaque que estão fora da área visível do quadro. */
+  highlightOutside: number;
   theme: ChromeTheme;
   issues: ValidationIssue[];
   /** URL absoluta do estado atual. */
@@ -75,6 +77,7 @@ export function Topbar({
   zoom,
   rotated,
   highlight,
+  highlightOutside,
   theme,
   issues,
   linkUrl,
@@ -202,10 +205,15 @@ export function Topbar({
           type="button"
           className="ds-btn ds-btn--icon"
           aria-pressed={highlight}
-          {...tip(t.highlight)}
+          {...tip(highlightOutside > 0 ? t.highlightOutside(highlightOutside) : t.highlight)}
           onClick={onHighlight}
         >
           <Icon name="components" />
+          {highlightOutside > 0 && (
+            <span className="ds-btn__count" aria-hidden="true">
+              {highlightOutside}
+            </span>
+          )}
         </button>
 
         <button

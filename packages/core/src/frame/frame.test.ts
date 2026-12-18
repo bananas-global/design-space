@@ -137,6 +137,15 @@ describe("validação de postMessage", () => {
     ).toBeUndefined();
   });
 
+  it("aceita a contagem do destaque, e só com um inteiro que não seja negativo", () => {
+    const accept = (data: unknown) => acceptFrameMessage({ origin: expected.origin, source, data }, expected);
+    expect(accept({ ds: 1, type: "highlight", outside: 3 })).toEqual({ ds: 1, type: "highlight", outside: 3 });
+    expect(accept({ ds: 1, type: "highlight", outside: 0 })).toBeDefined();
+    for (const outside of [-1, 1.5, "3", null, undefined, Number.NaN]) {
+      expect(accept({ ds: 1, type: "highlight", outside })).toBeUndefined();
+    }
+  });
+
   it("recusa mensagem fora do protocolo", () => {
     for (const data of [
       null,

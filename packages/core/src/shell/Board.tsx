@@ -136,6 +136,11 @@ const VIEW_MS = 120;
 const LOAD_TIMEOUT = 6000;
 /** Um quadro que cresce a cada medida, mais vezes que isto em seguida, para de crescer. */
 const GROWTH_LIMIT = 8;
+/** Altura, em px, que a barra do canvas toma na base: o enquadramento não põe nada embaixo dela. */
+const BAR_INSET = 40;
+
+/** A área em que o enquadramento cabe: a do canvas, menos a faixa da barra. */
+const fitArea = (area: Size): Size => ({ width: area.width, height: Math.max(1, area.height - BAR_INSET) });
 
 type FrameBox = { x: number; y: number; width: number; height: number };
 
@@ -380,7 +385,7 @@ export function Board(props: BoardProps) {
   const fitAll = useCallback(
     (animate = true) => {
       const bounds = layoutRef.current.bounds;
-      if (bounds) moveTo(fitCamera(bounds, areaRef.current), animate);
+      if (bounds) moveTo(fitCamera(bounds, fitArea(areaRef.current)), animate);
     },
     [moveTo],
   );
@@ -388,7 +393,7 @@ export function Board(props: BoardProps) {
   const focusFrame = useCallback(
     (id: string, animate = true) => {
       const rect = layoutRef.current.rects[id];
-      if (rect) moveTo(fitCamera(rect, areaRef.current), animate);
+      if (rect) moveTo(fitCamera(rect, fitArea(areaRef.current)), animate);
     },
     [moveTo],
   );
@@ -409,11 +414,11 @@ export function Board(props: BoardProps) {
     let camera = fromUrl ?? cameraFromParam(store.camera, area);
     if (!camera) {
       autoFit.current = true;
-      camera = layout.bounds ? fitCamera(layout.bounds, area) : { x: 0, y: 0, z: 1 };
+      camera = layout.bounds ? fitCamera(layout.bounds, fitArea(area)) : { x: 0, y: 0, z: 1 };
     } else if (!fromUrl && openId) {
       // Câmera lembrada de outra visita com um item aberto fora dela: o item vence.
       const rect = layout.rects[openId];
-      if (rect && !rectsIntersect(rect, viewRect(camera, area))) camera = fitCamera(rect, area);
+      if (rect && !rectsIntersect(rect, viewRect(camera, area))) camera = fitCamera(rect, fitArea(area));
     }
     paint(camera);
     setZoomPercent(Math.round(camera.z * 100));
@@ -421,7 +426,7 @@ export function Board(props: BoardProps) {
   }, [area, layout, openId, paint, props.camera, ready, store]);
 
   useLayoutEffect(() => {
-    if (ready && autoFit.current && layout.bounds) paint(fitCamera(layout.bounds, area));
+    if (ready && autoFit.current && layout.bounds) paint(fitCamera(layout.bounds, fitArea(area)));
   }, [area, layout.bounds, paint, ready]);
 
   // Câmera que mudou na URL sem ter saído daqui: voltar e avançar do navegador.
@@ -904,7 +909,7 @@ export function Board(props: BoardProps) {
     const bounds = unionRects(selectionRef.current.flatMap((id) => (rects[id] ? [rects[id]!] : [])));
     if (!bounds) return;
     autoFit.current = false;
-    moveTo(fitCamera(bounds, areaRef.current));
+    moveTo(fitCamera(bounds, fitArea(areaRef.current)));
   }, [moveTo]);
 
   const step = useCallback(

@@ -186,7 +186,7 @@ Como cada linha foi conferida: **N** = no navegador, com entrada de verdade
 | Cmd/Ctrl + rolar | Zoom no ponto do cursor | Igual; o zoom da página é cancelado | N | — |
 | `+` e `-` | Aproxima e afasta em passos | Potências de dois (…50, 100, 200…) | N | Ferramenta de zoom (tecla Z, clique e área) |
 | Shift+0 | Zoom em 100% | Igual | N | — |
-| Shift+1 | Enquadra tudo | Igual, sem passar de 100% | N | — |
+| Shift+1 | Enquadra tudo | Igual, sem passar de 100% e sem pôr nada sob a barra do canvas | N | — |
 | Shift+2 | Enquadra a seleção | Igual, sem passar de 100% | J | — |
 | Limites de zoom | Muito largos | 2% a 800% | J | Acima de 800%: a UI é DOM, não vetor |
 | Clique | Seleciona; nome do quadro em destaque | Seleciona e abre o item | N | — |

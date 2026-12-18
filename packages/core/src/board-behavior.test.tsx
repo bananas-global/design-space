@@ -652,7 +652,8 @@ describe("câmera", () => {
       y: (parseFloat(element.style.top) + parseFloat(element.style.height) / 2) * zoom + y!,
     };
     expect(Math.abs(center.x - AREA.width / 2)).toBeLessThanOrEqual(1);
-    expect(Math.abs(center.y - AREA.height / 2)).toBeLessThanOrEqual(1);
+    // Na vertical, o centro do que sobra acima da barra do canvas (40 px na base).
+    expect(Math.abs(center.y - (AREA.height - 40) / 2)).toBeLessThanOrEqual(1);
 
     await key(window, { key: "!", code: "Digit1", shiftKey: true });
     expect(offsetOf(container)).toEqual(fitted);

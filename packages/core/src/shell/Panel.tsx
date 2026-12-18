@@ -141,7 +141,7 @@ export function Panel(props: PanelProps) {
           {labels.infoTab}
         </button>
       </div>
-      <div className="ds-panel__body" role="tabpanel" ref={bodyRef}>
+      <div className="ds-panel__body ds-scroll" role="tabpanel" ref={bodyRef}>
         {tab === "variations" ? (
           <Variations {...props} collapsed={collapsed} onToggle={onToggle} filtering={filtering} />
         ) : (

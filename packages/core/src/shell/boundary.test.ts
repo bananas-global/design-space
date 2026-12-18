@@ -179,6 +179,18 @@ describe("fronteira visual", () => {
     expect(tag).toContain("background: var(--ds-surface)");
   });
 
+  it("a barra de rolagem do chrome é estreita, sem trilho e no tom", () => {
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar")).toContain("width: 10px");
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar-track,\n.ds-scroll::-webkit-scrollbar-corner")).toContain(
+      "background: transparent",
+    );
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar-thumb")).toContain("background-color: var(--ds-tint)");
+    // O padrão só entra onde os pseudo-elementos não existem; fora do
+    // `@supports` ele os desligaria.
+    expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{\s*\.ds-scroll \{[^}]*scrollbar-width: thin/);
+    expect(css.match(/scrollbar-width/g)).toHaveLength(1);
+  });
+
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {
     const key = ruleBody(".ds-kbd");
     expect(key).toContain("border: 1px solid var(--ds-tint)");

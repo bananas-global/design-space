@@ -155,7 +155,7 @@ export function Canvas({
   const height = viewport.height ?? availableHeight / scale;
 
   return (
-    <div className="ds-canvas" ref={areaRef} data-fit={fixed ? undefined : "true"}>
+    <div className="ds-canvas ds-scroll" ref={areaRef} data-fit={fixed ? undefined : "true"}>
       <div
         className="ds-canvas__box"
         style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}

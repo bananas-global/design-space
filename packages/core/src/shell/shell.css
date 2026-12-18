@@ -998,6 +998,51 @@
   border-bottom: 1px solid var(--ds-tint);
 }
 
+/* --------------------------------------------------------- scrollbar */
+
+/* Barra de rolagem do chrome: estreita, sem trilho, uma cápsula no tom que
+   escurece com o ponteiro sobre a área e mais ainda quando se pega nela. Vale
+   para toda área rolável do chrome (`.ds-scroll`); a rolagem de dentro do
+   quadro é do documento do produto, e o chrome não a alcança. */
+.ds-scroll::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.ds-scroll::-webkit-scrollbar-track,
+.ds-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* A borda transparente recua a cápsula para dentro do trilho: 4px de largura
+   em repouso, 6px sob o ponteiro. */
+.ds-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--ds-tint);
+  background-clip: padding-box;
+}
+
+.ds-scroll:hover::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--ds-fg) 30%, transparent);
+}
+
+.ds-scroll::-webkit-scrollbar-thumb:hover,
+.ds-scroll::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
+  background-color: color-mix(in srgb, var(--ds-fg) 50%, transparent);
+}
+
+/* Onde não existem os pseudo-elementos acima, o equivalente padrão. Fica atrás
+   do `@supports` porque, declarado para todos, ele desliga os pseudo-elementos
+   nos navegadores que têm os dois. */
+@supports not selector(::-webkit-scrollbar) {
+  .ds-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ds-fg) 30%, transparent) transparent;
+  }
+}
+
 /* ------------------------------------------------------------ canvas */
 
 .ds-canvas {

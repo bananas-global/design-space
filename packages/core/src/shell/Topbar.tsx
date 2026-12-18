@@ -267,7 +267,7 @@ function DiagnosticsIndicator({ issues }: { issues: ValidationIssue[] }) {
         <span>{errors > 0 ? errors : warnings}</span>
       </button>
       {open && (
-        <div className="ds-diagnostics__popover" role="dialog" aria-label={labels.diagnostics.title}>
+        <div className="ds-diagnostics__popover ds-scroll" role="dialog" aria-label={labels.diagnostics.title}>
           <div className="ds-diagnostics__head">
             <strong>{labels.diagnostics.title}</strong>
             <span className="ds-muted">{summary}</span>

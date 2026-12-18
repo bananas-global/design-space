@@ -789,6 +789,10 @@ describe("fluxos e controles", () => {
     expect(head.getAttribute("title")).toBe("Orders");
     expect(head.querySelector(".ds-group-section__title")!.textContent).toBe("Orders");
     expect(head.querySelector(".ds-count.ds-tag")!.textContent).toBe("2");
+    // As áreas roláveis do chrome usam a barra de rolagem dele.
+    for (const selector of [".ds-sidebar__list", ".ds-panel__body", ".ds-canvas"]) {
+      expect(container.querySelector(selector)!.classList.contains("ds-scroll"), selector).toBe(true);
+    }
 
     await click(button(container, DEFAULT_LABELS.sidebar.toggleGroup("Orders")));
     expect(list.textContent).not.toContain("Order detail");

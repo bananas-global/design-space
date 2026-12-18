@@ -38,6 +38,10 @@ muda. Continua preto e branco, claro e escuro.
   cabeçalho **fica preso no topo da lista** enquanto o grupo rola, para recolher
   um grupo longo sem voltar ao começo dele. Recolher e expandir funcionam como
   antes, e o nome acessível do botão é o mesmo.
+- **Barra de rolagem própria nas áreas roláveis do chrome** (navegação, painel,
+  área do quadro e diagnóstico): estreita, sem trilho, uma cápsula no tom que
+  escurece com o ponteiro sobre a área e ao ser arrastada. A rolagem de dentro
+  do quadro é do documento do produto e não muda.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
 - **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:

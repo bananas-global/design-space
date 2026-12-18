@@ -134,7 +134,7 @@ export function Sidebar({
         />
       </div>
 
-      <div className="ds-sidebar__list" role="tabpanel">
+      <div className="ds-sidebar__list ds-scroll" role="tabpanel">
         {currentTab === "screens" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>

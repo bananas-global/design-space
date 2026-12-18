@@ -161,11 +161,22 @@ describe("fronteira visual", () => {
     expect(css).not.toContain("text-transform");
     expect(ruleBody(".ds-tab")).not.toContain("letter-spacing");
     // O título de seção se separa do rótulo de campo por peso e cor.
-    for (const selector of [".ds-section__title", ".ds-group-section__head > span:first-of-type"]) {
+    for (const selector of [".ds-section__title", ".ds-group-section__title"]) {
       expect(ruleBody(selector)).toContain("color: var(--ds-fg)");
       expect(ruleBody(selector)).toContain("font-weight: 600");
       expect(ruleBody(selector)).not.toContain("opacity");
     }
+  });
+
+  it("o cabeçalho de grupo fica preso no topo da lista, com fundo opaco por baixo", () => {
+    const head = ruleBody(".ds-group-section__head");
+    expect(head).toContain("position: sticky");
+    expect(head).toContain("top: 0");
+    expect(ruleBody(".ds-group-section__head::before")).toContain("background: var(--ds-bg)");
+    // Etiqueta do chrome não tem cor: borda no tom, fundo de superfície.
+    const tag = ruleBody(".ds-tag");
+    expect(tag).toContain("border: 1px solid var(--ds-tint)");
+    expect(tag).toContain("background: var(--ds-surface)");
   });
 
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {

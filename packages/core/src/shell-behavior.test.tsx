@@ -780,7 +780,15 @@ describe("fluxos e controles", () => {
     expect(sections).toHaveLength(2);
     expect(sections[0]!.querySelector(".ds-group-section__head")).toBeNull();
     expect(sections[0]!.textContent).toBe("Help");
-    expect(sections[1]!.querySelector(".ds-group-section__head")?.textContent).toBe("Orders2");
+    const head = sections[1]!.querySelector(".ds-group-section__head")!;
+    expect(head.textContent).toBe("Orders2");
+    // O cabeçalho é o botão do acordeão: nome numa linha, contagem em etiqueta,
+    // e o nome inteiro na dica para quando ele não couber.
+    expect(head.tagName).toBe("BUTTON");
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(head.getAttribute("title")).toBe("Orders");
+    expect(head.querySelector(".ds-group-section__title")!.textContent).toBe("Orders");
+    expect(head.querySelector(".ds-count.ds-tag")!.textContent).toBe("2");
 
     await click(button(container, DEFAULT_LABELS.sidebar.toggleGroup("Orders")));
     expect(list.textContent).not.toContain("Order detail");

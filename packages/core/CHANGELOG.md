@@ -31,6 +31,13 @@ muda. Continua preto e branco, claro e escuro.
   normal, pequeno, pesado e na cor do texto; quem o separa do rótulo de campo é
   o peso e a cor. Nenhum texto muda, só a caixa. Há trava em
   `src/shell/boundary.test.ts`.
+- **O cabeçalho de grupo da navegação é um acordeão de linha inteira.** Fluxos
+  de telas e grupos de componentes: a linha toda é o botão, com a altura, o raio
+  e o realce de um item; o nome fica numa linha só (corta com reticências e
+  aparece inteiro na dica) e a contagem vai para o fim, numa etiqueta. O
+  cabeçalho **fica preso no topo da lista** enquanto o grupo rola, para recolher
+  um grupo longo sem voltar ao começo dele. Recolher e expandir funcionam como
+  antes, e o nome acessível do botão é o mesmo.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
 - **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:

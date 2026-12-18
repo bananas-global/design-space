@@ -160,17 +160,13 @@ export function Sidebar({
               const isCollapsed = collapsed.has(key) && !searching;
               return (
                 <section key={key} className="ds-group-section">
-                  <button
-                    type="button"
-                    className="ds-group-section__head"
-                    aria-expanded={!isCollapsed}
-                    aria-label={s.toggleGroup(flow.name)}
-                    onClick={() => toggleGroup(key)}
-                  >
-                    <Icon name="chevron" size={12} />
-                    <span>{flow.name}</span>
-                    <span className="ds-count">{flow.screens.length}</span>
-                  </button>
+                  <GroupHead
+                    name={flow.name}
+                    count={flow.screens.length}
+                    expanded={!isCollapsed}
+                    label={s.toggleGroup(flow.name)}
+                    onToggle={() => toggleGroup(key)}
+                  />
                   {!isCollapsed && list}
                 </section>
               );
@@ -185,17 +181,13 @@ export function Sidebar({
             const isCollapsed = collapsed.has(group) && !searching;
             return (
               <section key={group} className="ds-group-section">
-                <button
-                  type="button"
-                  className="ds-group-section__head"
-                  aria-expanded={!isCollapsed}
-                  aria-label={s.toggleGroup(group)}
-                  onClick={() => toggleGroup(group)}
-                >
-                  <Icon name="chevron" size={12} />
-                  <span>{group}</span>
-                  <span className="ds-count">{items.length}</span>
-                </button>
+                <GroupHead
+                  name={group}
+                  count={items.length}
+                  expanded={!isCollapsed}
+                  label={s.toggleGroup(group)}
+                  onToggle={() => toggleGroup(group)}
+                />
                 {!isCollapsed && (
                   <ul className="ds-items">
                     {items.map((component) => (
@@ -227,6 +219,41 @@ export function Sidebar({
         onEnd={onResizeEnd}
       />
     </nav>
+  );
+}
+
+/**
+ * Cabeçalho de um grupo — fluxo de telas ou grupo de componentes. A linha
+ * inteira é o botão do acordeão: seta, nome numa linha só e, no fim, a contagem
+ * numa etiqueta. Fica preso no topo da lista enquanto o grupo rola, para dar
+ * para recolher um grupo longo sem voltar ao começo dele.
+ */
+function GroupHead({
+  name,
+  count,
+  expanded,
+  label,
+  onToggle,
+}: {
+  name: string;
+  count: number;
+  expanded: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="ds-group-section__head"
+      aria-expanded={expanded}
+      aria-label={label}
+      title={name}
+      onClick={onToggle}
+    >
+      <Icon name="chevron" size={12} />
+      <span className="ds-group-section__title">{name}</span>
+      <span className="ds-count ds-tag">{count}</span>
+    </button>
   );
 }
 

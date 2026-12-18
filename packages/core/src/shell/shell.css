@@ -635,36 +635,93 @@
   margin-top: 6px;
 }
 
+/* Cabeçalho de grupo: a linha inteira é o botão do acordeão, com a altura e o
+   raio de um item. Fica preso no topo da lista enquanto o grupo rola. O fundo
+   opaco (`::before`) cobre os itens que passam por baixo; o realce do hover
+   (`::after`) fica por cima dele, arredondado como o de um item. */
 .ds-group-section__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
-  height: var(--ds-row-h);
-  padding: 6px 8px 4px;
+  min-height: var(--ds-row-h);
+  padding: 0 8px 0 6px;
   border: 0;
+  border-radius: var(--ds-radius);
   background: none;
   color: var(--ds-muted);
   font-size: var(--ds-fs-sm);
-  font-weight: 500;
   text-align: left;
   cursor: pointer;
 }
 
+.ds-group-section__head::before,
+.ds-group-section__head::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+/* Sobe 6px: cobre também o respiro do topo da lista, por onde os itens
+   apareceriam acima do cabeçalho preso. */
+.ds-group-section__head::before {
+  top: -6px;
+  background: var(--ds-bg);
+}
+
+.ds-group-section__head::after {
+  border-radius: var(--ds-radius);
+}
+
+.ds-group-section__head:hover::after {
+  background: var(--ds-tint-hover);
+}
+
 /* Título de seção, o mesmo de `.ds-section__title`: caixa normal, pequeno,
-   pesado e na cor do texto. A seta e a contagem ficam apagadas. */
-.ds-group-section__head > span:first-of-type {
+   pesado e na cor do texto. Numa linha só: nome longo corta com reticências e
+   aparece inteiro na dica. A seta e a contagem ficam apagadas. */
+.ds-group-section__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   color: var(--ds-fg);
   font-weight: 600;
   line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ds-group-section__head:hover {
   color: var(--ds-fg);
 }
 
-.ds-group-section__head > span:first-of-type {
-  flex: 1;
+/* A contagem vai para o fim da linha, depois de qualquer etiqueta. */
+.ds-group-section__head > .ds-count {
+  margin-left: auto;
+}
+
+/* Etiqueta: uma cápsula pequena, sem cor, para um dado curto ao lado de um
+   título — hoje, a contagem do grupo. */
+.ds-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--ds-tint);
+  border-radius: 999px;
+  background: var(--ds-surface);
+  color: var(--ds-muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .ds-group-section__head .ds-icon {

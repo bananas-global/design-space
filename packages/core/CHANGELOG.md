@@ -30,10 +30,11 @@ muda. Continua preto e branco, claro e escuro.
   seção. O texto das abas não muda, só a caixa.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
-- **Com um componente aberto, os selects do cartão Contexto têm rótulo visível**
-  (tema e idioma), como os do cartão do componente: o painel do componente passa
-  a ter uma regra só. Nas telas nada muda — os selects seguem sem rótulo
-  visível, pela [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md).
+- **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:
+  persona, estado de rede, tema, idioma e fonte de dados. Cada um é de uma
+  natureza, e o valor sozinho ("Sucesso", o nome de um modo) não dizia qual.
+  Os cartões de grupo das telas não mudam — os controles deles seguem sem
+  rótulo visível, pela [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md).
 
 ## 0.15.0 (2026-12-17) — não publicada
 

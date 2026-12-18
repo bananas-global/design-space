@@ -798,6 +798,16 @@ describe("fluxos e controles", () => {
     expect(panel.querySelector(".ds-count")).toBeNull();
     expect(panel.querySelector("[role='radiogroup']")).toBeNull();
     expect(select(container, "Rows").value).toBe("many");
+    // Rótulo visível só no Contexto; nos cartões de grupo o select fica sem.
+    const [context, table, overlay] = [...panel.querySelectorAll(".ds-vcard")];
+    expect(context!.querySelectorAll(".ds-vcard__field--labeled").length).toBe(
+      context!.querySelectorAll(".ds-vcard__field").length,
+    );
+    expect(context!.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
+    for (const group of [table!, overlay!]) {
+      expect(group.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
+      expect(group.querySelectorAll(".ds-vcard__field--labeled")).toHaveLength(0);
+    }
     expect(select(container, "Sort").value).toBe("recent");
     expect(select(container, "Open").value).toBe("none");
     expect(select(container, DEFAULT_LABELS.panel.persona)).toBeTruthy();
@@ -1460,7 +1470,7 @@ describe("controles de componente", () => {
     );
   });
 
-  it("o rótulo visível é do painel do componente inteiro, Contexto incluído; nas telas continua sem", async () => {
+  it("o rótulo é visível no cartão do componente e no Contexto; cartão de grupo da tela continua sem", async () => {
     const themed = catalogDefinition({ theme: { modes: ["light", "dark"], locales: ["pt-BR", "en-US"] } });
     const container = await mount("/?component=actions.button", themed);
     const [context, card] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
@@ -1472,12 +1482,16 @@ describe("controles de componente", () => {
     expect(card!.querySelectorAll(".ds-field__label")).toHaveLength(4);
     expect(container.querySelectorAll(".ds-panel .ds-vcard .ds-visually-hidden")).toHaveLength(0);
 
-    // Numa tela, os controles dos grupos seguem a decisão de select sem rótulo.
+    // Numa tela, o Contexto também mostra os rótulos; os controles dos grupos
+    // seguem a decisão de select sem rótulo.
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
     await click(container.querySelector<HTMLButtonElement>(".ds-sidebar .ds-item")!);
     expect(window.location.search).not.toContain("component=");
-    expect(container.querySelectorAll(".ds-panel .ds-vcard__field").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".ds-panel .ds-vcard__field--labeled")).toHaveLength(0);
+    const [screenContext, ...groups] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
+    expect(screenContext!.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
+    expect(screenContext!.querySelectorAll(".ds-vcard__field:not(.ds-vcard__field--labeled)")).toHaveLength(0);
+    const groupFields = groups.flatMap((group) => [...group.querySelectorAll(".ds-vcard__field")]);
+    expect(groupFields.filter((field) => field.classList.contains("ds-vcard__field--labeled"))).toHaveLength(0);
   });
 
   it("todo select do painel traz o chevron do chrome por cima, no lugar da seta do navegador", async () => {
@@ -1777,7 +1791,7 @@ describe("tema e idioma com um componente aberto", () => {
       themed({ modes: ["light", "dark"], locales: ["pt-BR", "en-US"] }),
     );
     const context = container.querySelector(".ds-panel .ds-vcard")!;
-    expect([...context.querySelectorAll(".ds-visually-hidden")].map((item) => item.textContent)).toEqual([
+    expect([...context.querySelectorAll(".ds-field__label")].map((item) => item.textContent)).toEqual([
       DEFAULT_LABELS.panel.persona,
       DEFAULT_LABELS.panel.network,
       DEFAULT_LABELS.panel.theme,

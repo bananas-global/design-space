@@ -134,9 +134,10 @@ routes: [
   cartão **Atalhos** com os cenários da tela (só quando existem). O título do
   cartão fica numa linha só; com `component`, uma seta ↗ ao lado abre o
   componente no catálogo, e a `note` do grupo aparece só como dica (`title`) do
-  cabeçalho. **Todo controle é um select**, sem rótulo visível — as opções dizem
-  o que são; o `label` fica para o leitor de tela e o filtro, e a `description`
-  vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
+  cabeçalho. **Todo controle é um select.** No cartão de grupo ele não tem
+  rótulo visível — as opções dizem o que são; o `label` fica para o leitor de
+  tela e o filtro, e a `description` vira dica. No cartão Contexto o rótulo é
+  visível, em cima de cada select. Num componente, o cartão tem o nome dele, um select das fixtures e,
   desde a 0.15, um select por controle do componente — ver
   [Catálogo de componentes](#catálogo-de-componentes).
   O filtro (`Cmd`/`Ctrl` + `F`) alcança grupos, controles e opções.

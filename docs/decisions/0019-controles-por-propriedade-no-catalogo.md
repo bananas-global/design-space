@@ -63,8 +63,8 @@ Na 0.15.0 (compatível — tudo é opcional):
    tem escopo local, e nada de `ScenarioContext` no preview.
 6. **Com um componente aberto, o cartão Contexto aparece só com tema e idioma,**
    quando o produto declara mais de um modo ou mais de um idioma. Persona, rede
-   e fonte de dados são da situação de uma tela e ficam de fora. Nesse cartão os
-   selects também têm rótulo visível, como os do cartão do componente.
+   e fonte de dados são da situação de uma tela e ficam de fora. No cartão
+   Contexto os selects têm rótulo visível, em componente e em tela.
 
 7. **Todo controle de componente tem também "todos os valores".** Um select
    mostra uma combinação por vez, e quem revisa um componente quer ver a
@@ -93,13 +93,16 @@ tela, tem poucos controles, e as opções dizem o que são ("Todas", "Uma",
 propriedades dele — cinco, num botão —, com opções que se repetem entre elas
 ("padrão", "padrão") ou não dizem de qual são ("md", "cheio"). Quem abriu o
 primeiro componente não conseguiu dizer qual select era Forma e qual era
-Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha, e vale
-para o painel do componente inteiro: o cartão Contexto, que ali só tem tema e
-idioma, mostra os rótulos também — um select sozinho com o nome de um modo não
-diz que é o tema, e um cartão com rótulo embaixo de outro sem lia-se como
-descuido. As telas não mudam, Contexto incluído. Fica uma diferença visível
-entre os dois painéis, e ela é deliberada: se o mesmo problema aparecer num
-grupo de tela, a resposta é rever a 0013, não esta decisão.
+Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha.
+
+O cartão Contexto mostra os rótulos também, em componente e em tela: cada
+select dele é de uma natureza — persona, rede, tema, idioma, fonte de dados —,
+e o valor sozinho ("Sucesso", o nome de um modo) não diz qual. Quem revisou viu
+um select só com o nome de uma marca e não soube que era o tema.
+
+Os cartões de grupo das telas não mudam. Fica uma diferença visível entre eles
+e os outros dois, e ela é deliberada: se o mesmo problema aparecer num grupo de
+tela, a resposta é rever a 0013, não esta decisão.
 
 ### Por que não um modo ligado/desligado
 

@@ -421,13 +421,23 @@
   padding-right: 44px;
 }
 
+/* O atalho como tecla: uma cápsula pequena com borda, à direita do campo. */
 .ds-kbd {
   position: absolute;
-  right: 12px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1px solid var(--ds-tint);
+  border-radius: calc(var(--ds-radius) - 4px);
+  background: var(--ds-surface);
   color: var(--ds-muted);
-  font-family: var(--ds-mono);
+  font-family: var(--ds-font);
   font-size: 11px;
-  letter-spacing: 2px;
+  letter-spacing: 0.5px;
   line-height: 1;
   pointer-events: none;
 }
@@ -504,6 +514,8 @@
   padding: 10px 12px 20px;
 }
 
+/* Abas em caixa normal: maiúscula espaçada é só de título de seção (grupo da
+   lateral, cartão do painel), para os dois níveis não competirem. */
 .ds-tabs {
   display: flex;
   gap: 0;
@@ -528,18 +540,12 @@
   color: var(--ds-soft);
   font-size: var(--ds-fs);
   font-weight: 500;
-  letter-spacing: 1px;
   line-height: 1;
-  text-transform: uppercase;
   cursor: pointer;
 }
 
 .ds-tab:hover {
   color: var(--ds-fg);
-}
-
-.ds-tab .ds-count {
-  letter-spacing: normal;
 }
 
 .ds-count {

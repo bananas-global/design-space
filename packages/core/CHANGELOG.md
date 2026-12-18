@@ -24,6 +24,12 @@ muda. Continua preto e branco, claro e escuro.
 - **Foco de campo visível.** Busca, filtro e select só escureciam a borda. Com
   foco, a borda vira a cor do texto e ganha um halo no tom. Botões, abas e itens
   seguem com o anel que já tinham.
+- **Abas em caixa normal.** Telas/Componentes e Variações/Informações deixam a
+  maiúscula espaçada, que também era o estilo dos títulos de grupo e de cartão
+  logo abaixo: três níveis com a mesma voz. A maiúscula fica só para título de
+  seção. O texto das abas não muda, só a caixa.
+- **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
+  cápsula com borda, no lugar do texto solto.
 - **Com um componente aberto, os selects do cartão Contexto têm rótulo visível**
   (tema e idioma), como os do cartão do componente: o painel do componente passa
   a ter uma regra só. Nas telas nada muda — os selects seguem sem rótulo

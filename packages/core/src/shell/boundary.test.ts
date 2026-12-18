@@ -157,6 +157,18 @@ describe("fronteira visual", () => {
     expect(focus).toContain("box-shadow: 0 0 0 3px var(--ds-tint)");
   });
 
+  it("aba é em caixa normal; maiúscula espaçada fica para título de seção", () => {
+    expect(ruleBody(".ds-tab")).not.toContain("text-transform");
+    expect(ruleBody(".ds-tab")).not.toContain("letter-spacing");
+    expect(ruleBody(".ds-section__title")).toContain("text-transform: uppercase");
+  });
+
+  it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {
+    const key = ruleBody(".ds-kbd");
+    expect(key).toContain("border: 1px solid var(--ds-tint)");
+    expect(key).toContain("background: var(--ds-surface)");
+  });
+
   it("seleção é por tom: fundo a 10% da cor do texto, texto cheio", () => {
     expect(css).toMatch(
       /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-tint\);\s*color: var\(--ds-fg\)/,

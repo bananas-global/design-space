@@ -102,9 +102,14 @@ select dele é de uma natureza — persona, rede, tema, idioma, fonte de dados �
 e o valor sozinho ("Sucesso", o nome de um modo) não diz qual. Quem revisou viu
 um select só com o nome de uma marca e não soube que era o tema.
 
-Os cartões de grupo das telas não mudam. Fica uma diferença visível entre eles
-e os outros dois, e ela é deliberada: se o mesmo problema aparecer num grupo de
-tela, a resposta é rever a 0013, não esta decisão.
+Os cartões de grupo das telas ficaram de fora na primeira versão, e o mesmo
+problema apareceu neles: um grupo com dois selects mostrava "Todas" e "Todas as
+situações", e não dava para dizer de que era cada um sem abrir a lista. O
+rótulo passa a ser visível em todo select do painel — Contexto, componente e
+grupo de tela —, e a diferença entre os cartões deixa de existir. Isso desfaz,
+só nesse ponto, a escolha da 0.9.2 de esconder o rótulo dos selects das telas;
+o resto dela continua (só selects, sem acordeão, sem contagem, nota só na
+dica). Quem mantém o motor decide se fica assim.
 
 ### Por que não um modo ligado/desligado
 

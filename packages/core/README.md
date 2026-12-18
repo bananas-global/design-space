@@ -134,10 +134,8 @@ routes: [
   cartão **Atalhos** com os cenários da tela (só quando existem). O título do
   cartão fica numa linha só; com `component`, uma seta ↗ ao lado abre o
   componente no catálogo, e a `note` do grupo aparece só como dica (`title`) do
-  cabeçalho. **Todo controle é um select.** No cartão de grupo ele não tem
-  rótulo visível — as opções dizem o que são; o `label` fica para o leitor de
-  tela e o filtro, e a `description` vira dica. No cartão Contexto o rótulo é
-  visível, em cima de cada select. Num componente, o cartão tem o nome dele, um select das fixtures e,
+  cabeçalho. **Todo controle é um select**, com o `label` visível em cima
+  dele, no Contexto e nos cartões de grupo; a `description` vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
   desde a 0.15, um select por controle do componente — ver
   [Catálogo de componentes](#catálogo-de-componentes).
   O filtro (`Cmd`/`Ctrl` + `F`) alcança grupos, controles e opções.
@@ -711,12 +709,12 @@ const button: ComponentPreview<ButtonData> = {
 ```
 
 - **No painel Variações**, o cartão do componente tem o select das fixtures
-  (quando ele declara fixtures) e, embaixo, um select por controle. Diferente
-  dos cartões de grupo das telas, aqui **cada select tem o rótulo visível**, em
-  cima dele: o `label` do controle (e "Variações do componente" no das
-  fixtures). As propriedades ficam uma embaixo da outra, e opções como "padrão"
-  ou "md" não dizem de qual são. O `label` continua sendo o nome do select para
-  o leitor de tela e o filtro, e a `description`, a dica. Componente só com `controls`, sem
+  (quando ele declara fixtures) e, embaixo, um select por controle. Como em
+  todo cartão do painel, **cada select tem o rótulo visível**, em cima dele: o
+  `label` do controle (e "Variações do componente" no das fixtures). As
+  propriedades ficam uma embaixo da outra, e opções como "padrão" ou "md" não
+  dizem de qual são. O `label` é também o nome do select para o leitor de tela
+  e o filtro, e a `description`, a dica. Componente só com `controls`, sem
   fixtures, tem o cartão do mesmo jeito. Sem fixtures nem controles, o painel
   diz que o componente não declara variações, como antes.
 - **Tema e idioma.** Com um componente aberto, o painel abre com o cartão

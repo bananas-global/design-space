@@ -26,6 +26,10 @@ Continua preto e branco, claro e escuro.
   [0020](../../docs/decisions/0020-etiquetas-no-grupo-de-componentes.md), que
   ainda é proposta.
 
+- **Na busca da navegação, Enter abre o primeiro resultado**: o da aba aberta
+  e, se ela não tem nenhum, o da outra, trocando de aba. Com o foco no campo, o
+  item que Enter abre fica marcado na lista.
+
 ### Alterado
 
 - **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão
@@ -109,11 +113,17 @@ Continua preto e branco, claro e escuro.
   `theme.labels` não mudam.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
-- **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:
-  persona, estado de rede, tema, idioma e fonte de dados. Cada um é de uma
-  natureza, e o valor sozinho ("Sucesso", o nome de um modo) não dizia qual.
-  Os cartões de grupo das telas não mudam — os controles deles seguem sem
-  rótulo visível, pela [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md).
+- **Todo select do painel Variações tem rótulo visível**, em cima dele: os do
+  cartão Contexto (persona, estado de rede, tema, idioma e fonte de dados) e os
+  dos cartões de grupo das telas, que desde a 0.9.2 escondiam o rótulo. O valor
+  sozinho não dizia de que era — "Sucesso", o nome de um modo, ou um grupo com
+  dois selects mostrando "Todas" e "Todas as situações". O `label` de cada
+  controle já existia e era lido pelo leitor de tela e pelo filtro; nenhum
+  produto precisa declarar nada. As classes `ds-vcard__field--labeled` e
+  `ds-visually-hidden` deixam de existir: todo campo é `ds-vcard__field`.
+- **A busca e o filtro ganham o botão de limpar.** Com texto no campo, ele
+  ocupa o lugar do atalho desenhado como tecla. Esc continua limpando. Rótulos
+  novos: `labels.sidebar.searchClear` e `labels.panel.searchClear`.
 
 ### Corrigido
 

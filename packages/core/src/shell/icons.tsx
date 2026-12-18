@@ -29,7 +29,8 @@ export type IconName =
   | "screens"
   | "variations"
   | "info"
-  | "grid";
+  | "grid"
+  | "close";
 
 const PATHS: Record<IconName, ReactNode> = {
   mobile: (
@@ -132,6 +133,7 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M3.5 12h17M12 3.5v17" />
     </>
   ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
   copy: (
     <>
       <rect x="8.5" y="8.5" width="12" height="12" rx="2" />

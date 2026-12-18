@@ -331,6 +331,22 @@ describe("fronteira visual", () => {
     expect(ruleBody(".ds-root")).toContain("scrollbar-color: auto");
   });
 
+  it("todo select do painel tem o rótulo em cima; não existe mais rótulo escondido", () => {
+    const field = ruleBody(".ds-vcard__field");
+    expect(field).toContain("display: grid");
+    expect(field).toContain("gap: 4px");
+    expect(css).not.toContain("ds-vcard__field--labeled");
+    expect(css).not.toContain("ds-visually-hidden");
+  });
+
+  it("o item que Enter abre na busca só fica marcado com o foco no campo", () => {
+    const marked = selectors().filter((selector) => selector.includes("[data-candidate]"));
+    expect(marked).toEqual([
+      '.ds-sidebar:has(.ds-search__input:focus) .ds-item[data-candidate]:not([aria-current="true"])',
+    ]);
+    expect(ruleBody(marked[0]!)).toContain("background: var(--ds-tint-hover)");
+  });
+
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {
     const key = ruleBody(".ds-kbd");
     expect(key).toContain("border: 1px solid var(--ds-tint)");

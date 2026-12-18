@@ -466,6 +466,21 @@
   opacity: 0;
 }
 
+/* Com texto no campo, o lugar do atalho é do botão de limpar. */
+.ds-search__clear.ds-btn {
+  position: absolute;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-color: transparent;
+  border-radius: calc(var(--ds-radius) - 2px);
+  color: var(--ds-muted);
+}
+
+.ds-search__clear.ds-btn:hover {
+  color: var(--ds-fg);
+}
+
 .ds-input,
 .ds-select {
   display: block;
@@ -667,6 +682,13 @@
 }
 
 .ds-item:hover {
+  background: var(--ds-tint-hover);
+  color: var(--ds-fg);
+}
+
+/* Na busca, com o foco no campo: o item que Enter abre fica com o realce do
+   ponteiro, para dar para ver antes de apertar. */
+.ds-sidebar:has(.ds-search__input:focus) .ds-item[data-candidate]:not([aria-current="true"]) {
   background: var(--ds-tint-hover);
   color: var(--ds-fg);
 }
@@ -890,8 +912,7 @@
 }
 
 /* Variações: uma seção por componente, com o título numa linha e os selects
-   embaixo. Sem acordeão, sem contagem. Nas telas, sem rótulo visível; na seção
-   de um componente do catálogo, cada select tem o rótulo em cima.
+   embaixo, cada um com o rótulo em cima. Sem acordeão, sem contagem.
 
    A seção não tem moldura: o select já é uma caixa, e caixa dentro de caixa
    dava duas bordas para ler. Quem separa uma seção da outra é o espaço e o
@@ -949,16 +970,12 @@
   gap: 8px;
 }
 
+/* O rótulo pequeno de `.ds-field__label`, sobre o select. */
 .ds-vcard__field {
-  display: block;
-  min-width: 0;
-}
-
-/* Com rótulo visível: o mesmo rótulo pequeno de `.ds-field__label`, sobre o select. */
-.ds-vcard__field--labeled {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  min-width: 0;
 }
 
 /* Ação da seção, no cabeçalho: um botão pequeno em texto, que não aumenta a
@@ -975,18 +992,6 @@
 .ds-vcard__field .ds-select {
   width: 100%;
   min-width: 0;
-}
-
-.ds-visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
 }
 
 /* Informações: seções com o mesmo título dos grupos da lateral, e cada dado

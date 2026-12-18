@@ -126,10 +126,10 @@ async function click(element: Element) {
   });
 }
 
-/** O select de um cartão das Variações, pelo rótulo acessível (visualmente oculto). */
+/** O select de um cartão das Variações, pelo rótulo dele. */
 function select(container: HTMLElement, name: string): HTMLSelectElement {
   const found = [...container.querySelectorAll<HTMLLabelElement>(".ds-panel label.ds-vcard__field")].find(
-    (label) => label.querySelector(".ds-visually-hidden, .ds-field__label")?.textContent === name,
+    (label) => label.querySelector(".ds-field__label")?.textContent === name,
   );
   const element = found?.querySelector("select");
   if (!element) throw new Error(`Select não encontrado: ${name}`);
@@ -301,6 +301,62 @@ describe("chrome", () => {
       expect(scrolled.at(-1)).toBe("Notice");
     } finally {
       prototype.scrollIntoView = original;
+    }
+  });
+
+  it("na busca, Enter abre o primeiro resultado: o da aba aberta e, sem nenhum nela, o da outra", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    const enter = () =>
+      act(async () => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+    const candidates = () =>
+      [...container.querySelectorAll(".ds-sidebar .ds-item[data-candidate]")].map((item) => item.textContent);
+
+    // Fora da busca, Enter não abre nada e nenhum item fica marcado.
+    await enter();
+    expect(window.location.pathname).toBe("/requests");
+    expect(candidates()).toEqual([]);
+
+    // Dois resultados na aba aberta: abre o primeiro, que é o marcado.
+    await act(async () => setInputValue(input, "request"));
+    expect(candidates()).toEqual(["Request queue2"]);
+    await act(async () => setInputValue(input, "detail"));
+    expect(candidates()).toEqual(["Request detail"]);
+    await enter();
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+
+    // Nada na aba Telas: o resultado está em Componentes, e Enter leva até lá.
+    await act(async () => setInputValue(input, "notice"));
+    expect(candidates()).toEqual([]);
+    await enter();
+    expect(window.location.search).toContain("component=feedback.notice");
+    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")];
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(candidates()).toEqual(["Notice"]);
+  });
+
+  it("com texto, a busca e o filtro trocam o atalho pelo botão de limpar", async () => {
+    const container = await mount("/requests?scenario=queue");
+    for (const [region, label] of [
+      [".ds-sidebar", DEFAULT_LABELS.sidebar.searchClear],
+      [".ds-panel", DEFAULT_LABELS.panel.searchClear],
+    ] as const) {
+      const field = container.querySelector(`${region} .ds-search`)!;
+      const input = field.querySelector<HTMLInputElement>("input")!;
+      expect(field.querySelector(".ds-kbd")).not.toBeNull();
+      expect(field.querySelector(".ds-search__clear")).toBeNull();
+
+      await act(async () => setInputValue(input, "que"));
+      expect(field.querySelector(".ds-kbd")).toBeNull();
+      const clear = field.querySelector<HTMLButtonElement>(".ds-search__clear")!;
+      expect(clear.getAttribute("aria-label")).toBe(label);
+
+      await click(clear);
+      expect(input.value).toBe("");
+      expect(document.activeElement).toBe(input);
+      expect(field.querySelector(".ds-kbd")).not.toBeNull();
     }
   });
 
@@ -952,16 +1008,14 @@ describe("fluxos e controles", () => {
     expect(panel.querySelector(".ds-count")).toBeNull();
     expect(panel.querySelector("[role='radiogroup']")).toBeNull();
     expect(select(container, "Rows").value).toBe("many");
-    // Rótulo visível só no Contexto; nos cartões de grupo o select fica sem.
+    // Todo select tem o rótulo à vista: no Contexto e nos cartões de grupo.
     const [context, table, overlay] = [...panel.querySelectorAll(".ds-vcard")];
-    expect(context!.querySelectorAll(".ds-vcard__field--labeled").length).toBe(
-      context!.querySelectorAll(".ds-vcard__field").length,
-    );
-    expect(context!.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
-    for (const group of [table!, overlay!]) {
-      expect(group.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
-      expect(group.querySelectorAll(".ds-vcard__field--labeled")).toHaveLength(0);
-    }
+    const fieldLabels = (card: Element) =>
+      [...card.querySelectorAll(".ds-vcard__field > .ds-field__label")].map((item) => item.textContent);
+    expect(fieldLabels(context!).slice(0, 2)).toEqual([DEFAULT_LABELS.panel.persona, DEFAULT_LABELS.panel.network]);
+    expect(fieldLabels(table!)).toEqual(["Rows", "Sort"]);
+    expect(fieldLabels(overlay!)).toEqual(["Open"]);
+    expect(panel.querySelectorAll(".ds-vcard__field")).toHaveLength(panel.querySelectorAll(".ds-field__label").length);
     expect(select(container, "Sort").value).toBe("recent");
     expect(select(container, "Open").value).toBe("none");
     expect(select(container, DEFAULT_LABELS.panel.persona)).toBeTruthy();
@@ -1670,7 +1724,7 @@ describe("controles de componente", () => {
     expect(cardTitles(container)).toEqual(["Button"]);
     // No cartão do componente o rótulo de cada select é visível: a fixture e uma
     // linha por propriedade. Nenhum fica só para o leitor de tela.
-    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field--labeled > .ds-field__label")].map(
+    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field > .ds-field__label")].map(
       (item) => item.textContent,
     );
     expect(fields).toEqual([DEFAULT_LABELS.panel.componentVariations, "Variant", "Size", "State"]);
@@ -1695,7 +1749,7 @@ describe("controles de componente", () => {
     );
   });
 
-  it("o rótulo é visível no cartão do componente e no Contexto; cartão de grupo da tela continua sem", async () => {
+  it("o rótulo é visível em todo select do painel: no componente, no Contexto e nos grupos da tela", async () => {
     const themed = catalogDefinition({ theme: { modes: ["light", "dark"], locales: ["pt-BR", "en-US"] } });
     const container = await mount("/?component=actions.button", themed);
     const [context, card] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
@@ -1707,16 +1761,16 @@ describe("controles de componente", () => {
     expect(card!.querySelectorAll(".ds-field__label")).toHaveLength(4);
     expect(container.querySelectorAll(".ds-panel .ds-vcard .ds-visually-hidden")).toHaveLength(0);
 
-    // Numa tela, o Contexto também mostra os rótulos; os controles dos grupos
-    // seguem a decisão de select sem rótulo.
+    // Numa tela também: o Contexto e os grupos.
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
     await click(container.querySelector<HTMLButtonElement>(".ds-sidebar .ds-item")!);
     expect(window.location.search).not.toContain("component=");
-    const [screenContext, ...groups] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
-    expect(screenContext!.querySelectorAll(".ds-vcard__field").length).toBeGreaterThan(0);
-    expect(screenContext!.querySelectorAll(".ds-vcard__field:not(.ds-vcard__field--labeled)")).toHaveLength(0);
-    const groupFields = groups.flatMap((group) => [...group.querySelectorAll(".ds-vcard__field")]);
-    expect(groupFields.filter((field) => field.classList.contains("ds-vcard__field--labeled"))).toHaveLength(0);
+    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field")];
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      expect(field.querySelector(":scope > .ds-field__label")?.textContent, field.textContent ?? "").toBeTruthy();
+    }
+    expect(container.querySelectorAll(".ds-panel .ds-visually-hidden")).toHaveLength(0);
   });
 
   it("todo select do painel traz o chevron do chrome por cima, no lugar da seta do navegador", async () => {

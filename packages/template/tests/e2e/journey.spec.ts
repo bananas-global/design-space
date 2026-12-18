@@ -371,7 +371,7 @@ test.describe("controles de componente", () => {
     await expect(panel.getByRole("combobox", { name: "Variante" })).toHaveValue("primary");
     await expect(panel.getByRole("combobox", { name: "Tamanho" })).toHaveValue("md");
     // Cada select do cartão do componente tem o rótulo visível, em cima dele.
-    const labels = panel.locator(".ds-vcard__field--labeled > .ds-field__label");
+    const labels = panel.locator(".ds-vcard__field > .ds-field__label");
     await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho"]);
     for (const label of await labels.all()) await expect(label).toBeVisible();
   });

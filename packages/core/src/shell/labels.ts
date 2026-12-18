@@ -69,6 +69,7 @@ export type Labels = {
     searchPlaceholder: string;
     searchLabel: string;
     searchShortcut: string;
+    searchClear: string;
     noMatch: (query: string) => string;
     emptyScreens: string;
     emptyComponents: string;
@@ -81,6 +82,7 @@ export type Labels = {
     searchPlaceholder: string;
     searchLabel: string;
     searchShortcut: string;
+    searchClear: string;
     noMatch: (query: string) => string;
     tabs: string;
     variationsTab: string;
@@ -266,6 +268,7 @@ export const DEFAULT_LABELS: Labels = {
     searchPlaceholder: "Buscar",
     searchLabel: "Buscar telas e componentes",
     searchShortcut: "⌘K",
+    searchClear: "Limpar a busca",
     noMatch: (query) => `Nada encontrado para "${query}".`,
     emptyScreens: "Nenhuma tela neste branch. Telas de feature entram por PR, enquanto estão em desenho.",
     emptyComponents: "O produto ainda não registrou componentes.",
@@ -279,6 +282,7 @@ export const DEFAULT_LABELS: Labels = {
     searchPlaceholder: "Filtrar",
     searchLabel: "Filtrar variações e informações",
     searchShortcut: "⌘F",
+    searchClear: "Limpar o filtro",
     noMatch: (query) => `Nada neste painel para "${query}".`,
     tabs: "Variações e informações",
     variationsTab: "Variações",
@@ -450,6 +454,7 @@ export const EN_US_LABELS: Labels = {
     searchPlaceholder: "Search",
     searchLabel: "Search screens and components",
     searchShortcut: "⌘K",
+    searchClear: "Clear search",
     noMatch: (query) => `Nothing found for "${query}".`,
     emptyScreens: "No screens on this branch. Feature screens come in through a pull request while they are being designed.",
     emptyComponents: "The product has not registered any components yet.",
@@ -463,6 +468,7 @@ export const EN_US_LABELS: Labels = {
     searchPlaceholder: "Filter",
     searchLabel: "Filter variations and details",
     searchShortcut: "⌘F",
+    searchClear: "Clear filter",
     noMatch: (query) => `Nothing in this panel for "${query}".`,
     tabs: "Variations and information",
     variationsTab: "Variations",

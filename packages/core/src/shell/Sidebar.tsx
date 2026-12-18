@@ -6,7 +6,8 @@
  * catálogo. A busca vale
  * para as duas abas ao mesmo tempo, sem diferenciar acento nem caixa, e durante
  * a busca cada aba mostra quantos itens casam — quem busca "botao" na aba Telas
- * vê que a resposta está em Componentes.
+ * vê que a resposta está em Componentes. Enter abre o primeiro resultado: o da
+ * aba aberta e, se ela não tem nenhum, o da outra.
  */
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -15,6 +16,7 @@ import type { ComponentPreview, HandoffScope } from "../types/index.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
 
 type SidebarTab = "screens" | "components";
@@ -105,6 +107,26 @@ export function Sidebar({
       ?.scrollIntoView?.({ block: "nearest" });
   }, [activeComponent, activeScreen, currentTab, searching]);
 
+  // O que Enter abre na busca. Fica marcado na lista enquanto o foco está no
+  // campo, para dar para ver antes de apertar.
+  const candidate = useMemo((): { tab: SidebarTab; id: string } | undefined => {
+    if (!searching) return undefined;
+    const screen = flows[0]?.screens[0];
+    const component = groups[0]?.items[0];
+    const found: { tab: SidebarTab; id: string }[] = [];
+    if (screen) found.push({ tab: "screens", id: screen.id });
+    if (component) found.push({ tab: "components", id: component.id });
+    return found.find((item) => item.tab === currentTab) ?? found[0];
+  }, [currentTab, flows, groups, searching]);
+  const openCandidate = () => {
+    if (!candidate) return;
+    setTab(candidate.tab);
+    if (candidate.tab === "screens") onOpenScreen(candidate.id);
+    else onOpenComponent(candidate.id);
+  };
+  const isCandidate = (tabName: SidebarTab, itemId: string) =>
+    candidate?.tab === tabName && candidate.id === itemId;
+
   const toggleGroup = (group: string) =>
     setCollapsed((current) => {
       const next = new Set(current);
@@ -115,24 +137,16 @@ export function Sidebar({
 
   return (
     <nav className="ds-sidebar" aria-label={s.region} style={{ width }}>
-      <div className="ds-search">
-        <Icon name="search" size={14} />
-        <input
-          ref={searchRef}
-          className="ds-input ds-search__input"
-          type="search"
-          value={query}
-          placeholder={s.searchPlaceholder}
-          aria-label={s.searchLabel}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setQuery("");
-          }}
-        />
-        <kbd className="ds-kbd" aria-hidden="true">
-          {s.searchShortcut}
-        </kbd>
-      </div>
+      <SearchField
+        inputRef={searchRef}
+        value={query}
+        onChange={setQuery}
+        placeholder={s.searchPlaceholder}
+        label={s.searchLabel}
+        shortcut={s.searchShortcut}
+        clearLabel={s.searchClear}
+        onEnter={openCandidate}
+      />
 
       <div className="ds-tabs" role="tablist" aria-label={s.tabs} onKeyDown={onTabListKeyDown}>
         <TabButton
@@ -178,6 +192,7 @@ export function Sidebar({
                       key={screen.id}
                       screen={screen}
                       active={screen.id === activeScreen && !activeComponent}
+                      candidate={isCandidate("screens", screen.id)}
                       onOpen={onOpenScreen}
                     />
                   ))}
@@ -226,6 +241,7 @@ export function Sidebar({
                           type="button"
                           className="ds-item"
                           aria-current={component.id === activeComponent ? "true" : undefined}
+                          data-candidate={isCandidate("components", component.id) ? "" : undefined}
                           onClick={() => onOpenComponent(component.id)}
                         >
                           <span className="ds-item__title">{component.name}</span>
@@ -340,10 +356,13 @@ function TabButton({
 function ScreenItem({
   screen,
   active,
+  candidate,
   onOpen,
 }: {
   screen: ScreenNode;
   active: boolean;
+  /** É o que Enter abre na busca. */
+  candidate: boolean;
   onOpen: (screenId: string) => void;
 }) {
   return (
@@ -352,6 +371,7 @@ function ScreenItem({
         type="button"
         className="ds-item"
         aria-current={active ? "true" : undefined}
+        data-candidate={candidate ? "" : undefined}
         onClick={() => onOpen(screen.id)}
       >
         <span className="ds-item__title">{screen.name}</span>

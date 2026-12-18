@@ -36,6 +36,7 @@ import {
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
 
 export type PanelProps = {
@@ -105,24 +106,15 @@ export function Panel(props: PanelProps) {
         onStart={onResizeStart}
         onEnd={onResizeEnd}
       />
-      <div className="ds-search">
-        <Icon name="search" size={14} />
-        <input
-          ref={searchRef}
-          className="ds-input ds-search__input"
-          type="search"
-          value={query}
-          placeholder={labels.searchPlaceholder}
-          aria-label={labels.searchLabel}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setQuery("");
-          }}
-        />
-        <kbd className="ds-kbd" aria-hidden="true">
-          {labels.searchShortcut}
-        </kbd>
-      </div>
+      <SearchField
+        inputRef={searchRef}
+        value={query}
+        onChange={setQuery}
+        placeholder={labels.searchPlaceholder}
+        label={labels.searchLabel}
+        shortcut={labels.searchShortcut}
+        clearLabel={labels.searchClear}
+      />
       <div className="ds-tabs" role="tablist" aria-label={labels.tabs} onKeyDown={onTabListKeyDown}>
         <button
           type="button"
@@ -202,7 +194,6 @@ function Variations({
     <>
       {modes.length > 1 && (
         <Select
-          visibleLabel
           label={p.theme}
           value={controls.themeMode ?? modes[0]!}
           options={modes.map((mode) => ({ value: mode, label: mode }))}
@@ -211,7 +202,6 @@ function Variations({
       )}
       {locales.length > 1 && (
         <Select
-          visibleLabel
           label={p.locale}
           value={controls.locale ?? locales[0]!}
           options={locales.map((locale) => ({ value: locale, label: locale }))}
@@ -268,7 +258,6 @@ function Variations({
           >
             {fixtures.length > 0 && (
               <Select
-                visibleLabel
                 label={p.componentVariations}
                 value={current?.id ?? ""}
                 options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
@@ -278,7 +267,6 @@ function Variations({
             {own.map((control) => (
               <Select
                 key={control.id}
-                visibleLabel
                 label={control.label}
                 hint={control.description}
                 value={componentValues[control.id]!}
@@ -313,7 +301,6 @@ function Variations({
     <div className="ds-vcards">
       <Card title={p.context}>
         <Select
-          visibleLabel
           label={p.persona}
           value={controls.persona ?? ""}
           options={[
@@ -324,7 +311,6 @@ function Variations({
           onChange={(value) => onChange({ persona: value || undefined })}
         />
         <Select
-          visibleLabel
           label={p.network}
           value={controls.network}
           options={NETWORK_STATES.map((state) => ({ value: state, label: labels.network[state] }))}
@@ -333,7 +319,6 @@ function Variations({
         {appearance}
         {adapters.length > 0 && (
           <Select
-            visibleLabel
             label={p.dataSource}
             value={controls.dataSource ?? "fixtures"}
             options={[
@@ -447,16 +432,12 @@ function Card({
 }
 
 /**
- * Todo controle é um select. No cartão de um grupo da tela ele não tem rótulo
- * visível: o cartão é de um componente da tela e as opções dizem o que são; o
- * rótulo fica para o leitor de tela, para a dica e para o filtro do painel.
- *
- * O rótulo é visível (`visibleLabel`), sobre o select, em dois cartões. No do
- * componente do catálogo, porque os selects são as propriedades dele, uma
- * embaixo da outra, e opções como "padrão" ou "md" não dizem de qual. E no
- * Contexto, em tela e em componente, porque ali cada select é de uma natureza
- * — persona, rede, tema, idioma, fonte de dados — e o valor sozinho ("Sucesso",
- * o nome de um modo) não diz qual.
+ * Todo controle é um select, com o rótulo visível em cima dele: no Contexto, no
+ * cartão de um componente do catálogo e nos cartões de grupo de uma tela. O
+ * valor sozinho não diz de que é — "Sucesso", "md", "Todas" —, e dois selects
+ * de um mesmo grupo podem ter opções parecidas. O rótulo também é o nome do
+ * select para o leitor de tela, entra na dica com a `description` e é
+ * alcançado pelo filtro do painel.
  *
  * A seta é o chevron do chrome, por cima do select sem a seta do navegador.
  */
@@ -466,22 +447,16 @@ function Select({
   value,
   options,
   onChange,
-  visibleLabel = false,
 }: {
   label: string;
   hint?: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
-  visibleLabel?: boolean;
 }) {
   return (
-    <label
-      className={visibleLabel ? "ds-vcard__field ds-vcard__field--labeled" : "ds-vcard__field"}
-      data-ds-filter
-      title={hint ? `${label} — ${hint}` : label}
-    >
-      <span className={visibleLabel ? "ds-field__label" : "ds-visually-hidden"}>{label}</span>
+    <label className="ds-vcard__field" data-ds-filter title={hint ? `${label} — ${hint}` : label}>
+      <span className="ds-field__label">{label}</span>
       <span className="ds-select-wrap">
         <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
           {options.map((option) => (

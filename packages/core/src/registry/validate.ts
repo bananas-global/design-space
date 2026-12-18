@@ -12,12 +12,14 @@
 
 import {
   NETWORK_STATES,
+  type Control,
   type ControlGroup,
   type ProductDefinition,
   type RouteDefinition,
   type Scenario,
 } from "../types/index.js";
 import { resolveRoute, screenHref } from "../router/index.js";
+import { ANY_CONTROL_VALUE } from "../controls/params.js";
 
 export type ValidationIssue = {
   level: "error" | "warning";
@@ -226,6 +228,13 @@ export function validateProduct(product: ProductDefinition): ValidationIssue[] {
         `\`defaultFixture\` aponta para fixture inexistente: \`${component.defaultFixture}\`.`,
       );
     }
+    if (component?.controls !== undefined) {
+      if (!Array.isArray(component.controls)) {
+        push("error", where, "`controls`, quando informado, deve ser uma lista de controles.");
+      } else {
+        validateControls(component.controls, where, new Set(), "no componente", push);
+      }
+    }
   }
 
   // Referências das rotas ao catálogo: só aviso, como em `Scenario.components`.
@@ -368,49 +377,72 @@ function validateControlGroups(
       push("error", where, "`controls` do grupo deve ser uma lista.");
       continue;
     }
-    for (const [controlIndex, control] of group.controls.entries()) {
-      const controlWhere = `${where}/control:${control?.id ?? controlIndex}`;
-      if (!isNonEmptyString(control?.id)) {
-        push("error", controlWhere, "`id` do controle é obrigatório.");
-      } else if (!CONTROL_ID_PATTERN.test(control.id)) {
+    validateControls(group.controls, where, controlIds, "na tela", push);
+  }
+}
+
+/**
+ * Forma de uma lista de controles — os de um grupo da tela ou os de um
+ * componente do catálogo. `controlIds` acumula os ids já vistos no mesmo escopo
+ * (a tela inteira, ou o componente), e `scope` diz qual é ele na mensagem.
+ */
+function validateControls(
+  controls: Control[],
+  where: string,
+  controlIds: Set<string>,
+  scope: "na tela" | "no componente",
+  push: (level: ValidationIssue["level"], where: string, message: string) => void,
+): void {
+  for (const [controlIndex, control] of controls.entries()) {
+    const controlWhere = `${where}/control:${control?.id ?? controlIndex}`;
+    if (!isNonEmptyString(control?.id)) {
+      push("error", controlWhere, "`id` do controle é obrigatório.");
+    } else if (!CONTROL_ID_PATTERN.test(control.id)) {
+      push(
+        "error",
+        controlWhere,
+        `Id de controle inválido: \`${control.id}\`. Use letras, números, \`-\`, \`_\` ou \`.\`, sem espaço: ele vira \`c.<id>\` na URL.`,
+      );
+    } else if (controlIds.has(control.id)) {
+      push("error", controlWhere, `\`id\` de controle duplicado ${scope}: \`${control.id}\`.`);
+    } else {
+      controlIds.add(control.id);
+    }
+    if (!isNonEmptyString(control?.label)) push("error", controlWhere, "`label` do controle é obrigatório.");
+    const options = Array.isArray(control?.options) ? control.options : [];
+    if (options.length === 0) {
+      push("error", controlWhere, "`options` precisa de ao menos uma opção.");
+      continue;
+    }
+    const values = new Set<string>();
+    for (const option of options) {
+      if (!isNonEmptyString(option?.value)) {
+        push("error", controlWhere, "Toda opção precisa de `value`.");
+      } else if (scope === "no componente" && option.value === ANY_CONTROL_VALUE) {
         push(
           "error",
           controlWhere,
-          `Id de controle inválido: \`${control.id}\`. Use letras, números, \`-\`, \`_\` ou \`.\`, sem espaço: ele vira \`c.<id>\` na URL.`,
+          `\`${ANY_CONTROL_VALUE}\` é reservado: na URL, \`c.<id>=${ANY_CONTROL_VALUE}\` é "todos os valores" do controle. Use outro \`value\` na opção.`,
         );
-      } else if (controlIds.has(control.id)) {
-        push("error", controlWhere, `\`id\` de controle duplicado na tela: \`${control.id}\`.`);
+      } else if (values.has(option.value)) {
+        push("error", controlWhere, `Opção duplicada: \`${option.value}\`.`);
       } else {
-        controlIds.add(control.id);
+        values.add(option.value);
       }
-      if (!isNonEmptyString(control?.label)) push("error", controlWhere, "`label` do controle é obrigatório.");
-      const options = Array.isArray(control?.options) ? control.options : [];
-      if (options.length === 0) {
-        push("error", controlWhere, "`options` precisa de ao menos uma opção.");
-        continue;
+      if (!isNonEmptyString(option?.label)) {
+        push("error", controlWhere, `A opção \`${option?.value ?? "?"}\` precisa de \`label\`.`);
       }
-      const values = new Set<string>();
-      for (const option of options) {
-        if (!isNonEmptyString(option?.value)) {
-          push("error", controlWhere, "Toda opção precisa de `value`.");
-        } else if (values.has(option.value)) {
-          push("error", controlWhere, `Opção duplicada: \`${option.value}\`.`);
-        } else {
-          values.add(option.value);
-        }
-        if (!isNonEmptyString(option?.label)) {
-          push("error", controlWhere, `A opção \`${option?.value ?? "?"}\` precisa de \`label\`.`);
-        }
-      }
-      if (control.default !== undefined && !values.has(control.default)) {
-        push(
-          "error",
-          controlWhere,
-          `\`default\` não é uma das opções: \`${control.default}\`. Opções: ${[...values]
-            .map((value) => `\`${value}\``)
-            .join(", ")}.`,
-        );
-      }
+    }
+    // Num componente, `default: "*"` é válido: o controle abre em "todos os valores".
+    const opensOnAny = scope === "no componente" && control.default === ANY_CONTROL_VALUE;
+    if (control.default !== undefined && !opensOnAny && !values.has(control.default)) {
+      push(
+        "error",
+        controlWhere,
+        `\`default\` não é uma das opções: \`${control.default}\`. Opções: ${[...values]
+          .map((value) => `\`${value}\``)
+          .join(", ")}.`,
+      );
     }
   }
 }

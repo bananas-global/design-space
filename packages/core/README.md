@@ -136,7 +136,9 @@ routes: [
   componente no catálogo, e a `note` do grupo aparece só como dica (`title`) do
   cabeçalho. **Todo controle é um select**, sem rótulo visível — as opções dizem
   o que são; o `label` fica para o leitor de tela e o filtro, e a `description`
-  vira dica. Num componente, o cartão tem o nome dele e um select das fixtures.
+  vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
+  desde a 0.15, um select por controle do componente — ver
+  [Catálogo de componentes](#catálogo-de-componentes).
   O filtro (`Cmd`/`Ctrl` + `F`) alcança grupos, controles e opções.
 - **Na URL:** cada controle fora do padrão vai como `c.<id>=<value>`. Valor
   inválido cai no padrão e aparece como aviso no diagnóstico. Os `c.*` chegam ao
@@ -237,7 +239,7 @@ painel continuam vencendo. Id inexistente é erro de validação. Sem
 | Barra superior | Nome do produto; viewport (Celular 375, Tablet 768, Desktop 1280, Ajustar), girar, zoom 25–150%, revisão limpa, abrir em nova janela, copiar link, tema, painel e — quando a validação tem algo a dizer — o indicador de diagnóstico. |
 | Esquerda | **Telas** e **Componentes**, com contagem e busca sem acento nem caixa (nome, descrição, fluxo ou grupo, id e `source`). Telas agrupadas por fluxo (`route.group`), componentes por `group`. Redimensionável. |
 | Centro | O quadro do produto no tamanho do viewport, com zoom só de visualização. |
-| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; ou as fixtures do componente) e **Informações** (rota, fluxo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados). Redimensionável. |
+| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um select por controle) e **Informações** (rota, fluxo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
 
 Sem Home: a raiz abre a primeira tela na primeira variação ou, sem telas, o
 primeiro componente. O tema segue o sistema, e a troca é lembrada.
@@ -378,12 +380,12 @@ rede declarados no cenário.
 | `persona` | Troca o papel e as permissões. Omitido quando é o do cenário ou a persona padrão do produto. |
 | `fixture` | Troca a fixture global do cenário ou a fixture local do componente ativo. Omitido quando é a do cenário. |
 | `network` | `success`, `loading`, `empty`, `error`, `slow`. |
-| `c.<id>` | Valor de um controle da tela. Omitido quando é o padrão (ou o que o cenário fixa). |
+| `c.<id>` | Valor de um controle da tela ou, com `component`, de um controle do componente aberto. Omitido quando é o padrão (ou o que o cenário fixa). Com `component`, `c.<id>=*` é "todos os valores" do controle. |
 | `viewport` | `fit`, `mobile`, `tablet`, `desktop`; `custom` para links antigos. |
 | `w` | Largura, quando `viewport=custom`. |
 | `rotate=1` | Troca largura e altura do viewport. |
 | `zoom` | Zoom da visualização, 25–150. Omitido em 100. |
-| `theme`, `locale`, `source` | Variações declaradas pelo produto. |
+| `theme`, `locale`, `source` | Variações declaradas pelo produto. `theme` e `locale` valem também com um componente aberto. |
 | `appearance` | Tema do chrome, `light` ou `dark`. Omitido: última escolha ou o sistema. |
 | `chrome=0` | Revisão limpa: oculta o chrome do ambiente. |
 | `highlight=1` | Destaca os componentes do catálogo na tela. |
@@ -542,6 +544,8 @@ tema, cor ou logo por produto.
   `controlsOf(screen)` e `resolveControls(screen, { scenario, requested })` —
   controles da tela e seus valores (padrão → cenário → URL), com os pedidos
   inválidos em `invalid` (`ControlResolution`).
+  `resolveComponentControls(componentId, requested?)` faz o mesmo para os
+  controles de um componente do catálogo (padrão → URL).
 - `validateProduct(product)` / `validateScenario(scenario)` — validação em runtime
   do contrato. Pega fixture, persona, regra ou rota inexistente, rota duplicada,
   id duplicado e componente citado sem registro — o que o TypeScript não
@@ -553,8 +557,8 @@ tema, cor ou logo por produto.
 O motor fornece navegação, busca e deep link; cada preview continua sendo UI do
 produto. Um produto pode ser só catálogo: com `scenarios`, `fixtures` e `routes`
 vazios, a aba Telas some e a raiz abre o primeiro componente. As **variações** de
-um componente são as `fixtures` dele; `source` diz de onde ele vem no sistema
-real.
+um componente são as `fixtures` dele (os dados) e, desde a 0.15, os `controls`
+(as propriedades); `source` diz de onde ele vem no sistema real.
 
 ```tsx
 // O mesmo componente que as telas importam.
@@ -632,17 +636,178 @@ function StatusPreview() {
 }
 ```
 
-### Três tipos de estado
+#### Controles do componente (0.15)
+
+Um componente raramente varia numa lista só: ele tem **propriedades**
+— variante, tamanho, estado —, e elas se combinam. `ComponentPreview.controls`
+declara uma dimensão por controle, com o mesmo tipo `Control` das telas, e o
+preview recebe os valores em `ComponentPreviewProps.controls`
+([decisão 0019](../../docs/decisions/0019-controles-por-propriedade-no-catalogo.md)).
+
+```tsx
+function ButtonPreview({ data, controls }: ComponentPreviewProps<ButtonData>) {
+  return (
+    <Button
+      variant={controls.variant as ButtonVariant}
+      size={controls.size as ButtonSize}
+      disabled={controls.state === "disabled"}
+    >
+      {data?.label ?? "Continuar"}
+    </Button>
+  );
+}
+
+const button: ComponentPreview<ButtonData> = {
+  id: "actions.button",
+  name: "Botão",
+  preview: ButtonPreview,
+  controls: [
+    {
+      id: "variant",
+      label: "Variante",
+      description: "Peso visual da ação.", // vira dica do select
+      options: [
+        { value: "primary", label: "Primária" },
+        { value: "secondary", label: "Secundária" },
+        { value: "danger", label: "Perigo" },
+      ],
+    },
+    {
+      id: "size",
+      label: "Tamanho",
+      default: "md", // sem `default`, vale a primeira opção
+      options: [
+        { value: "sm", label: "Pequeno" },
+        { value: "md", label: "Médio" },
+        { value: "lg", label: "Grande" },
+      ],
+    },
+    {
+      id: "state",
+      label: "Estado",
+      options: [
+        { value: "enabled", label: "Habilitado" },
+        { value: "disabled", label: "Desabilitado" },
+      ],
+    },
+  ],
+  // `fixtures` continua opcional e convive com os controles.
+};
+```
+
+- **No painel Variações**, o cartão do componente tem o select das fixtures
+  (quando ele declara fixtures) e, embaixo, um select por controle. Diferente
+  dos cartões de grupo das telas, aqui **cada select tem o rótulo visível**, em
+  cima dele: o `label` do controle (e "Variações do componente" no das
+  fixtures). As propriedades ficam uma embaixo da outra, e opções como "padrão"
+  ou "md" não dizem de qual são. O `label` continua sendo o nome do select para
+  o leitor de tela e o filtro, e a `description`, a dica. Componente só com `controls`, sem
+  fixtures, tem o cartão do mesmo jeito. Sem fixtures nem controles, o painel
+  diz que o componente não declara variações, como antes.
+- **Tema e idioma.** Com um componente aberto, o painel abre com o cartão
+  **Contexto** só com tema e idioma, quando o produto declara mais de um modo
+  em `theme.modes` ou mais de um idioma em `theme.locales`. Persona, rede e
+  fonte de dados são da situação de uma tela e não aparecem. A escolha vai para
+  `theme=`/`locale=`, chega ao preview em `themeMode`/`locale` (e ao `wrapper`
+  do produto em `context.themeMode`/`context.locale`) e segue de um componente
+  para o outro.
+- **Na URL**, cada controle fora do padrão vai como `c.<id>=<value>`, depois da
+  fixture: `?component=actions.button&c.variant=danger&c.size=lg`. O link
+  copiado, "Abrir em nova janela" e a recarga reabrem a mesma combinação, e
+  trocar um controle atualiza o quadro por mensagem, sem recarregar. Valor que
+  não é opção cai no padrão e vira aviso no diagnóstico, assim como um `c.*` que
+  o componente não tem.
+- **No preview**, `controls` traz o valor de cada controle (id → value) com os
+  padrões aplicados, sempre uma das opções declaradas; é `{}` quando o
+  componente não declara controles. O preview só lê: quem muda é o painel.
+- **Trocar de componente** não leva os `c.*` do anterior. Dois componentes podem ter um controle com o mesmo id; cada um abre
+  nos próprios padrões.
+- **Informações** lista os controles com o valor atual e o `c.<id>=<value>` que
+  o reproduz.
+- **Validação:** id de controle único dentro do componente e no formato de
+  parâmetro de URL, `label` obrigatório, ao menos uma opção, opção sem valor
+  repetido e `default` entre as opções.
+- **Em link gerado por código:** `componentUrl(component, { overrides: {
+  componentControls: { variant: "danger" } } })`.
+
+##### A matriz: "todos os valores" em cada controle
+
+Não existe um modo separado. Todo select de controle de componente tem, além
+das opções declaradas, uma primeira opção "Todos os valores"
+(`labels.panel.matrixAny`). O que o preview mostra sai só dos selects:
+
+- todo controle em "todos os valores": a **matriz completa**;
+- um ou mais com valor escolhido: a matriz **filtrada** por eles;
+- todos com valor escolhido: **uma combinação**.
+
+No topo do painel, acima do contexto, das fixtures e de todos os controles,
+fica o botão **Ver matriz completa** (`labels.panel.matrix`). Ele põe todos os
+controles em "todos os valores", e fica desabilitado quando já estão. Não é um
+alternador: para sair da matriz, escolhe-se um valor nos selects.
+
+O motor não desenha a grade — isso é aparência, e é do preview. Ele entrega:
+
+```ts
+interface ComponentPreviewProps<TData> {
+  // ...
+  /** Sempre completo e sempre uma opção declarada. O controle em "todos os valores" vem com o padrão dele. */
+  controls: Record<string, string>;
+  /** Ids dos controles em "todos os valores", na ordem declarada. `[]` = uma combinação só. */
+  freeControls: string[];
+}
+```
+
+`freeControls` é a única fonte para saber se um controle está fixado ou solto;
+o valor em `controls` de um controle solto é só um preenchimento. O preview
+percorre as opções dos controles em `freeControls` (as que ele mesmo declarou)
+e mantém os demais no valor de `controls`:
+
+```tsx
+function ButtonPreview({ controls, freeControls }: ComponentPreviewProps) {
+  if (freeControls.length === 0) return <Button variant={controls.variant} size={controls.size} />;
+  const free = buttonControls.filter((control) => freeControls.includes(control.id));
+  return combinations(free).map((values) => (
+    <Button key={JSON.stringify(values)} {...controls} {...values} />
+  ));
+}
+```
+
+`controls` continua completo de propósito: um preview que ainda não lê
+`freeControls` segue funcionando e mostra uma combinação válida, em vez de
+receber `undefined` — ou o `*` da URL — numa prop do componente.
+
+**Na URL**, "todos os valores" é `c.<id>=*`. A matriz completa de um botão com
+variante e tamanho é `?component=actions.button&c.variant=*&c.size=*`; a
+filtrada, `&c.variant=danger&c.size=*`. `*` é reservado: opção de controle de
+componente não pode ter esse `value` (erro de validação), e numa tela ele não
+tem significado. A regra de sempre continua valendo — só vai para a URL o que
+difere do valor inicial do controle.
+
+**Como o componente abre.** Sem nada na URL, cada controle abre no padrão dele
+(`default`, ou a primeira opção): uma combinação, com o botão habilitado. Para
+um controle abrir em "todos os valores", declare `default: "*"` nele; com todos
+assim, o componente abre na matriz completa. Nesse caso o valor inicial é `*`,
+então é o valor fixado que vai para a URL (`c.variant=primary`).
+
+A fixture não entra na matriz: continua sendo uma por vez.
+
+O que é propriedade do componente vai em `controls`; o que é conteúdo — rótulo
+longo, lista vazia, dado em erro — continua em `fixtures`. O motor desenha toda
+combinação que os controles permitem: se uma combinação não existe no
+componente real, o preview é quem decide o que mostrar nela.
+
+### Quatro tipos de estado
 
 - **Fixture de cenário:** vive em `ProductDefinition.fixtures` e materializa uma
   situação completa, com persona, permissões, regras e intenção.
 - **Fixture de componente:** vive em `ComponentPreview.fixtures`, tem escopo
   somente naquele componente e representa dados como padrão, preenchido, vazio,
-  carregando, erro, desabilitado ou conteúdo longo. Não recebe nem simula
-  `ScenarioContext`.
+  carregando, erro ou conteúdo longo. Não recebe nem simula `ScenarioContext`.
+- **Controle de componente:** vive em `ComponentPreview.controls`, tem escopo
+  somente naquele componente e representa uma propriedade dele — variante,
+  tamanho, estado. Combina com os outros controles e com a fixture.
 - **Estado interativo local:** modal aberto, checkbox marcado, hover ou foco
-  continuam no próprio preview. Não precisam de uma segunda abstração de
-  variants.
+  continuam no próprio preview, quando não vale a pena endereçá-los por link.
 
 ### Deploy e deep links
 
@@ -655,7 +820,9 @@ omite branch e commit.
   ambiente: o motor é biblioteca compilada e não alcança o build de quem o
   consome.
 - `scenarioUrl(scenario, options)` — URL absoluta reproduzível.
-- `componentUrl(component, options)` — URL absoluta do componente com sua fixture.
+- `componentUrl(component, options)` — URL absoluta do componente com sua fixture;
+  `overrides.componentControls` acrescenta os `c.<id>` (`"*"` para "todos os
+  valores").
 - `commitUrl(scenario, { template })` — URL imutável do cenário num commit. O
   template é do produto, com `{commit}` ou `{shortCommit}`.
 

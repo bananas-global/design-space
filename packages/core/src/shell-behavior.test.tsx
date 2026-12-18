@@ -129,7 +129,7 @@ async function click(element: Element) {
 /** O select de um cartão das Variações, pelo rótulo acessível (visualmente oculto). */
 function select(container: HTMLElement, name: string): HTMLSelectElement {
   const found = [...container.querySelectorAll<HTMLLabelElement>(".ds-panel label.ds-vcard__field")].find(
-    (label) => label.querySelector(".ds-visually-hidden")?.textContent === name,
+    (label) => label.querySelector(".ds-visually-hidden, .ds-field__label")?.textContent === name,
   );
   const element = found?.querySelector("select");
   if (!element) throw new Error(`Select não encontrado: ${name}`);
@@ -1336,4 +1336,650 @@ describe("0.10.0: a tela que escreve a query durante a renderização", () => {
       expect(error).not.toHaveBeenCalled();
       error.mockRestore();
     }));
+});
+
+/* ------------------------------------------- controles de componente */
+
+function TunableButtonPreview({
+  data,
+  controls,
+  freeControls,
+  themeMode,
+  locale,
+}: ComponentPreviewProps<{ label: string }>) {
+  return (
+    <main>
+      <button type="button" data-variant={controls.variant} data-size={controls.size} disabled={controls.state === "disabled"}>
+        {data?.label ?? "empty"}
+      </button>
+      <output data-testid="preview-controls">{JSON.stringify(controls)}</output>
+      <output data-testid="preview-free">{JSON.stringify(freeControls)}</output>
+      <output data-testid="preview-theme">{`${themeMode}/${locale}`}</output>
+    </main>
+  );
+}
+
+function catalogDefinition(overrides: Partial<ProductDefinition> = {}): ProductDefinition {
+  return product({
+    components: [
+      {
+        id: "actions.button",
+        name: "Button",
+        group: "Actions",
+        source: "components/button.ex → button/1",
+        preview: TunableButtonPreview,
+        fixtures: [
+          { id: "default", label: "Default", description: "Ready to use.", data: { label: "Continue" } },
+          { id: "long", label: "Long label", data: { label: "Continue to the next step" } },
+        ],
+        controls: [
+          {
+            id: "variant",
+            label: "Variant",
+            description: "Visual weight of the action.",
+            options: [
+              { value: "primary", label: "Primary" },
+              { value: "secondary", label: "Secondary" },
+              { value: "danger", label: "Danger" },
+            ],
+          },
+          {
+            id: "size",
+            label: "Size",
+            default: "md",
+            options: [
+              { value: "sm", label: "Small" },
+              { value: "md", label: "Medium" },
+              { value: "lg", label: "Large" },
+            ],
+          },
+          {
+            id: "state",
+            label: "State",
+            options: [
+              { value: "enabled", label: "Enabled" },
+              { value: "disabled", label: "Disabled" },
+            ],
+          },
+        ],
+      },
+      {
+        // Só controles, sem fixture — e um `size` com outras opções.
+        id: "forms.field",
+        name: "Field",
+        group: "Forms",
+        preview: TunableButtonPreview,
+        controls: [
+          {
+            id: "size",
+            label: "Density",
+            options: [
+              { value: "compact", label: "Compact" },
+              { value: "regular", label: "Regular" },
+            ],
+          },
+        ],
+      },
+      { id: "feedback.notice", name: "Notice", group: "Feedback", preview: () => null },
+    ],
+    ...overrides,
+  });
+}
+
+describe("controles de componente", () => {
+  const cardTitles = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map((item) => item.textContent);
+
+  it("o cartão do componente traz o select das fixtures e um select por controle", async () => {
+    const container = await mount("/?component=actions.button", catalogDefinition());
+    expect(cardTitles(container)).toEqual(["Button"]);
+    // No cartão do componente o rótulo de cada select é visível: a fixture e uma
+    // linha por propriedade. Nenhum fica só para o leitor de tela.
+    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field--labeled > .ds-field__label")].map(
+      (item) => item.textContent,
+    );
+    expect(fields).toEqual([DEFAULT_LABELS.panel.componentVariations, "Variant", "Size", "State"]);
+    expect(container.querySelectorAll(".ds-panel .ds-vcard .ds-visually-hidden")).toHaveLength(0);
+    // O rótulo continua ligado ao select: é o nome acessível dele.
+    expect(select(container, "Variant").closest("label")!.querySelector(".ds-field__label")!.textContent).toBe(
+      "Variant",
+    );
+    expect(select(container, DEFAULT_LABELS.panel.componentVariations).value).toBe("default");
+    expect(select(container, "Variant").value).toBe("primary");
+    expect(select(container, "Size").value).toBe("md");
+    // Além das opções dele, todo controle de componente tem "todos os valores".
+    expect([...select(container, "Size").options].map((option) => option.textContent)).toEqual([
+      DEFAULT_LABELS.panel.matrixAny,
+      "Small",
+      "Medium",
+      "Large",
+    ]);
+    // A `description` continua como dica.
+    expect(select(container, "Variant").closest("label")!.getAttribute("title")).toBe(
+      "Variant — Visual weight of the action.",
+    );
+  });
+
+  it("o rótulo visível é só do cartão do componente: tela e cartão Contexto continuam sem", async () => {
+    const themed = catalogDefinition({ theme: { modes: ["light", "dark"] } });
+    const container = await mount("/?component=actions.button", themed);
+    const [context, card] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
+    expect(context!.querySelectorAll(".ds-field__label")).toHaveLength(0);
+    expect(context!.querySelector(".ds-visually-hidden")!.textContent).toBe(DEFAULT_LABELS.panel.theme);
+    expect(card!.querySelectorAll(".ds-field__label")).toHaveLength(4);
+
+    // Numa tela, os controles dos grupos seguem a decisão de select sem rótulo.
+    await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
+    await click(container.querySelector<HTMLButtonElement>(".ds-sidebar .ds-item")!);
+    expect(window.location.search).not.toContain("component=");
+    expect(container.querySelectorAll(".ds-panel .ds-vcard__field").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".ds-panel .ds-vcard__field--labeled")).toHaveLength(0);
+  });
+
+  it("mudar um controle vai para a URL e para o quadro por mensagem, sem recarregar", async () => {
+    const container = await mount("/?component=actions.button", catalogDefinition());
+    const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
+    const src = frame.getAttribute("src");
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+
+    await choose(select(container, "Variant"), "danger");
+    await choose(select(container, "Size"), "lg");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger&c.size=lg");
+    expect(frame.getAttribute("src")).toBe(src);
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        ds: 1,
+        type: "location",
+        url: `/?component=actions.button&fixture=default&c.variant=danger&c.size=lg&${FRAME_PARAM}=1`,
+      },
+      window.location.origin,
+    );
+    expect(select(container, "Variant").value).toBe("danger");
+
+    // A fixture troca sem mexer nos controles, e voltar ao padrão tira o parâmetro.
+    await choose(select(container, DEFAULT_LABELS.panel.componentVariations), "long");
+    expect(window.location.search).toBe("?component=actions.button&fixture=long&c.variant=danger&c.size=lg");
+    await choose(select(container, "Variant"), "primary");
+    await choose(select(container, "Size"), "md");
+    expect(window.location.search).toBe("?component=actions.button&fixture=long");
+  });
+
+  it("componente só com controles, sem fixtures, tem cartão e funciona", async () => {
+    const container = await mount("/?component=forms.field", catalogDefinition());
+    expect(container.querySelector(".ds-panel")!.textContent).not.toContain(
+      DEFAULT_LABELS.panel.noComponentVariations,
+    );
+    expect(cardTitles(container)).toEqual(["Field"]);
+    await choose(select(container, "Density"), "regular");
+    expect(window.location.search).toBe("?component=forms.field&c.size=regular");
+  });
+
+  it("componente sem fixtures nem controles continua dizendo que não tem variações", async () => {
+    const container = await mount("/?component=feedback.notice&c.variant=danger", catalogDefinition());
+    expect(container.querySelector(".ds-panel .ds-vcard")).toBeNull();
+    expect(container.querySelector(".ds-panel")!.textContent).toContain(DEFAULT_LABELS.panel.noComponentVariations);
+    // Quem não declara controles não ganha aviso por um `c.*` perdido na URL.
+    expect(container.querySelector(".ds-diagnostics__trigger")?.getAttribute("data-level")).not.toBe("warning");
+  });
+
+  it("\"Copiar link\" e \"Abrir em nova janela\" levam os controles", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      const container = await mount("/?component=actions.button&zoom=75", catalogDefinition());
+      await choose(select(container, "Variant"), "danger");
+      await click(button(container, DEFAULT_LABELS.topbar.copyLink));
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("/?component=actions.button&fixture=default&c.variant=danger&zoom=75"),
+      );
+
+      vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
+        location: { href: "about:blank" },
+      } as Window);
+      await click(button(container, DEFAULT_LABELS.topbar.openFrame));
+      expect(open).toHaveBeenCalledWith(
+        `/?component=actions.button&fixture=default&c.variant=danger&${FRAME_PARAM}=1`,
+        "_blank",
+        "noopener",
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("recarregar a URL reabre a mesma combinação", async () => {
+    const container = await mount(
+      "/?component=actions.button&fixture=long&c.variant=danger&c.state=disabled",
+      catalogDefinition(),
+    );
+    expect(select(container, DEFAULT_LABELS.panel.componentVariations).value).toBe("long");
+    expect(select(container, "Variant").value).toBe("danger");
+    expect(select(container, "Size").value).toBe("md");
+    expect(select(container, "State").value).toBe("disabled");
+    expect(container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!.getAttribute("src")).toBe(
+      `/?component=actions.button&fixture=long&c.variant=danger&c.state=disabled&${FRAME_PARAM}=1`,
+    );
+  });
+
+  it("valor inválido na URL cai no padrão e vira aviso no diagnóstico", async () => {
+    const container = await mount("/?component=actions.button&c.size=xl&c.ghost=1", catalogDefinition());
+    expect(select(container, "Size").value).toBe("md");
+    const trigger = container.querySelector<HTMLButtonElement>(".ds-diagnostics__trigger")!;
+    expect(trigger.getAttribute("data-level")).toBe("warning");
+    await click(trigger);
+    const popover = container.querySelector(".ds-diagnostics__popover")!.textContent;
+    expect(popover).toContain(DEFAULT_LABELS.diagnostics.invalidControl("size", "xl", "md"));
+    expect(popover).toContain(DEFAULT_LABELS.diagnostics.unknownComponentControl("ghost", "1"));
+
+    // A primeira troca no painel limpa da URL o que não é do componente.
+    await choose(select(container, "Variant"), "danger");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger");
+  });
+
+  it("trocar de componente não leva para o outro um `c.*` que não é dele", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger&c.size=lg", catalogDefinition());
+    // `forms.field` também tem um controle `size`, com outras opções.
+    await click(button(container, "Field"));
+    expect(window.location.search).toBe("?component=forms.field");
+    expect(select(container, "Density").value).toBe("compact");
+    expect(container.querySelector(".ds-diagnostics__trigger")?.getAttribute("data-level")).not.toBe("warning");
+
+    await choose(select(container, "Density"), "regular");
+    await click(button(container, "Notice"));
+    expect(window.location.search).toBe("?component=feedback.notice");
+
+    // E de volta ao botão, ele abre nos padrões.
+    await click(button(container, "Button"));
+    expect(window.location.search).toBe("?component=actions.button&fixture=default");
+    expect(select(container, "Variant").value).toBe("primary");
+  });
+
+  it("abrir uma tela a partir do componente deixa os controles dele para trás", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger&tab=info", catalogDefinition());
+    await click(button(container, "Request queue"));
+    expect(window.location.pathname).toBe("/requests");
+    expect(window.location.search).not.toContain("c.variant");
+  });
+
+  it("Informações do componente listam os controles com o valor atual", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger&tab=info", catalogDefinition());
+    const panel = container.querySelector(".ds-panel")!;
+    const titles = [...panel.querySelectorAll(".ds-section__title")].map((item) => item.textContent);
+    expect(titles).toEqual([DEFAULT_LABELS.info.component, DEFAULT_LABELS.info.controls, DEFAULT_LABELS.info.usedIn]);
+    expect(panel.textContent).toContain("Danger");
+    expect(panel.textContent).toContain("c.variant=danger");
+    expect(panel.textContent).toContain("c.size=md");
+
+    // Componente sem controles não ganha a seção.
+    await click(button(container, "Notice"));
+    expect(
+      [...container.querySelectorAll(".ds-panel .ds-section__title")].map((item) => item.textContent),
+    ).toEqual([DEFAULT_LABELS.info.component, DEFAULT_LABELS.info.usedIn]);
+  });
+
+  it("o filtro do painel alcança controles e opções do componente", async () => {
+    const container = await mount("/?component=actions.button", catalogDefinition());
+    const input = container.querySelector<HTMLInputElement>(".ds-panel .ds-search input")!;
+    const visible = () =>
+      [...container.querySelectorAll<HTMLElement>(".ds-panel [data-ds-filter]")]
+        .filter((row) => !row.hidden && !row.closest("[hidden]"))
+        .map((row) => row.textContent);
+
+    await act(async () => setInputValue(input, "danger"));
+    expect(visible()).toEqual([`Variant${DEFAULT_LABELS.panel.matrixAny}PrimarySecondaryDanger`]);
+    await act(async () => setInputValue(input, "size"));
+    expect(visible()).toEqual([`Size${DEFAULT_LABELS.panel.matrixAny}SmallMediumLarge`]);
+    // O botão do topo também é uma linha do filtro.
+    await act(async () => setInputValue(input, DEFAULT_LABELS.panel.matrix));
+    expect(visible()).toEqual([DEFAULT_LABELS.panel.matrix]);
+  });
+
+  it("dentro do quadro, o preview recebe os controles com os padrões aplicados", async () => {
+    const container = await mount(
+      `/?component=actions.button&fixture=long&c.variant=danger&c.size=lg&${FRAME_PARAM}=1`,
+      catalogDefinition(),
+    );
+    const controls = () => JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!);
+    expect(controls()).toEqual({ variant: "danger", size: "lg", state: "enabled" });
+    const rendered = container.querySelector("button")!;
+    expect(rendered.textContent).toBe("Continue to the next step");
+    expect(rendered.dataset.variant).toBe("danger");
+    expect(rendered.dataset.size).toBe("lg");
+  });
+
+  it("dentro do quadro, valor inválido chega como o padrão, e sem controles o preview recebe objeto vazio", async () => {
+    const container = await mount(`/?component=actions.button&c.size=xl&${FRAME_PARAM}=1`, catalogDefinition());
+    expect(JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!)).toEqual({
+      variant: "primary",
+      size: "md",
+      state: "enabled",
+    });
+    act(() => root?.unmount());
+    document.body.innerHTML = "";
+
+    const Probe = ({ controls }: ComponentPreviewProps) => <output>{JSON.stringify(controls)}</output>;
+    const plain = await mount(
+      `/?component=feedback.notice&c.variant=danger&${FRAME_PARAM}=1`,
+      catalogDefinition({ components: [{ id: "feedback.notice", name: "Notice", preview: Probe }] }),
+    );
+    expect(plain.textContent).toBe("{}");
+  });
+
+  it("o quadro troca os controles por mensagem do pai, sem recarregar", () =>
+    withParent(async (parent) => {
+      const container = await mount(`/?component=actions.button&${FRAME_PARAM}=1`, catalogDefinition());
+      await act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: window.location.origin,
+            source: parent as unknown as MessageEventSource,
+            data: {
+              ds: 1,
+              type: "location",
+              url: `/?component=actions.button&fixture=default&c.state=disabled&${FRAME_PARAM}=1`,
+            },
+          }),
+        );
+      });
+      expect(container.querySelector("button")!.disabled).toBe(true);
+    }));
+});
+
+describe("tema e idioma com um componente aberto", () => {
+  const themed = (theme: ProductDefinition["theme"]) => catalogDefinition({ theme });
+  const cardTitles = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map((item) => item.textContent);
+
+  it("com mais de um modo de tema, o cartão Contexto aparece antes do cartão do componente", async () => {
+    const container = await mount("/?component=actions.button", themed({ modes: ["light", "dark"] }));
+    expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context, "Button"]);
+    const theme = select(container, DEFAULT_LABELS.panel.theme);
+    expect([...theme.options].map((option) => option.value)).toEqual(["light", "dark"]);
+    expect(theme.value).toBe("light");
+
+    // Persona, rede e idioma único ficam de fora.
+    const context = container.querySelector(".ds-panel .ds-vcard")!;
+    expect(context.querySelectorAll("select")).toHaveLength(1);
+  });
+
+  it("trocar o tema vai para a URL e para o quadro, e convive com os controles", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger", themed({ modes: ["light", "dark"] }));
+    const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+
+    await choose(select(container, DEFAULT_LABELS.panel.theme), "dark");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger&theme=dark");
+    expect(post).toHaveBeenLastCalledWith(
+      {
+        ds: 1,
+        type: "location",
+        url: `/?component=actions.button&fixture=default&c.variant=danger&theme=dark&${FRAME_PARAM}=1`,
+      },
+      window.location.origin,
+    );
+
+    // O tema é do ambiente: segue para o próximo componente.
+    await click(button(container, "Field"));
+    expect(window.location.search).toBe("?component=forms.field&theme=dark");
+    expect(select(container, DEFAULT_LABELS.panel.theme).value).toBe("dark");
+  });
+
+  it("com mais de um idioma, o seletor de idioma aparece junto", async () => {
+    const container = await mount(
+      "/?component=actions.button",
+      themed({ modes: ["light", "dark"], locales: ["pt-BR", "en-US"] }),
+    );
+    await choose(select(container, DEFAULT_LABELS.panel.locale), "en-US");
+    expect(new URLSearchParams(window.location.search).get("locale")).toBe("en-US");
+    expect(select(container, DEFAULT_LABELS.panel.theme)).toBeTruthy();
+  });
+
+  it("componente sem variações ainda oferece o tema", async () => {
+    const container = await mount("/?component=feedback.notice", themed({ modes: ["light", "dark"] }));
+    expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context]);
+    expect(container.querySelector(".ds-panel")!.textContent).toContain(DEFAULT_LABELS.panel.noComponentVariations);
+  });
+
+  it("com um modo só, ou nenhum, o painel do componente fica como antes", async () => {
+    const container = await mount("/?component=actions.button", themed({ modes: ["light"], locales: ["pt-BR"] }));
+    expect(cardTitles(container)).toEqual(["Button"]);
+  });
+
+  it("dentro do quadro, o preview recebe o tema e o idioma escolhidos", async () => {
+    const container = await mount(
+      `/?component=actions.button&theme=dark&locale=en-US&${FRAME_PARAM}=1`,
+      themed({ modes: ["light", "dark"], locales: ["pt-BR", "en-US"] }),
+    );
+    expect(container.querySelector("[data-testid='preview-theme']")!.textContent).toBe("dark/en-US");
+  });
+
+  it("nas telas, o cartão Contexto continua com persona, rede, tema e idioma, nesta ordem", async () => {
+    const container = await mount(
+      "/requests?scenario=queue",
+      themed({ modes: ["light", "dark"], locales: ["pt-BR", "en-US"] }),
+    );
+    const context = container.querySelector(".ds-panel .ds-vcard")!;
+    expect([...context.querySelectorAll(".ds-visually-hidden")].map((item) => item.textContent)).toEqual([
+      DEFAULT_LABELS.panel.persona,
+      DEFAULT_LABELS.panel.network,
+      DEFAULT_LABELS.panel.theme,
+      DEFAULT_LABELS.panel.locale,
+    ]);
+  });
+});
+
+describe("matriz de um componente: \"todos os valores\" em cada controle", () => {
+  const ALL = "*";
+  const full = (container: HTMLElement) => button(container, DEFAULT_LABELS.panel.matrix);
+  const any = DEFAULT_LABELS.panel.matrixAny;
+  const cardTitles = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map((item) => item.textContent);
+  const openOnAny = () => {
+    const definition = catalogDefinition();
+    return {
+      ...definition,
+      components: definition.components!.map((component) => ({
+        ...component,
+        controls: component.controls?.map((control) => ({ ...control, default: ALL })),
+      })),
+    };
+  };
+
+  it("o botão é o primeiro item do painel, acima do contexto, das fixtures e de todos os controles", async () => {
+    const container = await mount(
+      "/?component=actions.button",
+      catalogDefinition({ theme: { modes: ["light", "dark"] } }),
+    );
+    const body = container.querySelector(".ds-panel .ds-panel__body .ds-vcards")!;
+    expect(body.firstElementChild!.contains(full(container))).toBe(true);
+    expect(full(container).closest(".ds-vcard")).toBeNull();
+    expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context, "Button"]);
+    // Não é alternador: sem `aria-pressed`. Habilitado porque há controle com valor fixado.
+    expect(full(container).hasAttribute("aria-pressed")).toBe(false);
+    expect(full(container).disabled).toBe(false);
+    expect(DEFAULT_LABELS.panel.matrix).toBe("Ver matriz completa");
+  });
+
+  it("componente sem controles não tem o botão", async () => {
+    const container = await mount("/?component=actions.button", product());
+    expect(
+      [...container.querySelectorAll(".ds-panel button")].some(
+        (item) => item.textContent === DEFAULT_LABELS.panel.matrix,
+      ),
+    ).toBe(false);
+  });
+
+  it("abre na combinação padrão; o botão põe todos os selects em \"todos\" e fica desabilitado", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger", catalogDefinition());
+    const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
+    const src = frame.getAttribute("src");
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    expect(select(container, "Variant").value).toBe("danger");
+    expect(select(container, "Size").value).toBe("md");
+
+    await click(full(container));
+    const search = "?component=actions.button&fixture=default&c.variant=*&c.size=*&c.state=*";
+    expect(window.location.search).toBe(search);
+    for (const name of ["Variant", "Size", "State"]) {
+      expect(select(container, name).value).toBe(ALL);
+      expect(select(container, name).selectedOptions[0]!.textContent).toBe(any);
+    }
+    expect(full(container).disabled).toBe(true);
+    // A fixture não entra na matriz: continua uma por vez.
+    expect(select(container, DEFAULT_LABELS.panel.componentVariations).value).toBe("default");
+    // O quadro recebe por mensagem, sem recarregar.
+    expect(frame.getAttribute("src")).toBe(src);
+    expect(post).toHaveBeenLastCalledWith(
+      { ds: 1, type: "location", url: `/${search}&${FRAME_PARAM}=1` },
+      window.location.origin,
+    );
+  });
+
+  it("fixar qualquer propriedade reabilita o botão; voltar todas para \"todos\" o desabilita", async () => {
+    const container = await mount(
+      "/?component=actions.button&c.variant=*&c.size=*&c.state=*",
+      catalogDefinition(),
+    );
+    expect(full(container).disabled).toBe(true);
+
+    await choose(select(container, "Variant"), "danger");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger&c.size=*&c.state=*");
+    expect(full(container).disabled).toBe(false);
+
+    // Fixar no padrão do controle tira o parâmetro: a ausência é o padrão.
+    await choose(select(container, "Size"), "md");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger&c.state=*");
+    expect(select(container, "Size").value).toBe("md");
+
+    await choose(select(container, "Variant"), ALL);
+    await choose(select(container, "Size"), ALL);
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=*&c.size=*&c.state=*");
+    expect(full(container).disabled).toBe(true);
+  });
+
+  it("um select sozinho põe a propriedade em \"todos\", sem passar pelo botão", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger", catalogDefinition());
+    await choose(select(container, "Size"), ALL);
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=danger&c.size=*");
+    expect(full(container).disabled).toBe(false);
+  });
+
+  it("\"Copiar link\", \"Abrir em nova janela\" e a recarga levam os `*`", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    try {
+      const container = await mount("/?component=actions.button&c.variant=*&c.state=disabled&zoom=75", catalogDefinition());
+      expect(select(container, "Variant").value).toBe(ALL);
+      expect(select(container, "State").value).toBe("disabled");
+
+      await click(button(container, DEFAULT_LABELS.topbar.copyLink));
+      expect(writeText).toHaveBeenCalledWith(
+        expect.stringContaining("/?component=actions.button&c.variant=*&c.state=disabled&zoom=75"),
+      );
+      vi.spyOn(HTMLIFrameElement.prototype, "contentWindow", "get").mockReturnValue({
+        location: { href: "about:blank" },
+      } as Window);
+      await click(button(container, DEFAULT_LABELS.topbar.openFrame));
+      expect(open).toHaveBeenCalledWith(
+        `/?component=actions.button&c.variant=*&c.state=disabled&${FRAME_PARAM}=1`,
+        "_blank",
+        "noopener",
+      );
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("trocar de componente não leva os `*` do anterior", async () => {
+    const container = await mount("/?component=actions.button&c.variant=*&c.size=*&c.state=*", catalogDefinition());
+    await click(button(container, "Field"));
+    expect(window.location.search).toBe("?component=forms.field");
+    expect(select(container, "Density").value).toBe("compact");
+    expect(full(container).disabled).toBe(false);
+    await click(button(container, "Notice"));
+    expect(window.location.search).toBe("?component=feedback.notice");
+  });
+
+  it("Informações mostram \"todos os valores\" com o `c.<id>=*` que o reproduz", async () => {
+    const container = await mount("/?component=actions.button&c.variant=danger&c.size=*&tab=info", catalogDefinition());
+    const panel = container.querySelector(".ds-panel")!;
+    expect(panel.textContent).toContain("c.variant=danger");
+    expect(panel.textContent).toContain(`Size${any} c.size=*`);
+    expect(panel.textContent).toContain("c.state=enabled");
+  });
+
+  it("`default: \"*\"` no controle faz o componente abrir na matriz completa, com o botão desabilitado", async () => {
+    const container = await mount("/?component=actions.button", openOnAny());
+    for (const name of ["Variant", "Size", "State"]) expect(select(container, name).value).toBe(ALL);
+    expect(full(container).disabled).toBe(true);
+
+    // Aqui o valor inicial é "todos": fixar escreve o valor, mesmo a primeira opção.
+    await choose(select(container, "Variant"), "primary");
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.variant=primary");
+    expect(full(container).disabled).toBe(false);
+    await click(full(container));
+    expect(window.location.search).toBe("?component=actions.button&fixture=default");
+    expect(full(container).disabled).toBe(true);
+  });
+
+  describe("dentro do quadro", () => {
+    const read = (container: HTMLElement) => ({
+      controls: JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!),
+      freeControls: JSON.parse(container.querySelector("[data-testid='preview-free']")!.textContent!),
+    });
+
+    it("com todos fixados, o preview recebe a combinação e nenhum controle solto", async () => {
+      const container = await mount(`/?component=actions.button&c.variant=danger&${FRAME_PARAM}=1`, catalogDefinition());
+      expect(read(container)).toEqual({
+        controls: { variant: "danger", size: "md", state: "enabled" },
+        freeControls: [],
+      });
+    });
+
+    it("na matriz completa, todos chegam soltos, e `controls` continua completo com os padrões", async () => {
+      const container = await mount(
+        `/?component=actions.button&c.variant=*&c.size=*&c.state=*&${FRAME_PARAM}=1`,
+        catalogDefinition(),
+      );
+      expect(read(container)).toEqual({
+        controls: { variant: "primary", size: "md", state: "enabled" },
+        freeControls: ["variant", "size", "state"],
+      });
+    });
+
+    it("na matriz filtrada, só os que estão em \"todos\" chegam soltos; o preview nunca vê `*`", async () => {
+      const container = await mount(
+        `/?component=actions.button&c.variant=danger&c.state=*&${FRAME_PARAM}=1`,
+        catalogDefinition(),
+      );
+      expect(read(container)).toEqual({
+        controls: { variant: "danger", size: "md", state: "enabled" },
+        freeControls: ["state"],
+      });
+      // Um preview que ignora `freeControls` mostra uma combinação válida.
+      expect(container.querySelector("button")!.dataset.variant).toBe("danger");
+      expect(container.querySelector("button")!.disabled).toBe(false);
+    });
+
+    it("com `default: \"*\"`, o solto vem em `controls` com a primeira opção", async () => {
+      const container = await mount(`/?component=actions.button&c.size=lg&${FRAME_PARAM}=1`, openOnAny());
+      expect(read(container)).toEqual({
+        controls: { variant: "primary", size: "lg", state: "enabled" },
+        freeControls: ["variant", "state"],
+      });
+    });
+
+    it("componente sem controles recebe `controls` e `freeControls` vazios", async () => {
+      const Probe = ({ controls, freeControls }: ComponentPreviewProps) => (
+        <output>{JSON.stringify({ controls, freeControls })}</output>
+      );
+      const container = await mount(
+        `/?component=feedback.notice&c.size=*&${FRAME_PARAM}=1`,
+        catalogDefinition({ components: [{ id: "feedback.notice", name: "Notice", preview: Probe }] }),
+      );
+      expect(container.textContent).toBe(JSON.stringify({ controls: {}, freeControls: [] }));
+    });
+  });
 });

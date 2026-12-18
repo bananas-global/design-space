@@ -6,6 +6,113 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## 0.15.0 (2026-12-17) — não publicada
+
+**Minor.** Um campo opcional em `ComponentPreview`, dois campos em
+`ComponentPreviewProps` e o cartão Contexto com um componente aberto. Nenhum
+export novo, nenhum parâmetro de URL novo (um valor reservado, `*`, nos `c.<id>`
+de componente), e nada muda nas telas.
+Produto que não declara `controls` em componente só nota uma diferença: com mais
+de um modo de tema ou idioma, o painel do componente ganha os seletores. Ver
+[0019](../../docs/decisions/0019-controles-por-propriedade-no-catalogo.md), que
+emenda a [0009](../../docs/decisions/0009-fixtures-de-componente-tem-escopo-local.md)
+e estende a [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md)
+ao catálogo.
+
+### Adicionado
+
+- **`ComponentPreview.controls`** (`Control[]`, opcional): uma dimensão de
+  variação por controle — variante, tamanho, estado —, com o mesmo tipo `Control`
+  que as telas usam em `ControlGroup.controls`. No painel Variações, o cartão do
+  componente passa a ter, depois do select das fixtures, um select por controle.
+  No cartão do componente **cada select tem o rótulo visível** em cima dele — o
+  `label` do controle, e `labels.panel.componentVariations` no das fixtures,
+  que antes só o leitor de tela lia. Os selects das telas continuam sem rótulo
+  visível. `description` segue como dica. Componente só com
+  `controls`, sem fixtures, também tem o cartão; antes caía em "não declara
+  variações".
+- **`ComponentPreviewProps.controls`** (`Record<string, string>`): o valor de
+  cada controle, com os padrões aplicados e sempre uma das opções declaradas;
+  `{}` quando o componente não declara controles. **Obrigatório** no tipo: o
+  motor é quem monta as props e sempre o entrega. Só quebra typecheck de quem
+  monta `ComponentPreviewProps` à mão (um teste que renderiza o preview direto,
+  por exemplo): acrescente `controls: {}, freeControls: []`.
+- **A matriz de um componente.** Todo select de controle de componente ganha,
+  antes das opções declaradas, a opção "Todos os valores". O que o
+  preview mostra sai só dos selects: tudo em "todos os valores" é a matriz
+  completa, alguns com valor escolhido é a matriz filtrada, todos com valor é
+  uma combinação. No topo do painel, acima de tudo, o botão **Ver matriz
+  completa** põe todos os controles em "todos os valores" e fica desabilitado
+  quando já estão. Não há modo ligado/desligado.
+- **`ComponentPreviewProps.freeControls`** (`string[]`): os ids dos controles em
+  "todos os valores", na ordem declarada; `[]` quando há uma combinação só. O
+  motor não desenha a grade: o preview combina as opções desses controles e
+  mantém os demais no valor de `controls`, que continua completo — o controle
+  solto vem com o padrão dele —, então um preview que ignora `freeControls`
+  segue mostrando uma combinação válida. **Obrigatório** no tipo, como
+  `controls`.
+- **`c.<id>=*` na URL**: "todos os valores" de um controle de componente. `*` é
+  reservado — opção de controle de componente com esse `value` é erro de
+  validação — e não tem significado em controle de tela. Vale a regra de
+  sempre: só vai para a URL o que difere do valor inicial do controle.
+- **`default: "*"` num controle de componente** faz ele abrir em "todos os
+  valores"; com todos assim, o componente abre na matriz completa. Sem isso,
+  cada controle abre no padrão dele, e o componente, numa combinação.
+- **`theme.labels.panel.matrix`** e **`theme.labels.panel.matrixAny`**:
+  o texto do botão e o da opção "todos os valores".
+- **`c.<id>=<value>` com um componente aberto.** O mesmo parâmetro das telas:
+  só o que difere do padrão vai para a URL, depois da fixture
+  (`?component=actions.button&c.variant=danger&c.size=lg`). Sobrevive a "Copiar
+  link", a "Abrir em nova janela" e à recarga, e trocar um controle atualiza o
+  quadro por mensagem, sem recarregar. Valor que não é opção cai no padrão, e
+  tanto ele quanto um `c.*` que o componente não tem viram aviso no diagnóstico.
+  Trocar de componente não leva os `c.*` do anterior, mesmo quando os dois têm
+  um controle com o mesmo id.
+- **Tema e idioma com um componente aberto.** Quando o produto declara mais de
+  um modo em `theme.modes` ou mais de um idioma em `theme.locales`, o painel
+  Variações do componente abre com o cartão **Contexto**, só com esses dois
+  seletores. Antes o cartão só existia nas telas, e num componente o tema só
+  trocava por `&theme=` na URL. Persona, rede e fonte de dados continuam só nas
+  telas.
+- **Informações do componente** lista os controles com o valor atual e o
+  `c.<id>=<value>` que o reproduz, e o filtro do painel alcança controles e
+  opções do componente.
+- **`Registry.resolveComponentControls(componentId, requested?)`**: valores dos
+  controles de um componente (valor inicial → URL), com os pedidos inválidos em
+  `invalid`. Um valor pode ser `"*"`.
+- **`ControlsState.componentControls`**: os valores dos controles do componente
+  aberto, `"*"` para o que está em "todos os valores"; `applyOverrides` e
+  `componentUrl` (via `overrides`) escrevem como `c.*`.
+- **Validação** dos controles de componente, a mesma das telas: id único dentro
+  do componente e no formato de parâmetro de URL, `label` obrigatório, ao menos
+  uma opção, opção sem valor repetido e `default` entre as opções (ou `"*"`).
+- **`theme.labels.diagnostics.unknownComponentControl`**: o texto do aviso para
+  um `c.*` que o componente aberto não tem.
+
+### Sem mudança
+
+- Componente sem `controls` continua com a mesma URL, o mesmo cartão de
+  fixtures e nenhum aviso por `c.*` na URL.
+- Telas: `route.controls`, `Scenario.controls`, `context.controls` e
+  `context.setControl` não mudam. O cartão Contexto das telas tem os mesmos
+  seletores, na mesma ordem.
+
+### Para migrar
+
+Nada é obrigatório. Para trocar uma lista de fixtures que enumera combinações
+("primário", "secundário", "tamanho pequeno", "desabilitado"…) por propriedades:
+
+1. Declare em `controls` uma entrada por propriedade do componente, com as
+   opções e o `default`.
+2. No preview, leia `controls.<id>` e passe ao componente. Para a matriz,
+   desenhe as combinações das opções dos controles em `freeControls` quando a
+   lista não for vazia; sem isso o botão e a opção "todos os valores" existem e
+   o preview segue mostrando uma combinação. Deixe em `fixtures` só
+   o que é conteúdo (rótulo longo, lista vazia, dado em erro), ou remova
+   `fixtures` se não sobrar nada.
+3. Links antigos com `fixture=<id removido>` abrem na fixture padrão, com o
+   aviso de fallback que o painel já mostrava.
+
 ## 0.14.2 (2026-12-17)
 
 **Patch.** Correção em `daysBetween`; nenhum contrato muda.

@@ -23,6 +23,7 @@ import type {
   Rule,
   Scenario,
 } from "../types/index.js";
+import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import { validateProduct, type ValidationIssue } from "./validate.js";
 import {
   handoffAllowsComponent,
@@ -71,14 +72,17 @@ export type FlowNode = {
 export type InvalidControl = {
   id: string;
   value: string;
-  /** `unknown-control`: a tela não tem esse controle. `invalid-value`: o valor não é uma das opções. */
+  /**
+   * `unknown-control`: a tela (ou o componente) não tem esse controle.
+   * `invalid-value`: o valor não é uma das opções.
+   */
   reason: "unknown-control" | "invalid-value";
   /** Valor usado no lugar, quando o controle existe. */
   fallback?: string;
 };
 
 export type ControlResolution = {
-  /** Valor de cada controle da tela, na ordem declarada. */
+  /** Valor de cada controle da tela (ou do componente), na ordem declarada. */
   values: Record<string, string>;
   invalid: InvalidControl[];
 };
@@ -117,6 +121,16 @@ export type Registry = {
     componentId: string | undefined,
     requestedId: string | undefined,
   ) => ComponentFixtureResolution;
+  /**
+   * Valores dos controles de um componente do catálogo: o valor inicial de cada
+   * controle e, por cima, o que a URL pede. Um valor pode ser `"*"` — o
+   * controle está em "todos os valores". Pedido inválido cai no valor inicial e
+   * volta em `invalid`. Componente sem `controls` devolve `values` vazio.
+   */
+  resolveComponentControls: (
+    componentId: string | undefined,
+    requested?: Record<string, string>,
+  ) => ControlResolution;
   persona: (id: string | undefined) => Persona | undefined;
   fixture: (id: string | undefined) => Fixture | undefined;
   rule: (id: string | undefined) => Rule | undefined;
@@ -293,6 +307,21 @@ export function createRegistry(product: ProductDefinition): Registry {
         didFallback: Boolean(requestedId && !requested),
       };
     },
+    resolveComponentControls: (componentId, requested) => {
+      const component = componentId ? components.get(componentId) : undefined;
+      // Um componente é um grupo só: a mesma resolução das telas, sem cenário.
+      // A diferença é que todo controle de componente aceita também "todos os
+      // valores", como pedido da URL e como valor inicial.
+      const controls = componentControlsOf(component).map((control) => ({
+        ...control,
+        default: componentControlInitial(control),
+        options: [...(control.options ?? []), { value: ANY_CONTROL_VALUE, label: ANY_CONTROL_VALUE }],
+      }));
+      return resolveScreenControls(
+        component ? [{ id: component.id, title: component.name, controls }] : [],
+        { requested },
+      );
+    },
     persona,
     fixture: (id) => (id ? fixtures.get(id) : undefined),
     rule: (id) => (id ? rules.get(id) : undefined),
@@ -430,6 +459,26 @@ export function groupScreens(screens: ScreenNode[]): FlowNode[] {
   }
   const flows: FlowNode[] = [...named].map(([name, items]) => ({ name, screens: items }));
   return loose.length > 0 ? [{ name: undefined, screens: loose }, ...flows] : flows;
+}
+
+/**
+ * Controles de um componente do catálogo, ou lista vazia. Tolera `controls` fora
+ * do contrato — isso é erro de validação, não motivo para o painel quebrar.
+ */
+export function componentControlsOf(component: ComponentPreview | undefined): Control[] {
+  return Array.isArray(component?.controls) ? component.controls : [];
+}
+
+/**
+ * Valor com que um controle de componente abre, sem nada na URL: o padrão do
+ * controle, ou "todos os valores" quando o produto declara `default: "*"`.
+ *
+ * Para o catálogo inteiro abrir na matriz completa, basta esta função devolver
+ * `ANY_CONTROL_VALUE` quando o controle não declara `default`. O resto — URL,
+ * painel, quadro — já parte do que ela devolve.
+ */
+export function componentControlInitial(control: Control): string {
+  return control.default === ANY_CONTROL_VALUE ? ANY_CONTROL_VALUE : controlDefault(control);
 }
 
 /** Valor padrão de um controle: `default` quando é uma opção, senão a primeira. */

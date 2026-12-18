@@ -89,6 +89,25 @@ describe("catálogo e fixtures de componente", () => {
     expect(registry.component("actions.buttons")?.defaultFixture).toBe("default");
   });
 
+  it("o botão combina variante e tamanho por controle, e a URL só leva o que difere do padrão", () => {
+    expect(registry.resolveComponentControls("actions.buttons").values).toEqual({
+      variant: "primary",
+      size: "md",
+    });
+    const search = "?component=actions.buttons&fixture=default&c.variant=danger&c.size=lg";
+    const controls = parseControls(search, registry);
+    expect(controls.componentControls).toEqual({ variant: "danger", size: "lg" });
+    expect(serializeControls(controls, registry)).toBe(search);
+    // "Todos os valores" de um controle é `c.<id>=*`; a matriz completa é todos em `*`.
+    const all = parseControls("?component=actions.buttons&c.variant=danger&c.size=*", registry);
+    expect(all.componentControls).toEqual({ variant: "danger", size: "*" });
+    expect(serializeControls(all, registry)).toBe(
+      "?component=actions.buttons&fixture=default&c.variant=danger&c.size=*",
+    );
+    // Componente sem controles não ganha o campo.
+    expect(parseControls("?component=feedback.status", registry).componentControls).toBeUndefined();
+  });
+
   it("restaura component + fixture pelo deep link", () => {
     const controls = parseControls("?component=actions.buttons&fixture=error", registry);
     expect(controls.component).toBe("actions.buttons");

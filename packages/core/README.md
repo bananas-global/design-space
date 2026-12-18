@@ -762,7 +762,8 @@ das opções declaradas, uma primeira opção "Todos os valores"
 No cabeçalho da seção do componente, ao lado do nome dele, fica o botão **Ver
 matriz completa** (`labels.panel.matrix`). Ele põe todos os
 controles em "todos os valores", e fica desabilitado quando já estão. Não é um
-alternador: para sair da matriz, escolhe-se um valor nos selects.
+alternador: para sair da matriz, escolhe-se um valor nos selects. Um grupo de
+controles pode ficar fora do botão — ver "Grupos de controles", abaixo.
 
 O motor não desenha a grade — isso é aparência, e é do preview. Ele entrega:
 
@@ -810,6 +811,53 @@ então é o valor fixado que vai para a URL (`c.variant=primary`).
 
 A fixture não entra na matriz: continua sendo uma por vez.
 
+##### Grupos de controles
+
+Um componente com muitos controles vira uma pilha de selects, e a pilha não diz
+quais propriedades mudam juntas nem quais controles não são propriedade
+nenhuma. Um item de `controls` pode ser um **grupo**
+(`ComponentControlGroup`), que dá um título a um bloco
+([decisão 0021](../../docs/decisions/0021-grupos-de-controles-no-componente.md)):
+
+```ts
+const button: ComponentPreview<ButtonData> = {
+  id: "actions.button",
+  name: "Botão",
+  preview: ButtonPreview,
+  controls: [
+    // Dois grupos de propriedades que mudam juntas.
+    { id: "look", title: "Aparência", controls: [variant, style, state] },
+    { id: "shape", title: "Tamanho e forma", note: "Mudam juntos.", controls: [size, shape] },
+    // Fora de grupo: fica na seção do componente, como sempre.
+    width,
+    // Não é propriedade do botão, é de como vê-lo: fora da matriz completa.
+    { id: "view", title: "Visualização", matrix: false, controls: [surface, moment] },
+  ],
+};
+```
+
+- **No painel**, cada grupo é uma seção própria, com o `title` (a `note` é a
+  dica dele) e um select por controle, cada um com o rótulo. As seções dos
+  grupos vêm depois da seção do componente, na ordem declarada. Controle fora
+  de grupo continua na seção do componente, com as fixtures. Com todos os
+  controles em grupos e sem fixture, a seção do componente é só o cabeçalho: o
+  nome e o botão.
+- **O grupo só organiza o painel.** O id do controle continua único no
+  componente inteiro, o parâmetro de URL continua `c.<id>` do controle (o id do
+  grupo não vai para a URL), e o preview recebe `controls` e `freeControls`
+  planos, na ordem declarada, sem saber de grupo. Um preview que já existe não
+  muda uma linha.
+- **`matrix: false`** deixa o grupo fora do **Ver matriz completa**: o botão
+  não põe esses controles em "todos os valores" — eles ficam no valor em que
+  estão — e fica desabilitado quando todos os *outros* já estão, sem olhar para
+  esses. Cada select continua oferecendo "Todos os valores" para quem escolher
+  à mão. Componente sem nenhum controle na matriz não tem o botão.
+- **Validação:** `id` e `title` do grupo obrigatórios, `id` de grupo único no
+  componente, `matrix` booleano, e nada de grupo dentro de grupo. Grupo sem
+  controle é aviso, e o painel não o desenha.
+- Sem grupo e sem `matrix: false`, nada muda: `controls: Control[]` continua
+  válido.
+
 O que é propriedade do componente vai em `controls`; o que é conteúdo — rótulo
 longo, lista vazia, dado em erro — continua em `fixtures`. O motor desenha toda
 combinação que os controles permitem: se uma combinação não existe no
@@ -822,9 +870,10 @@ componente real, o preview é quem decide o que mostrar nela.
 - **Fixture de componente:** vive em `ComponentPreview.fixtures`, tem escopo
   somente naquele componente e representa dados como padrão, preenchido, vazio,
   carregando, erro ou conteúdo longo. Não recebe nem simula `ScenarioContext`.
-- **Controle de componente:** vive em `ComponentPreview.controls`, tem escopo
-  somente naquele componente e representa uma propriedade dele — variante,
-  tamanho, estado. Combina com os outros controles e com a fixture.
+- **Controle de componente:** vive em `ComponentPreview.controls`, solto ou
+  dentro de um grupo, tem escopo somente naquele componente e representa uma
+  propriedade dele — variante, tamanho, estado. Combina com os outros controles
+  e com a fixture.
 - **Estado interativo local:** modal aberto, checkbox marcado, hover ou foco
   continuam no próprio preview, quando não vale a pena endereçá-los por link.
 

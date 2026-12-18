@@ -105,6 +105,7 @@ export {
   type ComponentPreviewFixture,
   type ComponentPreviewProps,
   type ChromeTheme,
+  type ComponentControlGroup,
   type Control,
   type ControlGroup,
   type ControlOption,

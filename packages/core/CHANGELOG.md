@@ -6,13 +6,17 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — chrome revisto, destaque e etiquetas no grupo
+## Não lançada — chrome revisto, destaque, etiquetas e grupos de controles
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
 URL muda de sentido, e produto que não declara nada novo continua igual. O
 chrome continua preto e branco, claro e escuro. O que é novo para o produto:
 
 - um campo opcional, `ComponentPreview.groupTags`;
+- `ComponentPreview.controls` aceita também grupos de controles
+  (`ComponentControlGroup`, tipo novo exportado). Quem só declara `controls`
+  não muda; código de produto que **lê** `component.controls` como `Control[]`
+  precisa distinguir o grupo para compilar;
 - rótulos novos, todos com padrão e sobrescrevíveis por `theme.labels`:
   `topbar.copyFailed`, `topbar.highlightOutside`, `topbar.highlightNone`,
   `sidebar.searchClear`, `panel.searchClear`, `shell.frameSize` e
@@ -26,6 +30,32 @@ O resto é comportamento e aparência do chrome, e uma mensagem interna nova no
 protocolo do quadro (`highlight`).
 
 ### Adicionado
+
+- **Grupos de controles num componente do catálogo.** Um item de
+  `ComponentPreview.controls` pode ser um grupo — `{ id, title, controls,
+  note?, matrix? }` —, para o componente com muitos controles separar no painel
+  as propriedades que mudam juntas e o que não é propriedade dele. Cada grupo é
+  uma seção própria no painel Variações, com o título (a nota é a dica dele) e
+  um select por controle, depois da seção do componente e na ordem declarada;
+  controle fora de grupo continua na seção do componente, como antes. O grupo
+  só organiza o painel: o id do controle continua único no componente, a URL
+  continua `c.<id>`, e o preview recebe `controls` e `freeControls` planos, sem
+  saber de grupo.
+
+  **`matrix: false`** no grupo o deixa fora do "Ver matriz completa": o botão
+  não põe esses controles em "todos os valores" (ficam no valor em que estão)
+  e fica desabilitado quando todos os outros já estão, sem olhar para esses.
+  Serve para o que não é propriedade do componente, e sim de como vê-lo; sem
+  isso o botão abria sempre a vista mais larga. O select continua oferecendo
+  "todos os valores" para quem escolher à mão, e componente sem nenhum controle
+  na matriz não tem o botão.
+
+  Validação nova: `id` e `title` do grupo, `id` de grupo único no componente,
+  `matrix` booleano, grupo dentro de grupo e item com `options` e `controls` ao
+  mesmo tempo (erros); grupo sem controle (aviso, e ele não é desenhado). Sem
+  grupo e sem `matrix: false`, nada muda — painel, URL e props do preview. Ver
+  a [0021](../../docs/decisions/0021-grupos-de-controles-no-componente.md),
+  que ainda é proposta e emenda a 0019 no que o botão solta.
 
 - **Propriedades do componente destacado.** Com "Destacar componentes" ligado,
   o ponteiro sobre um contorno abre uma dica com as propriedades com que aquela

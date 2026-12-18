@@ -5,7 +5,8 @@
  * (persona, rede, tema, idioma, fonte de dados), depois um bloco por grupo de
  * controles da tela e, por último, os cenários como atalhos para combinações.
  * Com um componente do catálogo aberto, o contexto é só tema e idioma, e o bloco
- * dele traz as fixtures e um select por controle. Informações responde "o que eu
+ * dele traz as fixtures e um select por controle; se o componente agrupa
+ * controles, cada grupo é um bloco próprio, embaixo. Informações responde "o que eu
  * preciso saber para implementar?" — rota, intenção, comportamento esperado,
  * regras e de onde vem cada componente no sistema real, com o texto pronto para
  * o PR.
@@ -16,7 +17,9 @@ import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import {
   componentControlInitial,
   componentControlsOf,
+  componentMatrixControlsOf,
   controlDefault,
+  isComponentControlGroup,
   groupTagsOf,
   normalizeSearch,
   scenarioMatchesControls,
@@ -244,15 +247,35 @@ function Variations({
     // Todo controle de componente tem, além das opções dele, "todos os
     // valores". O que o preview mostra sai só dos selects: tudo em "todos" é a
     // matriz completa, alguns fixados é a matriz filtrada, todos fixados é uma
-    // combinação só. A ação do cartão do componente põe todos em "todos" e fica
-    // desabilitada quando já estão.
+    // combinação só.
     const componentValues = Object.fromEntries(
       own.map((control) => [
         control.id,
         controls.componentControls?.[control.id] ?? componentControlInitial(control),
       ]),
     );
-    const fullMatrix = own.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
+    // A ação da seção do componente solta os controles da matriz — os de fora
+    // de grupo e os de grupo sem `matrix: false` — e fica desabilitada quando
+    // eles já estão soltos. Os de um grupo fora da matriz ficam onde estão, e
+    // ela não olha para eles.
+    const inMatrix = componentMatrixControlsOf(component);
+    const fullMatrix = inMatrix.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
+    // Um controle é um select, na seção do componente ou na de um grupo.
+    const field = (control: Control) => (
+      <Select
+        key={control.id}
+        label={control.label}
+        hint={control.description}
+        value={componentValues[control.id]!}
+        options={[{ value: ANY_CONTROL_VALUE, label: p.matrixAny }, ...(control.options ?? [])]}
+        onChange={(value) => onChange({ componentControls: { ...componentValues, [control.id]: value } })}
+      />
+    );
+    // Fora de grupo, o controle fica na seção do componente, com as fixtures.
+    // Cada grupo é uma seção própria, embaixo, na ordem declarada.
+    const items = Array.isArray(component.controls) ? component.controls : [];
+    const loose = items.filter((item): item is Control => Boolean(item) && !isComponentControlGroup(item));
+    const groups = items.filter(isComponentControlGroup).filter((group) => group.controls.length > 0);
     return (
       <div className="ds-vcards">
         {componentFixture.didFallback && componentFixture.requestedId && current && (
@@ -260,49 +283,47 @@ function Variations({
         )}
         {hasContext && <Card title={p.context}>{appearance}</Card>}
         {hasVariations ? (
-          <Card
-            title={component.name}
-            hint={current?.description}
-            action={
-              own.length > 0
-                ? {
-                    icon: "grid",
-                    label: p.matrix,
-                    disabled: fullMatrix,
-                    onClick: () =>
-                      onChange({
-                        componentControls: Object.fromEntries(
-                          own.map((control) => [control.id, ANY_CONTROL_VALUE]),
-                        ),
-                      }),
-                  }
-                : undefined
-            }
-          >
-            {fixtures.length > 0 && (
-              <Select
-                label={p.componentVariations}
-                value={current?.id ?? ""}
-                options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
-                onChange={(value) => onChange({ fixture: value })}
-              />
-            )}
-            {own.map((control) => (
-              <Select
-                key={control.id}
-                label={control.label}
-                hint={control.description}
-                value={componentValues[control.id]!}
-                options={[
-                  { value: ANY_CONTROL_VALUE, label: p.matrixAny },
-                  ...(control.options ?? []),
-                ]}
-                onChange={(value) =>
-                  onChange({ componentControls: { ...componentValues, [control.id]: value } })
-                }
-              />
+          <>
+            <Card
+              title={component.name}
+              hint={current?.description}
+              action={
+                inMatrix.length > 0
+                  ? {
+                      icon: "grid",
+                      label: p.matrix,
+                      disabled: fullMatrix,
+                      onClick: () =>
+                        onChange({
+                          componentControls: {
+                            ...componentValues,
+                            ...Object.fromEntries(inMatrix.map((control) => [control.id, ANY_CONTROL_VALUE])),
+                          },
+                        }),
+                    }
+                  : undefined
+              }
+            >
+              {(fixtures.length > 0 || loose.length > 0) && (
+                <>
+                  {fixtures.length > 0 && (
+                    <Select
+                      label={p.componentVariations}
+                      value={current?.id ?? ""}
+                      options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
+                      onChange={(value) => onChange({ fixture: value })}
+                    />
+                  )}
+                  {loose.map(field)}
+                </>
+              )}
+            </Card>
+            {groups.map((group) => (
+              <Card key={group.id} title={group.title} hint={group.note}>
+                {group.controls.map(field)}
+              </Card>
             ))}
-          </Card>
+          </>
         ) : (
           <p className="ds-empty">{p.noComponentVariations}</p>
         )}
@@ -406,7 +427,8 @@ function Variations({
  * seção, e uma seta discreta para o componente no catálogo. A nota do grupo
  * fica no `title` do título — contexto sob demanda, sem ocupar o painel. Fica
  * no título, e não no cabeçalho inteiro, para não aparecer junto com a dica
- * dos botões ao lado.
+ * dos botões ao lado. Sem campo nenhum, a seção é só o cabeçalho: é o caso do
+ * componente que pôs todos os controles em grupos e não tem fixture.
  */
 function Card({
   title,
@@ -419,7 +441,8 @@ function Card({
   hint?: string;
   link?: { label: string; onOpen: () => void };
   action?: { icon?: IconName; label: string; disabled?: boolean; onClick: () => void };
-  children: ReactNode;
+  /** Sem filhos, a seção é só o cabeçalho. */
+  children?: ReactNode;
 }) {
   return (
     <section className="ds-vcard" data-ds-filter-group>
@@ -454,7 +477,7 @@ function Card({
           </button>
         )}
       </header>
-      <div className="ds-vcard__body">{children}</div>
+      {children ? <div className="ds-vcard__body">{children}</div> : null}
     </section>
   );
 }

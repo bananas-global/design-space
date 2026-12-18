@@ -8,6 +8,7 @@ import { TIP_DELAY } from "./shell/Tip.js";
 import { FRAME_PARAM } from "./frame/index.js";
 import type {
   ComponentPreviewProps,
+  Control,
   ProductDefinition,
   ScreenProps,
 } from "./types/index.js";
@@ -2648,5 +2649,204 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
       );
       expect(container.textContent).toBe(JSON.stringify({ controls: {}, freeControls: [] }));
     });
+  });
+});
+
+describe("grupos de controles num componente do catálogo", () => {
+  const ALL = "*";
+  const any = DEFAULT_LABELS.panel.matrixAny;
+  const full = (container: HTMLElement) => button(container, DEFAULT_LABELS.panel.matrix);
+  const hasFull = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-panel button")].some(
+      (item) => item.textContent === DEFAULT_LABELS.panel.matrix,
+    );
+  const cards = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard")].map((card) => ({
+      title: card.querySelector("[data-ds-filter-title]")!.textContent,
+      fields: [...card.querySelectorAll(".ds-field__label")].map((item) => item.textContent),
+    }));
+  const surface = {
+    id: "surface",
+    label: "Surface",
+    options: [
+      { value: "plain", label: "Plain" },
+      { value: "raised", label: "Raised" },
+    ],
+  };
+  /**
+   * O botão do catálogo de teste com os mesmos controles em blocos: variante e
+   * estado num grupo, tamanho solto, e um grupo de como ver, fora da matriz.
+   */
+  const grouped = (view: object = {}) => {
+    const definition = catalogDefinition();
+    const [base, ...rest] = definition.components!;
+    const [variant, size, state] = base!.controls as Control[];
+    return {
+      ...definition,
+      components: [
+        {
+          ...base!,
+          controls: [
+            { id: "look", title: "Look", note: "Change together.", controls: [variant!, state!] },
+            size!,
+            { id: "view", title: "View", matrix: false, controls: [surface], ...view },
+          ],
+        },
+        ...rest,
+      ],
+    };
+  };
+
+  it("uma seção por grupo, na ordem declarada; o controle fora de grupo fica na seção do componente", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    expect(cards(container)).toEqual([
+      { title: "Button", fields: [DEFAULT_LABELS.panel.componentVariations, "Size"] },
+      { title: "Look", fields: ["Variant", "State"] },
+      { title: "View", fields: ["Surface"] },
+    ]);
+    // A nota do grupo é a dica do título, como nos grupos de uma tela.
+    const titles = [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard [data-ds-filter-title]")];
+    expect(titles[1]!.title).toBe("Look — Change together.");
+    expect(titles[2]!.title).toBe("View");
+  });
+
+  it("o botão continua no cabeçalho da seção do componente, acima de todas as propriedades", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    const head = full(container).closest(".ds-vcard__head")!;
+    expect(head.querySelector("[data-ds-filter-title]")!.textContent).toBe("Button");
+    expect(container.querySelectorAll(".ds-panel .ds-vcard__action")).toHaveLength(1);
+    expect(head.closest(".ds-vcard")).toBe(container.querySelector(".ds-panel .ds-vcard"));
+  });
+
+  it("com tudo em grupos e sem fixture, a seção do componente é só o cabeçalho com o botão", async () => {
+    const definition = grouped();
+    const [base, ...rest] = definition.components!;
+    const onlyGroups = {
+      ...definition,
+      components: [
+        { ...base!, fixtures: undefined, controls: base!.controls!.filter((item) => "controls" in item) },
+        ...rest,
+      ],
+    };
+    const container = await mount("/?component=actions.button", onlyGroups);
+    expect(cards(container)).toEqual([
+      { title: "Button", fields: [] },
+      { title: "Look", fields: ["Variant", "State"] },
+      { title: "View", fields: ["Surface"] },
+    ]);
+    expect(container.querySelector(".ds-panel .ds-vcard")!.querySelector(".ds-vcard__body")).toBeNull();
+    expect(full(container).disabled).toBe(false);
+  });
+
+  it("\"Ver matriz completa\" solta os controles da matriz e deixa o grupo de fora no valor em que está", async () => {
+    const container = await mount("/?component=actions.button&c.surface=raised", grouped());
+    expect(select(container, "Surface").value).toBe("raised");
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=raised",
+    );
+    for (const name of ["Variant", "State", "Size"]) expect(select(container, name).value).toBe(ALL);
+    expect(select(container, "Surface").value).toBe("raised");
+    // Desabilitado: todos os OUTROS já estão em "todos". O grupo de fora não conta.
+    expect(full(container).disabled).toBe(true);
+  });
+
+  it("mexer no controle de fora não reabilita o botão; filtrar uma propriedade, sim", async () => {
+    const container = await mount("/?component=actions.button&c.variant=*&c.state=*&c.size=*", grouped());
+    expect(full(container).disabled).toBe(true);
+    await choose(select(container, "Surface"), "raised");
+    expect(full(container).disabled).toBe(true);
+    await choose(select(container, "State"), "disabled");
+    expect(full(container).disabled).toBe(false);
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=raised",
+    );
+  });
+
+  it("o select do controle de fora ainda oferece \"todos os valores\", para quem escolher à mão", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    expect(select(container, "Surface").options[0]!.textContent).toBe(any);
+    await choose(select(container, "Surface"), ALL);
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.surface=*");
+    // O botão não desfaz a escolha: ele não mexe no grupo de fora.
+    await click(full(container));
+    expect(select(container, "Surface").value).toBe(ALL);
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=*",
+    );
+  });
+
+  it("`matrix: true` é o padrão: o grupo entra na matriz como os controles soltos", async () => {
+    const container = await mount("/?component=actions.button", grouped({ matrix: true }));
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=*",
+    );
+    expect(full(container).disabled).toBe(true);
+  });
+
+  it("componente só com controles fora da matriz não tem o botão", async () => {
+    const definition = grouped();
+    const [base, ...rest] = definition.components!;
+    const container = await mount("/?component=actions.button", {
+      ...definition,
+      components: [
+        { ...base!, controls: [{ id: "view", title: "View", matrix: false, controls: [surface] }] },
+        ...rest,
+      ],
+    });
+    expect(cards(container).map((card) => card.title)).toEqual(["Button", "View"]);
+    expect(hasFull(container)).toBe(false);
+  });
+
+  it("grupo sem controle não é desenhado", async () => {
+    const container = await mount("/?component=actions.button", grouped({ controls: [] }));
+    expect(cards(container).map((card) => card.title)).toEqual(["Button", "Look"]);
+  });
+
+  it("o filtro do painel acha o grupo pelo título e mostra os selects dele", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    const input = container.querySelector<HTMLInputElement>(".ds-panel .ds-search input")!;
+    await act(async () => setInputValue(input, "look"));
+    const visible = [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard")]
+      .filter((card) => !card.hidden)
+      .map((card) => card.querySelector("[data-ds-filter-title]")!.textContent);
+    expect(visible).toEqual(["Look"]);
+    expect(select(container, "Variant").closest<HTMLElement>("[data-ds-filter]")!.hidden).toBe(false);
+  });
+
+  it("Informações lista todos os controles, de grupo ou não, na ordem declarada", async () => {
+    const container = await mount("/?component=actions.button&c.surface=*&tab=info", grouped());
+    const terms = [...container.querySelectorAll(".ds-panel .ds-section")]
+      .find((section) => section.querySelector(".ds-section__title")!.textContent === DEFAULT_LABELS.info.controls)!
+      .querySelectorAll("dt");
+    expect([...terms].map((item) => item.textContent)).toEqual(["Variant", "State", "Size", "Surface"]);
+    expect(container.querySelector(".ds-panel")!.textContent).toContain(`Surface${any} c.surface=*`);
+  });
+
+  it("dentro do quadro, o preview recebe o mapa e a lista planos, sem saber de grupo", async () => {
+    const container = await mount(
+      `/?component=actions.button&c.variant=danger&c.size=*&c.surface=*&${FRAME_PARAM}=1`,
+      grouped(),
+    );
+    expect(JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!)).toEqual({
+      variant: "danger",
+      state: "enabled",
+      size: "md",
+      surface: "plain",
+    });
+    expect(JSON.parse(container.querySelector("[data-testid='preview-free']")!.textContent!)).toEqual([
+      "size",
+      "surface",
+    ]);
+  });
+
+  it("um `c.*` com o id de um grupo é controle desconhecido no diagnóstico", async () => {
+    const container = await mount("/?component=actions.button&c.look=x", grouped());
+    await click(container.querySelector<HTMLButtonElement>(".ds-diagnostics__trigger")!);
+    expect(container.querySelector(".ds-diagnostics__popover")!.textContent).toContain(
+      DEFAULT_LABELS.diagnostics.unknownComponentControl("look", "x"),
+    );
   });
 });

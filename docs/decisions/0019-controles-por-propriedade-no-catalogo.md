@@ -10,6 +10,8 @@ cabe a quem mantém o motor (ver "Os três critérios")
 **Estende:** a [0013](0013-fluxos-e-controles-por-componente.md) ao catálogo, que
 ela deixou de fora ("os previews do catálogo de componentes não mudam nesta
 versão")
+**Estendida por:** a [0021](0021-grupos-de-controles-no-componente.md), que
+agrupa os controles do componente e deixa um grupo fora do botão do item 8
 
 ## Contexto
 

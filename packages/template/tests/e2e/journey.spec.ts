@@ -366,13 +366,14 @@ test.describe("controles de componente", () => {
   test("o cartão do componente traz as fixtures e um select por controle", async ({ page }) => {
     await page.goto("/?component=actions.buttons");
     const panel = page.locator(".ds-panel");
-    await expect(panel.locator("[data-ds-filter-title]")).toHaveText(["Botões"]);
+    // A seção do componente e, depois dela, uma por grupo de controles.
+    await expect(panel.locator("[data-ds-filter-title]")).toHaveText(["Botões", "Visualização"]);
     await expect(panel.getByRole("combobox", { name: "Component variations" })).toHaveValue("default");
     await expect(panel.getByRole("combobox", { name: "Variante" })).toHaveValue("primary");
     await expect(panel.getByRole("combobox", { name: "Tamanho" })).toHaveValue("md");
-    // Cada select do cartão do componente tem o rótulo visível, em cima dele.
+    // Cada select tem o rótulo visível, em cima dele: os da seção do componente e o do grupo.
     const labels = panel.locator(".ds-vcard__field > .ds-field__label");
-    await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho"]);
+    await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho", "Fundo"]);
     for (const label of await labels.all()) await expect(label).toBeVisible();
   });
 
@@ -495,6 +496,36 @@ test.describe("matriz de um componente", () => {
     await expect(app(page).getByRole("list", { name: "Matriz de combinações" })).toHaveCount(0);
     await expect(app(page).getByRole("button", { name: "Confirmar" })).toHaveCount(1);
     await expect(page).toHaveURL(/c\.variant=danger&c\.size=lg/);
+  });
+
+  test("o grupo fora da matriz tem seção própria, e o botão o deixa onde está", async ({ page }) => {
+    await page.goto("/?component=actions.buttons");
+    const panel = page.locator(".ds-panel");
+    // Uma seção por grupo, depois da do componente, com o título dele.
+    const view = panel.locator(".ds-vcard").filter({ has: page.getByRole("heading", { name: "Visualização" }) });
+    await expect(view).toHaveCount(1);
+    const backdrop = view.getByRole("combobox", { name: "Fundo" });
+    await expect(backdrop).toHaveValue("plain");
+    await backdrop.selectOption("tinted");
+    await expect(page).toHaveURL(/c\.backdrop=tinted/);
+    await expect(app(page).getByRole("button", { name: "Confirmar" }).locator("xpath=../..")).toHaveCSS(
+      "background-color",
+      "rgb(229, 231, 235)",
+    );
+
+    // A matriz completa são as propriedades: o fundo fica no valor escolhido.
+    const full = panel.getByRole("button", { name: "View full matrix" });
+    await full.click();
+    await expect(page).toHaveURL(/c\.variant=\*&c\.size=\*&c\.backdrop=tinted/);
+    await expect(cells(page)).toHaveCount(12);
+    await expect(full).toBeDisabled();
+    // Mexer no grupo de fora não reabilita o botão.
+    await backdrop.selectOption("plain");
+    await expect(full).toBeDisabled();
+    // O select ainda oferece "todos os valores", para quem escolher à mão.
+    await backdrop.selectOption("*");
+    await expect(cells(page)).toHaveCount(24);
+    await expect(full).toBeDisabled();
   });
 
   test("trocar de componente não leva a matriz", async ({ page }) => {

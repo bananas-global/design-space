@@ -12,6 +12,7 @@
 
 import type {
   ComponentPreview,
+  ComponentControlGroup,
   Control,
   ControlGroup,
   ComponentPreviewFixture,
@@ -475,11 +476,36 @@ export function groupScreens(screens: ScreenNode[]): FlowNode[] {
 }
 
 /**
- * Controles de um componente do catálogo, ou lista vazia. Tolera `controls` fora
- * do contrato — isso é erro de validação, não motivo para o painel quebrar.
+ * Um item de `ComponentPreview.controls` é um grupo quando traz a própria lista
+ * de controles; senão é um controle.
+ */
+export function isComponentControlGroup(
+  item: Control | ComponentControlGroup | undefined,
+): item is ComponentControlGroup {
+  return Boolean(item) && Array.isArray((item as ComponentControlGroup).controls);
+}
+
+/**
+ * Controles de um componente do catálogo, ou lista vazia: os soltos e os de
+ * cada grupo, numa lista só, na ordem declarada. É a lista que resolve valores,
+ * escreve a URL e alimenta o preview — o grupo só existe para o painel. Tolera
+ * `controls` fora do contrato — isso é erro de validação, não motivo para o
+ * painel quebrar.
  */
 export function componentControlsOf(component: ComponentPreview | undefined): Control[] {
-  return Array.isArray(component?.controls) ? component.controls : [];
+  const items = Array.isArray(component?.controls) ? component.controls : [];
+  return items.flatMap((item) => (isComponentControlGroup(item) ? item.controls : item ? [item] : []));
+}
+
+/**
+ * Controles que o "Ver matriz completa" solta: os de fora de grupo e os de
+ * grupo que não declara `matrix: false`.
+ */
+export function componentMatrixControlsOf(component: ComponentPreview | undefined): Control[] {
+  const items = Array.isArray(component?.controls) ? component.controls : [];
+  return items.flatMap((item) =>
+    isComponentControlGroup(item) ? (item.matrix === false ? [] : item.controls) : item ? [item] : [],
+  );
 }
 
 /**

@@ -514,8 +514,7 @@
   padding: 10px 12px 20px;
 }
 
-/* Abas em caixa normal: maiúscula espaçada é só de título de seção (grupo da
-   lateral, cartão do painel), para os dois níveis não competirem. */
+/* Abas em caixa normal, como todo texto do chrome: nada aqui força maiúscula. */
 .ds-tabs {
   display: flex;
   gap: 0;
@@ -652,11 +651,12 @@
   cursor: pointer;
 }
 
+/* Título de seção, o mesmo de `.ds-section__title`: caixa normal, pequeno,
+   pesado e na cor do texto. A seta e a contagem ficam apagadas. */
 .ds-group-section__head > span:first-of-type {
-  letter-spacing: 1px;
-  line-height: 1;
-  text-transform: uppercase;
-  opacity: 0.6;
+  color: var(--ds-fg);
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .ds-group-section__head:hover {
@@ -844,15 +844,15 @@
   gap: 4px;
 }
 
+/* Título de seção: caixa normal, pequeno, pesado e na cor do texto. Quem o
+   separa do rótulo de campo logo abaixo — mesmo tamanho, apagado e leve — é o
+   peso e a cor, não a maiúscula. */
 .ds-section__title {
   padding: 0 0 6px;
-  color: var(--ds-muted);
+  color: var(--ds-fg);
   font-size: var(--ds-fs-sm);
-  font-weight: 500;
-  letter-spacing: 1px;
-  line-height: 1;
-  text-transform: uppercase;
-  opacity: 0.6;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .ds-defs {

@@ -24,10 +24,13 @@ muda. Continua preto e branco, claro e escuro.
 - **Foco de campo visível.** Busca, filtro e select só escureciam a borda. Com
   foco, a borda vira a cor do texto e ganha um halo no tom. Botões, abas e itens
   seguem com o anel que já tinham.
-- **Abas em caixa normal.** Telas/Componentes e Variações/Informações deixam a
-  maiúscula espaçada, que também era o estilo dos títulos de grupo e de cartão
-  logo abaixo: três níveis com a mesma voz. A maiúscula fica só para título de
-  seção. O texto das abas não muda, só a caixa.
+- **Nada mais em maiúscula forçada.** Abas, títulos de grupo da navegação e
+  títulos de cartão e de seção do painel usavam a mesma maiúscula espaçada: três
+  níveis com a mesma voz, e os títulos ainda a 60% de um cinza, quase sem
+  contraste. As abas passam a caixa normal. O título de seção passa a caixa
+  normal, pequeno, pesado e na cor do texto; quem o separa do rótulo de campo é
+  o peso e a cor. Nenhum texto muda, só a caixa. Há trava em
+  `src/shell/boundary.test.ts`.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
 - **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:

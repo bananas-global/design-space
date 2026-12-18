@@ -157,10 +157,15 @@ describe("fronteira visual", () => {
     expect(focus).toContain("box-shadow: 0 0 0 3px var(--ds-tint)");
   });
 
-  it("aba é em caixa normal; maiúscula espaçada fica para título de seção", () => {
-    expect(ruleBody(".ds-tab")).not.toContain("text-transform");
+  it("o chrome não força maiúscula: aba e título de seção são em caixa normal", () => {
+    expect(css).not.toContain("text-transform");
     expect(ruleBody(".ds-tab")).not.toContain("letter-spacing");
-    expect(ruleBody(".ds-section__title")).toContain("text-transform: uppercase");
+    // O título de seção se separa do rótulo de campo por peso e cor.
+    for (const selector of [".ds-section__title", ".ds-group-section__head > span:first-of-type"]) {
+      expect(ruleBody(selector)).toContain("color: var(--ds-fg)");
+      expect(ruleBody(selector)).toContain("font-weight: 600");
+      expect(ruleBody(selector)).not.toContain("opacity");
+    }
   });
 
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {

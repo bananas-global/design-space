@@ -295,6 +295,14 @@ export type ComponentPreview<T = unknown> = {
   name: string;
   /** Grupo de navegação: `Ações`, `Formulários`, `Feedback`. */
   group?: string;
+  /**
+   * Etiquetas do grupo: textos curtos que aparecem ao lado do nome dele no
+   * cabeçalho da navegação — `["estável"]`, `["em revisão"]`. Fazem parte da
+   * identidade do grupo: dois componentes ficam na mesma seção quando têm o
+   * mesmo `group` e as mesmas `groupTags`, na mesma ordem. O motor não
+   * interpreta o texto e não dá cor a ele. Ver a decisão 0020.
+   */
+  groupTags?: string[];
   description?: string;
   /**
    * Origem no sistema real, em texto livre: `components/button.ex → button/1`.

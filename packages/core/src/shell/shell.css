@@ -683,7 +683,8 @@
 
 /* Título de seção, o mesmo de `.ds-section__title`: caixa normal, pequeno,
    pesado e na cor do texto. Numa linha só: nome longo corta com reticências e
-   aparece inteiro na dica. A seta e a contagem ficam apagadas. */
+   aparece inteiro na dica. A seta e a contagem ficam apagadas. Sem espaço, as
+   etiquetas do grupo encolhem antes do nome. */
 .ds-group-section__title {
   flex: 0 1 auto;
   min-width: 0;
@@ -705,23 +706,38 @@
 }
 
 /* Etiqueta: uma cápsula pequena, sem cor, para um dado curto ao lado de um
-   título — hoje, a contagem do grupo. */
+   título — a contagem do grupo e as etiquetas que o produto declara para ele.
+   Numa linha só; sem espaço, corta com reticências. */
 .ds-tag {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
+  flex: 0 3 auto;
   min-width: 22px;
+  max-width: 100%;
   height: 20px;
   padding: 0 6px;
+  overflow: hidden;
   border: 1px solid var(--ds-tint);
   border-radius: 999px;
   background: var(--ds-surface);
   color: var(--ds-muted);
   font-size: 11px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 18px;
+  text-align: center;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ds-count.ds-tag {
+  flex: none;
+}
+
+/* Um texto seguido das etiquetas dele, na mesma linha quando cabe. */
+.ds-tagged {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
 }
 
 .ds-group-section__head .ds-icon {

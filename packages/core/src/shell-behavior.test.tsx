@@ -1448,6 +1448,77 @@ function catalogDefinition(overrides: Partial<ProductDefinition> = {}): ProductD
   });
 }
 
+describe("etiquetas de grupo de componentes", () => {
+  const tagged = () =>
+    product({
+      components: [
+        { id: "actions.button", name: "Button", group: "Actions", groupTags: ["stable"], preview: ButtonPreview },
+        { id: "actions.link", name: "Link", group: "Actions", groupTags: ["stable"], preview: ButtonPreview },
+        { id: "actions.menu", name: "Menu", group: "Actions", groupTags: ["in review"], preview: ButtonPreview },
+        { id: "feedback.notice", name: "Notice", group: "Feedback", preview: ButtonPreview },
+      ],
+    });
+  const heads = (container: HTMLElement) => [
+    ...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar .ds-group-section__head"),
+  ];
+  const tagsOf = (head: Element) =>
+    [...head.querySelectorAll(".ds-tag:not(.ds-count)")].map((item) => item.textContent);
+
+  it("a etiqueta aparece ao lado do nome, e mesmo nome com etiquetas diferentes são grupos diferentes", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    const found = heads(container);
+    expect(found.map((head) => head.querySelector(".ds-group-section__title")!.textContent)).toEqual([
+      "Actions",
+      "Actions",
+      "Feedback",
+    ]);
+    expect(found.map(tagsOf)).toEqual([["stable"], ["in review"], []]);
+    expect(found.map((head) => head.querySelector(".ds-count")!.textContent)).toEqual(["2", "1", "1"]);
+    // O nome acessível e a dica dizem o grupo inteiro, etiqueta incluída.
+    expect(found[0]!.getAttribute("aria-label")).toBe(DEFAULT_LABELS.sidebar.toggleGroup("Actions, stable"));
+    expect(found[0]!.getAttribute("title")).toBe("Actions, stable");
+    expect(found[2]!.getAttribute("aria-label")).toBe(DEFAULT_LABELS.sidebar.toggleGroup("Feedback"));
+  });
+
+  it("recolher um grupo não recolhe o de mesmo nome com outra etiqueta", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    await click(heads(container)[0]!);
+    const list = container.querySelector(".ds-sidebar__list")!;
+    expect(heads(container).map((head) => head.getAttribute("aria-expanded"))).toEqual(["false", "true", "true"]);
+    expect(list.querySelectorAll(".ds-item")).toHaveLength(2);
+    expect([...list.querySelectorAll(".ds-item")].map((item) => item.textContent)).toEqual(["Menu", "Notice"]);
+  });
+
+  it("a busca acha pelo texto da etiqueta", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    await act(async () => setInputValue(input, "REVIEW"));
+    expect([...container.querySelectorAll(".ds-sidebar__list .ds-item")].map((item) => item.textContent)).toEqual([
+      "Menu",
+    ]);
+    expect(heads(container).map(tagsOf)).toEqual([["in review"]]);
+  });
+
+  it("Informações do componente mostram o grupo com as etiquetas", async () => {
+    const container = await mount("/?component=actions.menu&tab=info", tagged());
+    const group = [...container.querySelectorAll(".ds-panel .ds-def")].find(
+      (item) => item.querySelector("dt")?.textContent === DEFAULT_LABELS.info.group,
+    )!;
+    expect(group.querySelector("dd")!.textContent).toBe("Actionsin review");
+    expect([...group.querySelectorAll(".ds-tag")].map((item) => item.textContent)).toEqual(["in review"]);
+  });
+
+  it("sem `groupTags`, o cabeçalho e as Informações ficam como eram", async () => {
+    const container = await mount("/?component=feedback.notice&tab=info", tagged());
+    expect(tagsOf(heads(container)[2]!)).toEqual([]);
+    const group = [...container.querySelectorAll(".ds-panel .ds-def")].find(
+      (item) => item.querySelector("dt")?.textContent === DEFAULT_LABELS.info.group,
+    )!;
+    expect(group.querySelector("dd")!.textContent).toBe("Feedback");
+    expect(group.querySelector(".ds-tag")).toBeNull();
+  });
+});
+
 describe("controles de componente", () => {
   const cardTitles = (container: HTMLElement) =>
     [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map((item) => item.textContent);

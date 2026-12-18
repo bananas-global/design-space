@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { groupScreens, type Registry, type ScreenNode } from "../registry/index.js";
+import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { ComponentPreview, HandoffScope } from "../types/index.js";
 import { Icon } from "./icons.js";
 import { useLabels } from "./labels.js";
@@ -177,16 +177,17 @@ export function Sidebar({
         ) : components.length === 0 ? (
           <p className="ds-empty">{s.noMatch(query)}</p>
         ) : (
-          groups.map(({ group, items }) => {
-            const isCollapsed = collapsed.has(group) && !searching;
+          groups.map(({ key, group, tags, items }) => {
+            const isCollapsed = collapsed.has(key) && !searching;
             return (
-              <section key={group} className="ds-group-section">
+              <section key={key} className="ds-group-section">
                 <GroupHead
                   name={group}
+                  tags={tags}
                   count={items.length}
                   expanded={!isCollapsed}
-                  label={s.toggleGroup(group)}
-                  onToggle={() => toggleGroup(group)}
+                  label={s.toggleGroup([group, ...tags].join(", "))}
+                  onToggle={() => toggleGroup(key)}
                 />
                 {!isCollapsed && (
                   <ul className="ds-items">
@@ -224,18 +225,20 @@ export function Sidebar({
 
 /**
  * Cabeçalho de um grupo — fluxo de telas ou grupo de componentes. A linha
- * inteira é o botão do acordeão: seta, nome numa linha só e, no fim, a contagem
- * numa etiqueta. Fica preso no topo da lista enquanto o grupo rola, para dar
+ * inteira é o botão do acordeão: seta, nome numa linha só, as etiquetas do
+ * grupo quando ele declara e, no fim, a contagem numa etiqueta. Fica preso no topo da lista enquanto o grupo rola, para dar
  * para recolher um grupo longo sem voltar ao começo dele.
  */
 function GroupHead({
   name,
+  tags = [],
   count,
   expanded,
   label,
   onToggle,
 }: {
   name: string;
+  tags?: string[];
   count: number;
   expanded: boolean;
   label: string;
@@ -247,11 +250,16 @@ function GroupHead({
       className="ds-group-section__head"
       aria-expanded={expanded}
       aria-label={label}
-      title={name}
+      title={[name, ...tags].join(", ")}
       onClick={onToggle}
     >
       <Icon name="chevron" size={12} />
       <span className="ds-group-section__title">{name}</span>
+      {tags.map((tag) => (
+        <span key={tag} className="ds-tag">
+          {tag}
+        </span>
+      ))}
       <span className="ds-count ds-tag">{count}</span>
     </button>
   );
@@ -308,20 +316,28 @@ function ScreenItem({
   );
 }
 
-/** Componentes agrupados por `group`, na ordem em que cada grupo aparece. */
+/**
+ * Componentes agrupados por `group` e `groupTags`, na ordem em que cada grupo
+ * aparece. As etiquetas fazem parte da identidade: mesmo nome com etiquetas
+ * diferentes são seções diferentes. `key` é essa identidade, para o React e
+ * para lembrar o que está recolhido; sem etiquetas, é o próprio nome.
+ */
 export function groupComponents(
   components: ComponentPreview[],
   ungrouped: string,
-): { group: string; items: ComponentPreview[] }[] {
-  const groups = new Map<string, ComponentPreview[]>();
+): { key: string; group: string; tags: string[]; items: ComponentPreview[] }[] {
+  const groups = new Map<string, { group: string; tags: string[]; items: ComponentPreview[] }>();
   for (const component of components) {
     const group = component.group?.trim() || ungrouped;
-    const list = groups.get(group) ?? [];
-    list.push(component);
-    groups.set(group, list);
+    const tags = groupTagsOf(component);
+    const key = [group, ...tags].join("\u0000");
+    const entry = groups.get(key) ?? { group, tags, items: [] };
+    entry.items.push(component);
+    groups.set(key, entry);
   }
-  return [...groups].map(([group, items]) => ({ group, items }));
+  return [...groups].map(([key, entry]) => ({ key, ...entry }));
 }
+
 
 /** Command/Ctrl + K, sem outros modificadores. */
 export function isSearchShortcut(

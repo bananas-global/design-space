@@ -17,6 +17,7 @@ import {
   componentControlInitial,
   componentControlsOf,
   controlDefault,
+  groupTagsOf,
   normalizeSearch,
   scenarioMatchesControls,
   type ComponentFixtureResolution,
@@ -490,6 +491,7 @@ function Info({
   if (component) {
     const usages = registry.usagesOf(component.id, { handoff: controls.handoff });
     const own = componentControlsOf(component);
+    const groupTags = groupTagsOf(component);
     return (
       <div className="ds-info">
         <Section title={i.component}>
@@ -497,7 +499,18 @@ function Info({
           <Definition term={i.id}>
             <code>{component.id}</code>
           </Definition>
-          {component.group && <Definition term={i.group}>{component.group}</Definition>}
+          {(component.group || groupTags.length > 0) && (
+            <Definition term={i.group}>
+              <span className="ds-tagged">
+                {component.group}
+                {groupTags.map((tag) => (
+                  <span key={tag} className="ds-tag">
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            </Definition>
+          )}
           {component.description && <Definition term={i.description}>{component.description}</Definition>}
           {component.source && (
             <Definition term={i.source}>

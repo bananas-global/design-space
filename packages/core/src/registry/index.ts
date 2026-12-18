@@ -404,6 +404,7 @@ export function createRegistry(product: ProductDefinition): Registry {
             component.name,
             component.description ?? "",
             component.group ?? "",
+            ...groupTagsOf(component),
             component.id,
             component.source ?? "",
           ].join(" "),
@@ -439,6 +440,18 @@ export function normalizeSearch(value: string): string {
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .trim();
+}
+
+/**
+ * As etiquetas do grupo de um componente (`groupTags`): sem espaços nas pontas e
+ * sem vazias. Tolerante a valor fora do contrato, que a validação já aponta.
+ */
+export function groupTagsOf(component: Pick<ComponentPreview, "groupTags">): string[] {
+  if (!Array.isArray(component.groupTags)) return [];
+  return component.groupTags
+    .filter((tag): tag is string => typeof tag === "string")
+    .map((tag) => tag.trim())
+    .filter((tag) => tag.length > 0);
 }
 
 /**

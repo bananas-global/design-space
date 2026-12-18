@@ -628,6 +628,20 @@ estado desabilitado produz
 inexistente, o preview usa `defaultFixture` (ou a primeira fixture) e o painel
 nomeia o fallback; a URL inválida não é descartada silenciosamente.
 
+`group` é o nome do grupo na aba Componentes. Quando o grupo tem mais de uma
+informação — o nome e uma situação, por exemplo —, a segunda vai em
+`groupTags`, e não dentro do nome com um separador:
+
+```tsx
+{ id: "actions.button", name: "Botão", group: "Ações", groupTags: ["em revisão"], preview: ButtonPreview }
+```
+
+Cada texto de `groupTags` aparece numa etiqueta ao lado do nome, no cabeçalho
+do grupo e em Informações, e a busca o encontra. As etiquetas fazem parte da
+identidade do grupo: mesmo `group` com `groupTags` diferentes são seções
+diferentes. O motor não interpreta o texto nem dá cor a ele. Ver a
+[decisão 0020](../../docs/decisions/0020-etiquetas-no-grupo-de-componentes.md).
+
 `ComponentPreview`, `ComponentPreviewFixture` e `ComponentPreviewProps` são os
 tipos públicos. Um preview 0.3.0 sem props continua compatível:
 

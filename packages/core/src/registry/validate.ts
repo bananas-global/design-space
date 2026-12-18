@@ -182,6 +182,11 @@ export function validateProduct(product: ProductDefinition): ValidationIssue[] {
     if (typeof component?.preview !== "function" && typeof component?.preview !== "object") {
       push("error", where, "`preview` é obrigatório.");
     }
+    if (component?.groupTags !== undefined) {
+      if (!Array.isArray(component.groupTags) || !component.groupTags.every(isNonEmptyString)) {
+        push("error", where, "`groupTags`, quando informado, deve ser uma lista de textos não vazios.");
+      }
+    }
     if (component?.source !== undefined && typeof component.source !== "string") {
       push("error", where, "`source`, quando informado, é texto livre.");
     }

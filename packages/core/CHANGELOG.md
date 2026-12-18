@@ -6,10 +6,25 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — ajustes visuais do chrome
+## Não lançada — ajustes visuais do chrome e etiquetas no grupo
 
-**Patch.** Só aparência do chrome; nenhum contrato, rótulo ou parâmetro de URL
-muda. Continua preto e branco, claro e escuro.
+**Minor**, por um campo opcional novo (`ComponentPreview.groupTags`). O resto é
+só aparência do chrome: nenhum outro contrato, rótulo ou parâmetro de URL muda.
+Continua preto e branco, claro e escuro.
+
+### Adicionado
+
+- **`ComponentPreview.groupTags`** (`string[]`, opcional): etiquetas do grupo.
+  Cada texto aparece numa etiqueta sem cor ao lado do nome do grupo, no
+  cabeçalho da aba Componentes e em Informações, e a busca o encontra. Serve
+  para o grupo que tem mais de uma informação — o nome e uma situação —, que
+  antes ia inteira para dentro de `group` com um separador. As etiquetas fazem
+  parte da identidade do grupo: mesmo `group` com `groupTags` diferentes são
+  seções diferentes. O motor não interpreta o texto. Valor que não é lista de
+  textos não vazios é erro de validação. Produto que não declara o campo não
+  muda. Ver a
+  [0020](../../docs/decisions/0020-etiquetas-no-grupo-de-componentes.md), que
+  ainda é proposta.
 
 ### Alterado
 

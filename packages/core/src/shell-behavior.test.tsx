@@ -226,6 +226,28 @@ describe("chrome", () => {
     expect(active?.textContent).toContain("Request queue");
   });
 
+  it("toda aba tem ícone; o rótulo só é visível na aberta, e a outra o leva no nome e na dica", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>(".ds-tab")];
+    // Navegação (Telas, Componentes) e painel (Variações, Informações).
+    expect(tabs).toHaveLength(4);
+    for (const tab of tabs) {
+      expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
+      const label = tab.querySelector(".ds-tab__label")!;
+      // O rótulo continua no DOM das duas: é o nome acessível da aba.
+      expect(label.textContent).toBe(tab.textContent);
+      const selected = tab.getAttribute("aria-selected") === "true";
+      expect(tab.getAttribute("title")).toBe(selected ? null : label.textContent);
+    }
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "true", "false"]);
+
+    // Trocar de aba troca qual das duas mostra o rótulo.
+    await click(button(container, DEFAULT_LABELS.sidebar.componentsTab));
+    const [screensTab, componentsTab] = [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar .ds-tab")];
+    expect(screensTab!.getAttribute("title")).toBe(DEFAULT_LABELS.sidebar.screensTab);
+    expect(componentsTab!.hasAttribute("title")).toBe(false);
+  });
+
   it("busca sem diferenciar acento nem caixa, contando por aba", async () => {
     const container = await mount("/requests?scenario=queue");
     const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;

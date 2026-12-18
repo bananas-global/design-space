@@ -12,7 +12,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { ComponentPreview, HandoffScope } from "../types/index.js";
-import { Icon } from "./icons.js";
+import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
 
@@ -121,12 +121,14 @@ export function Sidebar({
 
       <div className="ds-tabs" role="tablist" aria-label={s.tabs}>
         <TabButton
+          icon="screens"
           selected={currentTab === "screens"}
           label={s.screensTab}
           count={searching ? screens.length : undefined}
           onSelect={() => setTab("screens")}
         />
         <TabButton
+          icon="components"
           selected={currentTab === "components"}
           label={s.componentsTab}
           count={searching ? components.length : undefined}
@@ -265,12 +267,18 @@ function GroupHead({
   );
 }
 
+/**
+ * Aba com ícone. O rótulo só é visível na aba aberta; na outra fica o ícone,
+ * com o rótulo no nome acessível e na dica.
+ */
 function TabButton({
+  icon,
   selected,
   label,
   count,
   onSelect,
 }: {
+  icon: IconName;
   selected: boolean;
   label: string;
   /** Só durante a busca: diz em qual aba estão os resultados. */
@@ -284,9 +292,11 @@ function TabButton({
       className="ds-tab"
       aria-selected={selected}
       tabIndex={selected ? 0 : -1}
+      title={selected ? undefined : label}
       onClick={onSelect}
     >
-      <span>{label}</span>
+      <Icon name={icon} />
+      <span className="ds-tab__label">{label}</span>
       {count !== undefined && <span className="ds-count">{count}</span>}
     </button>
   );

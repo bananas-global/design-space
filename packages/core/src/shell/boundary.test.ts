@@ -179,6 +179,16 @@ describe("fronteira visual", () => {
     expect(tag).toContain("background: var(--ds-surface)");
   });
 
+  it("o rótulo da aba só é visível na aberta; fora dela sai da vista sem sair do nome acessível", () => {
+    const hidden = ruleBody('.ds-tab:not([aria-selected="true"]) .ds-tab__label');
+    expect(hidden).toContain("clip: rect(0 0 0 0)");
+    // `display: none` tiraria o rótulo do nome acessível da aba.
+    expect(hidden).not.toContain("display");
+    // A aberta ocupa a largura que sobra; a outra é um quadrado do tamanho de um controle.
+    expect(ruleBody(".ds-tab")).toContain("min-width: var(--ds-control-h)");
+    expect(css).toMatch(/\n\.ds-tab\[aria-selected="true"\] \{\s*flex: 1;/);
+  });
+
   it("seção do painel não tem moldura: a caixa é o select", () => {
     const section = declaredProperties(".ds-vcard");
     for (const property of ["border", "border-radius", "padding", "background"]) {

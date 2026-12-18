@@ -80,6 +80,11 @@ Continua preto e branco, claro e escuro.
   topo do painel. Ele só age sobre os controles do componente, que estão nessa
   seção. O rótulo, o comportamento e a URL não mudam. A classe
   `ds-vcards__action` deixa de existir; a nova é `ds-vcard__action`.
+- **Abas com ícone, e rótulo só na aberta.** Telas, Componentes, Variações e
+  Informações ganham ícone. A aba aberta mostra ícone e rótulo e ocupa a
+  largura que sobra; a outra vira um quadrado com o ícone (e a contagem,
+  durante a busca), com o rótulo no nome acessível e na dica. Os rótulos e
+  `theme.labels` não mudam.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
 - **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:

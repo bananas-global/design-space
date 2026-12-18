@@ -127,9 +127,11 @@ export function Panel(props: PanelProps) {
           className="ds-tab"
           aria-selected={tab === "variations"}
           tabIndex={tab === "variations" ? 0 : -1}
+          title={tab === "variations" ? undefined : labels.variationsTab}
           onClick={() => onTab("variations")}
         >
-          {labels.variationsTab}
+          <Icon name="variations" />
+          <span className="ds-tab__label">{labels.variationsTab}</span>
         </button>
         <button
           type="button"
@@ -137,9 +139,11 @@ export function Panel(props: PanelProps) {
           className="ds-tab"
           aria-selected={tab === "info"}
           tabIndex={tab === "info" ? 0 : -1}
+          title={tab === "info" ? undefined : labels.infoTab}
           onClick={() => onTab("info")}
         >
-          {labels.infoTab}
+          <Icon name="info" />
+          <span className="ds-tab__label">{labels.infoTab}</span>
         </button>
       </div>
       <div className="ds-panel__body ds-scroll" role="tabpanel" ref={bodyRef}>

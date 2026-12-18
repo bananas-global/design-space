@@ -115,6 +115,19 @@ Continua preto e branco, claro e escuro.
   Os cartões de grupo das telas não mudam — os controles deles seguem sem
   rótulo visível, pela [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md).
 
+### Corrigido
+
+- **A aba fechada volta a ser alcançável por teclado.** Com o rótulo só na aba
+  aberta, a outra saiu da ordem de tabulação e nenhuma tecla levava até ela.
+  Nas duas barras de abas, as setas esquerda e direita passam de uma aba à
+  outra e já a abrem, e Home e End vão às pontas. Cada painel de aba aponta
+  para a aba aberta (`aria-labelledby`), e cada aba, para o painel
+  (`aria-controls`).
+- **O item aberto fica à vista na navegação.** Um link direto para uma tela ou
+  um componente longe na lista chegava com a navegação parada no topo. A lista
+  rola até o item aberto ao carregar, ao trocar de item e ao limpar a busca, e
+  ele para abaixo do cabeçalho de grupo preso no topo.
+
 ## 0.15.0 (2026-12-17) — não publicada
 
 **Minor.** Um campo opcional em `ComponentPreview`, dois campos em

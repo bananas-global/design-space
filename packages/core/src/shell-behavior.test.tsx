@@ -248,6 +248,62 @@ describe("chrome", () => {
     expect(componentsTab!.hasAttribute("title")).toBe(false);
   });
 
+  it("as setas levam à aba fechada, nas duas barras, e o painel de cada uma aponta para a aba aberta", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const press = (element: Element, key: string) =>
+      act(async () => {
+        element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+
+    for (const region of [".ds-sidebar", ".ds-panel"]) {
+      const tabs = () => [...container.querySelectorAll<HTMLButtonElement>(`${region} [role='tab']`)];
+      const panel = container.querySelector(`${region} [role='tabpanel']`)!;
+      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected"));
+      // Só a aberta entra na ordem de tabulação.
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
+      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel.id);
+
+      tabs()[0]!.focus();
+      await press(tabs()[0]!, "ArrowRight");
+      expect(selected()).toEqual(["false", "true"]);
+      expect(document.activeElement).toBe(tabs()[1]);
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
+
+      // Dá a volta, e Home e End vão às pontas.
+      await press(tabs()[1]!, "ArrowRight");
+      expect(selected()).toEqual(["true", "false"]);
+      await press(tabs()[0]!, "End");
+      expect(selected()).toEqual(["false", "true"]);
+      await press(tabs()[1]!, "ArrowLeft");
+      expect(selected()).toEqual(["true", "false"]);
+      expect(document.activeElement).toBe(tabs()[0]);
+    }
+  });
+
+  it("o item aberto rola para a vista ao carregar e ao limpar a busca, nunca enquanto se digita", async () => {
+    const scrolled: (string | null)[] = [];
+    const prototype = Element.prototype as { scrollIntoView?: unknown };
+    const original = prototype.scrollIntoView;
+    prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent);
+    };
+    try {
+      const container = await mount("/?component=feedback.notice");
+      expect(scrolled.at(-1)).toBe("Notice");
+
+      const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+      const before = scrolled.length;
+      await act(async () => setInputValue(input, "but"));
+      expect(scrolled).toHaveLength(before);
+      await act(async () => setInputValue(input, ""));
+      expect(scrolled).toHaveLength(before + 1);
+      expect(scrolled.at(-1)).toBe("Notice");
+    } finally {
+      prototype.scrollIntoView = original;
+    }
+  });
+
   it("busca sem diferenciar acento nem caixa, contando por aba", async () => {
     const container = await mount("/requests?scenario=queue");
     const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;

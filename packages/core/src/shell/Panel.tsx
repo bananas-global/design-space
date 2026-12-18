@@ -11,7 +11,7 @@
  * o PR.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import {
   componentControlInitial,
@@ -36,6 +36,7 @@ import {
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { onTabListKeyDown } from "./tabs.js";
 
 export type PanelProps = {
   registry: Registry;
@@ -64,6 +65,8 @@ export function Panel(props: PanelProps) {
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const bodyId = `${id}-body`;
   const [empty, setEmpty] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const onToggle = (id: string) =>
@@ -120,12 +123,14 @@ export function Panel(props: PanelProps) {
           {labels.searchShortcut}
         </kbd>
       </div>
-      <div className="ds-tabs" role="tablist" aria-label={labels.tabs}>
+      <div className="ds-tabs" role="tablist" aria-label={labels.tabs} onKeyDown={onTabListKeyDown}>
         <button
           type="button"
           role="tab"
+          id={`${id}-variations`}
           className="ds-tab"
           aria-selected={tab === "variations"}
+          aria-controls={bodyId}
           tabIndex={tab === "variations" ? 0 : -1}
           title={tab === "variations" ? undefined : labels.variationsTab}
           onClick={() => onTab("variations")}
@@ -136,8 +141,10 @@ export function Panel(props: PanelProps) {
         <button
           type="button"
           role="tab"
+          id={`${id}-info`}
           className="ds-tab"
           aria-selected={tab === "info"}
+          aria-controls={bodyId}
           tabIndex={tab === "info" ? 0 : -1}
           title={tab === "info" ? undefined : labels.infoTab}
           onClick={() => onTab("info")}
@@ -146,7 +153,13 @@ export function Panel(props: PanelProps) {
           <span className="ds-tab__label">{labels.infoTab}</span>
         </button>
       </div>
-      <div className="ds-panel__body ds-scroll" role="tabpanel" ref={bodyRef}>
+      <div
+        className="ds-panel__body ds-scroll"
+        role="tabpanel"
+        id={bodyId}
+        aria-labelledby={`${id}-${tab}`}
+        ref={bodyRef}
+      >
         {tab === "variations" ? (
           <Variations {...props} collapsed={collapsed} onToggle={onToggle} filtering={filtering} />
         ) : (

@@ -9,12 +9,13 @@
  * vê que a resposta está em Componentes.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { ComponentPreview, HandoffScope } from "../types/index.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { onTabListKeyDown } from "./tabs.js";
 
 type SidebarTab = "screens" | "components";
 
@@ -48,6 +49,10 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const tabId = (name: SidebarTab) => `${id}-${name}`;
+  const listId = `${id}-list`;
 
   const allScreens = registry.screensFor({ handoff });
   const allComponents = registry.componentsFor(handoff);
@@ -90,6 +95,16 @@ export function Sidebar({
   const flows = useMemo(() => groupScreens(screens), [screens]);
   const searching = query.trim().length > 0;
 
+  // O item aberto fica à vista: um link direto para um item longe na lista
+  // chegava com a navegação parada no topo. Durante a busca a lista é do que se
+  // digita, e ao limpá-la ela volta para onde o item aberto está.
+  useEffect(() => {
+    if (searching) return;
+    listRef.current
+      ?.querySelector<HTMLElement>('.ds-item[aria-current="true"]')
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [activeComponent, activeScreen, currentTab, searching]);
+
   const toggleGroup = (group: string) =>
     setCollapsed((current) => {
       const next = new Set(current);
@@ -119,8 +134,10 @@ export function Sidebar({
         </kbd>
       </div>
 
-      <div className="ds-tabs" role="tablist" aria-label={s.tabs}>
+      <div className="ds-tabs" role="tablist" aria-label={s.tabs} onKeyDown={onTabListKeyDown}>
         <TabButton
+          id={tabId("screens")}
+          controls={listId}
           icon="screens"
           selected={currentTab === "screens"}
           label={s.screensTab}
@@ -128,6 +145,8 @@ export function Sidebar({
           onSelect={() => setTab("screens")}
         />
         <TabButton
+          id={tabId("components")}
+          controls={listId}
           icon="components"
           selected={currentTab === "components"}
           label={s.componentsTab}
@@ -137,7 +156,14 @@ export function Sidebar({
       </div>
 
       {/* `data-searching`: durante a busca a lista muda a cada tecla, e o CSS não a anima. */}
-      <div className="ds-sidebar__list ds-scroll" role="tabpanel" data-searching={searching ? "true" : undefined}>
+      <div
+        ref={listRef}
+        id={listId}
+        className="ds-sidebar__list ds-scroll"
+        role="tabpanel"
+        aria-labelledby={tabId(currentTab)}
+        data-searching={searching ? "true" : undefined}
+      >
         {currentTab === "screens" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>
@@ -270,15 +296,21 @@ function GroupHead({
 
 /**
  * Aba com ícone. O rótulo só é visível na aba aberta; na outra fica o ícone,
- * com o rótulo no nome acessível e na dica.
+ * com o rótulo no nome acessível e na dica. Só a aberta entra na ordem de
+ * tabulação; as setas levam à outra (`onTabListKeyDown`).
  */
 function TabButton({
+  id,
+  controls,
   icon,
   selected,
   label,
   count,
   onSelect,
 }: {
+  id: string;
+  /** Id do painel que a aba controla. */
+  controls: string;
   icon: IconName;
   selected: boolean;
   label: string;
@@ -290,8 +322,10 @@ function TabButton({
     <button
       type="button"
       role="tab"
+      id={id}
       className="ds-tab"
       aria-selected={selected}
+      aria-controls={controls}
       tabIndex={selected ? 0 : -1}
       title={selected ? undefined : label}
       onClick={onSelect}

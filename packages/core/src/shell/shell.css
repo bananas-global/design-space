@@ -636,6 +636,9 @@
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
+  /* Ao rolar até o item aberto, ele para abaixo do cabeçalho de grupo preso no
+     topo da lista, e não escondido atrás dele. */
+  scroll-margin: calc(var(--ds-row-h) + 8px) 0 8px;
 }
 
 /* Linha-guia: os itens de um grupo ficam recuados, à direita de uma linha

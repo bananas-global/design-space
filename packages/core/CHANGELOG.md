@@ -30,6 +30,12 @@ Continua preto e branco, claro e escuro.
   e, se ela não tem nenhum, o da outra, trocando de aba. Com o foco no campo, o
   item que Enter abre fica marcado na lista.
 
+- **As dimensões do quadro ficam escritas acima dele** quando o viewport tem
+  tamanho fixo (Celular, Tablet, Desktop e o personalizado por URL): largura e
+  altura que o produto enxerga, já trocadas quando o quadro está girado. Em
+  "Ajustar" e na revisão limpa não aparece. O texto vem de
+  `labels.shell.frameSize`.
+
 ### Alterado
 
 - **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão
@@ -121,6 +127,9 @@ Continua preto e branco, claro e escuro.
   controle já existia e era lido pelo leitor de tela e pelo filtro; nenhum
   produto precisa declarar nada. As classes `ds-vcard__field--labeled` e
   `ds-visually-hidden` deixam de existir: todo campo é `ds-vcard__field`.
+- **O token `--ds-hover` sai do chrome.** Nenhuma regra o lia desde que o
+  realce sob o ponteiro passou a `--ds-tint-hover`. Há trava nova: toda custom
+  property declarada em `shell.css` precisa ser lida por alguma regra.
 - **A busca e o filtro ganham o botão de limpar.** Com texto no campo, ele
   ocupa o lugar do atalho desenhado como tecla. Esc continua limpando. Rótulos
   novos: `labels.sidebar.searchClear` e `labels.panel.searchClear`.

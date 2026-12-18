@@ -442,6 +442,24 @@ describe("chrome", () => {
     expect(frame().style.transform).toBe("scale(0.9)");
   });
 
+  it("com viewport de tamanho fixo, as dimensões do quadro ficam escritas acima dele", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const size = () => container.querySelector(".ds-canvas__size")?.textContent;
+    // "Ajustar" não tem tamanho próprio: o quadro ocupa a área, sem leitura.
+    expect(size()).toBeUndefined();
+
+    await click(button(container, DEFAULT_LABELS.viewport.mobile!));
+    expect(size()).toBe(DEFAULT_LABELS.shell.frameSize(375, 812));
+    // Girado, lê o que o produto enxerga: a largura e a altura trocadas.
+    await click(button(container, DEFAULT_LABELS.topbar.rotate));
+    expect(size()).toBe(DEFAULT_LABELS.shell.frameSize(812, 375));
+    // É do chrome: fica fora da caixa do quadro.
+    expect(container.querySelector(".ds-canvas__box .ds-canvas__size")).toBeNull();
+
+    await click(button(container, DEFAULT_LABELS.viewport.fit!));
+    expect(size()).toBeUndefined();
+  });
+
   it("Shift+C esconde o chrome e o botão discreto o traz de volta", async () => {
     const container = await mount("/requests?scenario=queue");
     await act(async () => {

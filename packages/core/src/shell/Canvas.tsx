@@ -11,6 +11,10 @@
  *   `location.replace`, que não cria entrada no histórico do navegador;
  * - variação, persona, rede e dados vão por mensagem, sem recarregar;
  * - navegação feita pela UI do produto chega por mensagem e vira a URL do pai.
+ *
+ * Com viewport de tamanho fixo, as dimensões que o produto enxerga ficam
+ * escritas acima do quadro, no respiro: quem avalia responsividade precisa
+ * saber em que largura está, e o ícone do preset não diz.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -24,6 +28,7 @@ import {
   toFrameUrl,
 } from "../frame/index.js";
 import type { ViewportSetting } from "../types/index.js";
+import { useLabels } from "./labels.js";
 
 export type CanvasProps = {
   location: DesignSpaceLocation;
@@ -57,6 +62,7 @@ export function Canvas({
   onEffectiveZoom,
   frameRef,
 }: CanvasProps) {
+  const labels = useLabels();
   const areaRef = useRef<HTMLDivElement>(null);
   const area = useAreaSize(areaRef);
 
@@ -156,23 +162,28 @@ export function Canvas({
 
   return (
     <div className="ds-canvas ds-scroll" ref={areaRef} data-fit={fixed ? undefined : "true"}>
-      <div
-        className="ds-canvas__box"
-        style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}
-      >
-        <iframe
-          ref={frameRef}
-          {...{ [FRAME_ATTRIBUTE]: "" }}
-          className="ds-frame"
-          src={initialSrc}
-          title={title}
-          style={{
-            width: Math.floor(width),
-            height: Math.floor(height),
-            transform: scale === 1 ? undefined : `scale(${scale})`,
-            pointerEvents: resizing ? "none" : undefined,
-          }}
-        />
+      <div className="ds-canvas__stage">
+        {fixed && (
+          <p className="ds-canvas__size">{labels.shell.frameSize(Math.floor(width), Math.floor(height))}</p>
+        )}
+        <div
+          className="ds-canvas__box"
+          style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}
+        >
+          <iframe
+            ref={frameRef}
+            {...{ [FRAME_ATTRIBUTE]: "" }}
+            className="ds-frame"
+            src={initialSrc}
+            title={title}
+            style={{
+              width: Math.floor(width),
+              height: Math.floor(height),
+              transform: scale === 1 ? undefined : `scale(${scale})`,
+              pointerEvents: resizing ? "none" : undefined,
+            }}
+          />
+        </div>
       </div>
     </div>
   );

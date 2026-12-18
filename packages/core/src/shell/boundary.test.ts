@@ -130,6 +130,12 @@ describe("fronteira visual", () => {
     expect(dark).toContain("--ds-tint-hover: rgb(250 250 250 / 0.06)");
   });
 
+  it("toda custom property declarada é usada em alguma regra", () => {
+    const declared = new Set([...css.matchAll(/(?:^|[{;])\s*(--ds-[\w-]+)\s*:/gm)].map((match) => match[1]!));
+    const unused = [...declared].filter((name) => !css.includes(`var(${name})`));
+    expect(unused, "Token declarado e nunca lido confunde quem lê o CSS.").toEqual([]);
+  });
+
   it("a única cor além do preto, branco e cinzas é o vermelho do diagnóstico", () => {
     const colors = [...css.matchAll(/#([0-9a-f]{3,8})\b/gi)].map((match) => match[1]!.toLowerCase());
     const chromatic = colors.filter((hex) => {

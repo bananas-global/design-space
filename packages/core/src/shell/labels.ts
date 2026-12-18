@@ -202,6 +202,8 @@ export type Labels = {
   shell: {
     restoreChrome: string;
     frameTitle: (product: string) => string;
+    /** Largura e altura, em px, que o produto enxerga num viewport de tamanho fixo. */
+    frameSize: (width: number, height: number) => string;
     noRoute: string;
     noRouteHint: string;
     outsideHandoff: string;
@@ -387,6 +389,7 @@ export const DEFAULT_LABELS: Labels = {
   shell: {
     restoreChrome: "Mostrar o chrome (Shift+C)",
     frameTitle: (product) => `Pré-visualização de ${product}`,
+    frameSize: (width, height) => `${width} × ${height}`,
     noRoute: "Nenhuma rota para este endereço",
     noRouteHint: "não casa com nenhuma rota declarada. Escolha uma tela na navegação.",
     outsideHandoff: "Fora do escopo deste handoff",
@@ -573,6 +576,7 @@ export const EN_US_LABELS: Labels = {
   shell: {
     restoreChrome: "Show chrome (Shift+C)",
     frameTitle: (product) => `${product} preview`,
+    frameSize: (width, height) => `${width} × ${height}`,
     noRoute: "No route for this address",
     noRouteHint: "does not match any declared route. Choose a screen from the navigation.",
     outsideHandoff: "Outside this handoff scope",

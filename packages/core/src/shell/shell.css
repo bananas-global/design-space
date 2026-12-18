@@ -1310,6 +1310,252 @@
   font-weight: 600;
 }
 
+/* ------------------------------------------------------------ canvas
+
+   A segunda visão do centro: todos os itens de uma vez, cada um num quadro,
+   num plano que se move e se amplia. O plano é `.ds-board__world`, com um
+   `transform` que o script escreve a cada gesto. O zoom fica em
+   `--ds-board-zoom`, no elemento do canvas, e é com ele que o que precisa ter
+   tamanho fixo na tela — o nome do quadro, o contorno — desfaz a escala. */
+
+.ds-board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+
+/* O anel de foco vai para dentro: o canvas encosta nas laterais. */
+.ds-board:focus-visible {
+  outline-offset: -2px;
+}
+
+.ds-board[data-hand="true"] {
+  cursor: grab;
+}
+
+.ds-board[data-panning="true"] {
+  cursor: grabbing;
+}
+
+.ds-board__world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Antes da primeira câmera os quadros estariam na origem, fora do lugar. */
+.ds-board:not([data-ready]) .ds-board__world {
+  visibility: hidden;
+}
+
+.ds-board__item {
+  position: absolute;
+}
+
+.ds-board__item[data-selected="true"] {
+  z-index: 1;
+}
+
+.ds-board__item[data-moving="true"],
+.ds-board__item[data-entered="true"] {
+  z-index: 2;
+}
+
+/* O quadro recorta o documento do produto. O contorno tem 1px na tela em
+   qualquer zoom; selecionado, 2px na cor do texto. */
+.ds-board__frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ds-frame-bg);
+  outline: calc(1px / var(--ds-board-zoom, 1)) solid var(--ds-border);
+}
+
+.ds-board__item:hover .ds-board__frame {
+  outline-color: var(--ds-muted);
+}
+
+.ds-board__item[data-selected="true"] .ds-board__frame {
+  outline: calc(2px / var(--ds-board-zoom, 1)) solid var(--ds-fg);
+}
+
+/* Em uso, o contorno se afasta do quadro: o que está dentro é do produto. */
+.ds-board__item[data-entered="true"] .ds-board__frame {
+  outline-offset: calc(3px / var(--ds-board-zoom, 1));
+}
+
+/* Fora de uso o quadro não recebe ponteiro: o gesto é do canvas. */
+.ds-board__iframe {
+  position: absolute;
+  display: block;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--ds-frame-bg);
+  color-scheme: normal;
+  pointer-events: none;
+}
+
+.ds-board__item[data-entered="true"] .ds-board__iframe {
+  pointer-events: auto;
+}
+
+/* Nome do quadro: em cima dele, do mesmo tamanho em qualquer zoom, cortado na
+   largura que o quadro tem na tela. */
+.ds-board__name {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: calc(var(--ds-board-w) * var(--ds-board-zoom, 1) * 1px);
+  padding-bottom: 6px;
+  overflow: hidden;
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: scale(calc(1 / var(--ds-board-zoom, 1)));
+  transform-origin: 0 100%;
+}
+
+.ds-board__item:hover .ds-board__name,
+.ds-board__item[data-selected="true"] .ds-board__name {
+  color: var(--ds-fg);
+}
+
+/* Título do grupo: apoiado na primeira linha de quadros dele, acima dos nomes.
+   Também de tamanho fixo: o elemento fica com a base na linha e o respiro de
+   baixo é em px de tela, para o título nunca cair em cima de um nome. */
+.ds-board__title {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 30px;
+  color: var(--ds-fg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-100%) scale(calc(1 / var(--ds-board-zoom, 1)));
+  transform-origin: 0 100%;
+}
+
+.ds-board__marquee {
+  position: absolute;
+  border: 1px solid var(--ds-fg);
+  background: var(--ds-tint);
+  pointer-events: none;
+}
+
+.ds-board__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+/* O que o leitor de tela ouve ao entrar num quadro e ao selecionar vários. À
+   vista, fica no canto de cima. */
+.ds-board__status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: block;
+  max-width: calc(100% - 24px);
+  padding: 4px 8px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  color: var(--ds-fg);
+  font-size: var(--ds-fs-sm);
+  pointer-events: none;
+}
+
+.ds-board__status:empty {
+  display: none;
+}
+
+/* Barra do canvas: zoom, enquadrar, arranjo e atalhos, embaixo e no meio. */
+.ds-board__bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--ds-border);
+  border-radius: calc(var(--ds-radius) + 6px);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+  cursor: default;
+  transform: translateX(-50%);
+}
+
+.ds-board__bar > .ds-btn {
+  border: 0;
+  color: var(--ds-soft);
+}
+
+.ds-board__help {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: min(60vh, 420px);
+  overflow: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+}
+
+.ds-board__gestures {
+  margin: 0;
+}
+
+.ds-board__gesture {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 12px;
+  padding: 6px 0;
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-board__gesture + .ds-board__gesture {
+  border-top: 1px solid var(--ds-border);
+}
+
+.ds-board__gesture dt {
+  color: var(--ds-fg);
+  font-weight: 500;
+}
+
+.ds-board__gesture dd {
+  margin: 0;
+  color: var(--ds-muted);
+}
+
+.ds-root[data-chrome="hidden"] .ds-board__bar,
+.ds-root[data-chrome="hidden"] .ds-board__status {
+  display: none;
+}
+
 /* ----------------------------------------------------- revisão limpa */
 
 .ds-root[data-chrome="hidden"] .ds-main {

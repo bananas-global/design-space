@@ -205,6 +205,33 @@ export type Labels = {
     /** @deprecated Sem uso desde a 0.14. */
     defaultOption?: string;
   };
+  board: {
+    /** Nome da área do canvas, por o que ele mostra. */
+    componentsRegion: string;
+    screensRegion: string;
+    /** Os dois botões da barra que trocam a visão do centro. */
+    viewGroup: string;
+    focusView: string;
+    canvasView: string;
+    zoomGroup: string;
+    zoomIn: string;
+    zoomOut: string;
+    zoomReset: string;
+    fitAll: string;
+    fitSelection: string;
+    /** Desfaz as posições escolhidas à mão. */
+    tidy: string;
+    /** Botão que abre a lista de gestos e atalhos. */
+    help: string;
+    /** Nome do `<iframe>` de um quadro. */
+    frameTitle: (name: string) => string;
+    /** Mais de um quadro selecionado. */
+    selectedCount: (count: number) => string;
+    /** O quadro em que se está interagindo, e como sair. */
+    entered: (name: string) => string;
+    /** Os gestos e atalhos, na ordem da lista: o que fazer e o que acontece. */
+    gestures: readonly { keys: string; action: string }[];
+  };
   shell: {
     restoreChrome: string;
     frameTitle: (product: string) => string;
@@ -395,6 +422,43 @@ export const DEFAULT_LABELS: Labels = {
     truncated: "Fora deste bloco por tamanho (veja no preview)",
   },
 
+  board: {
+    componentsRegion: "Canvas de componentes",
+    screensRegion: "Canvas de telas",
+    viewGroup: "Visão do centro",
+    focusView: "Um item por vez",
+    canvasView: "Canvas",
+    zoomGroup: "Zoom do canvas",
+    zoomIn: "Aproximar (+)",
+    zoomOut: "Afastar (-)",
+    zoomReset: "Zoom em 100% (Shift+0)",
+    fitAll: "Enquadrar tudo (Shift+1)",
+    fitSelection: "Enquadrar a seleção (Shift+2)",
+    tidy: "Voltar ao arranjo automático",
+    help: "Gestos e atalhos do canvas",
+    frameTitle: (name) => `Quadro de ${name}`,
+    selectedCount: (count) => `${count} quadros selecionados`,
+    entered: (name) => `Interagindo com ${name}. Esc sai do quadro.`,
+    gestures: [
+      { keys: "Rolar", action: "Mover a vista" },
+      { keys: "Espaço + arrastar, ou botão do meio", action: "Mover a vista" },
+      { keys: "Pinça, ou Cmd/Ctrl + rolar", action: "Zoom no ponto sob o cursor" },
+      { keys: "+ e -", action: "Aproximar e afastar" },
+      { keys: "Shift+0", action: "Zoom em 100%" },
+      { keys: "Shift+1", action: "Enquadrar tudo" },
+      { keys: "Shift+2", action: "Enquadrar a seleção" },
+      { keys: "Clique", action: "Selecionar um quadro" },
+      { keys: "Shift + clique", action: "Somar à seleção ou tirar dela" },
+      { keys: "Arrastar no vazio", action: "Selecionar o que o laço tocar" },
+      { keys: "Arrastar um quadro", action: "Mover; Shift prende a um eixo" },
+      { keys: "Setas", action: "Mover a seleção 1px; com Shift, 10px" },
+      { keys: "N e Shift+N", action: "Próximo quadro e anterior" },
+      { keys: "Cmd/Ctrl+A", action: "Selecionar todos" },
+      { keys: "Duplo clique, ou Enter", action: "Interagir dentro do quadro" },
+      { keys: "Esc", action: "Sair do quadro; limpar a seleção" },
+    ],
+  },
+
   shell: {
     restoreChrome: "Mostrar o chrome (Shift+C)",
     frameTitle: (product) => `Pré-visualização de ${product}`,
@@ -583,6 +647,43 @@ export const EN_US_LABELS: Labels = {
     removedScenarios: "Removed scenarios",
     removedScreens: "Removed screens",
     truncated: "Left out of this block for size (see the preview)",
+  },
+
+  board: {
+    componentsRegion: "Components canvas",
+    screensRegion: "Screens canvas",
+    viewGroup: "Center view",
+    focusView: "One item at a time",
+    canvasView: "Canvas",
+    zoomGroup: "Canvas zoom",
+    zoomIn: "Zoom in (+)",
+    zoomOut: "Zoom out (-)",
+    zoomReset: "Zoom to 100% (Shift+0)",
+    fitAll: "Zoom to fit (Shift+1)",
+    fitSelection: "Zoom to selection (Shift+2)",
+    tidy: "Back to the automatic arrangement",
+    help: "Canvas gestures and shortcuts",
+    frameTitle: (name) => `${name} frame`,
+    selectedCount: (count) => `${count} frames selected`,
+    entered: (name) => `Interacting with ${name}. Esc leaves the frame.`,
+    gestures: [
+      { keys: "Scroll", action: "Pan the view" },
+      { keys: "Space + drag, or middle button", action: "Pan the view" },
+      { keys: "Pinch, or Cmd/Ctrl + scroll", action: "Zoom at the point under the cursor" },
+      { keys: "+ and -", action: "Zoom in and out" },
+      { keys: "Shift+0", action: "Zoom to 100%" },
+      { keys: "Shift+1", action: "Zoom to fit" },
+      { keys: "Shift+2", action: "Zoom to selection" },
+      { keys: "Click", action: "Select a frame" },
+      { keys: "Shift + click", action: "Add to the selection or remove from it" },
+      { keys: "Drag on empty space", action: "Select what the marquee touches" },
+      { keys: "Drag a frame", action: "Move; Shift locks to one axis" },
+      { keys: "Arrow keys", action: "Move the selection 1px; with Shift, 10px" },
+      { keys: "N and Shift+N", action: "Next and previous frame" },
+      { keys: "Cmd/Ctrl+A", action: "Select all" },
+      { keys: "Double click, or Enter", action: "Interact inside the frame" },
+      { keys: "Esc", action: "Leave the frame; clear the selection" },
+    ],
   },
 
   shell: {

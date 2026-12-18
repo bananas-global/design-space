@@ -31,7 +31,13 @@ export type IconName =
   | "variations"
   | "info"
   | "grid"
-  | "close";
+  | "close"
+  | "frame"
+  | "board"
+  | "fit-all"
+  | "fit-selection"
+  | "tidy"
+  | "keyboard";
 
 const PATHS: Record<IconName, ReactNode> = {
   mobile: (
@@ -141,6 +147,45 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  frame: (
+    <>
+      <rect x="4" y="7" width="16" height="13" rx="1.5" />
+      <path d="M4 3.5h7" />
+    </>
+  ),
+  board: (
+    <>
+      <rect x="3" y="4" width="8" height="6" rx="1" />
+      <rect x="14.5" y="4" width="6.5" height="9" rx="1" />
+      <rect x="3" y="13.5" width="8" height="6.5" rx="1" />
+      <rect x="14.5" y="16.5" width="6.5" height="3.5" rx="1" />
+    </>
+  ),
+  "fit-all": (
+    <>
+      <path d="M4 8.5V5a1 1 0 0 1 1-1h3.5M15.5 4H19a1 1 0 0 1 1 1v3.5M20 15.5V19a1 1 0 0 1-1 1h-3.5M8.5 20H5a1 1 0 0 1-1-1v-3.5" />
+      <rect x="8.5" y="9" width="7" height="6" rx="1" />
+    </>
+  ),
+  "fit-selection": (
+    <>
+      <path d="M4 8.5V5a1 1 0 0 1 1-1h3.5M15.5 4H19a1 1 0 0 1 1 1v3.5M20 15.5V19a1 1 0 0 1-1 1h-3.5M8.5 20H5a1 1 0 0 1-1-1v-3.5" />
+      <path d="M12 9.5v5M9.5 12h5" />
+    </>
+  ),
+  tidy: (
+    <>
+      <path d="M4 4v16" />
+      <rect x="7.5" y="5" width="12.5" height="5" rx="1" />
+      <rect x="7.5" y="14" width="8" height="5" rx="1" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2.5" y="6" width="19" height="12" rx="2" />
+      <path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M7.5 14h9" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8.5" y="8.5" width="12" height="12" rx="2" />

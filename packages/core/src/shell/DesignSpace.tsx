@@ -10,12 +10,21 @@
  * - **Chrome** — o documento de cima: navegação, controles e painel, com a UI do
  *   produto num `<iframe>` da mesma origem e do mesmo bundle.
  * - **Quadro** — o documento do `<iframe>` (`ds-frame=1`): só a UI do produto.
+ *
+ * O centro do chrome tem duas visões: um item por vez (`Canvas.tsx`, o padrão)
+ * e o canvas (`Board.tsx`, `canvas=components|screens`), com todos os itens de
+ * uma vez. O item aberto, a lista e o painel são os mesmos nas duas.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ControlsState, PanelTab, ProductDefinition } from "../types/index.js";
+import type { BoardKind, ControlsState, PanelTab, ProductDefinition } from "../types/index.js";
 import { componentControlsOf, createRegistry, type Registry } from "../registry/index.js";
-import { useDesignSpaceState } from "../controls/state.js";
+import {
+  boardLocation,
+  componentLocation,
+  screenLocation,
+  useDesignSpaceState,
+} from "../controls/state.js";
 import { getDeployContext } from "../deploy/index.js";
 import { CONTROL_PARAM_PREFIX, PARAM, readControlParams } from "../controls/params.js";
 import type { ValidationIssue } from "../registry/validate.js";
@@ -31,6 +40,7 @@ import { Topbar } from "./Topbar.js";
 import { Sidebar } from "./Sidebar.js";
 import { Panel } from "./Panel.js";
 import { Canvas } from "./Canvas.js";
+import { Board } from "./Board.js";
 import { FrameView } from "./FrameView.js";
 import { LabelsContext, resolveLabels, useLabels } from "./labels.js";
 import { tip, useTips } from "./Tip.js";
@@ -128,9 +138,13 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   }, [anySideOpen, closeSide]);
 
   const handoff = controls.handoff;
+  /** O que o canvas mostra; `undefined` na visão de um item. */
+  const board = controls.canvas;
   const component = registry.component(controls.component);
   const scenario = registry.scenario(controls.scenario);
-  const screen = component
+  // No canvas de componentes só um componente pode estar aberto: o caminho da
+  // raiz não abre a tela que por acaso mora nela.
+  const screen = component || board === "components"
     ? undefined
     : registry
         .screensFor({ handoff })
@@ -181,7 +195,9 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     const params = new URLSearchParams(location.search);
     return params.has(PARAM.scenario) || params.has(PARAM.component);
   }, [location.search]);
+  // No canvas, nada aberto é um estado válido: é o canvas com nada selecionado.
   const redirectPending =
+    !board &&
     location.path === "/" &&
     !requestedSomething &&
     !registry.screenForPath("/") &&
@@ -236,7 +252,18 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   const onFrameNavigate = useCallback(
     (url: string, replace: boolean) => {
       const { path, search } = fromFrameUrl(url);
-      go(path, mergeChromeParams(search, locationRef.current.search), { replace });
+      let merged = mergeChromeParams(search, locationRef.current.search);
+      // No canvas, o quadro pode levar de um componente a uma tela: o canvas
+      // passa a ser o do que ficou aberto, e a câmera do outro não vale nele.
+      const params = new URLSearchParams(merged);
+      const canvas = params.get(PARAM.canvas);
+      const kind = params.has(PARAM.component) ? "components" : "screens";
+      if (canvas && canvas !== kind) {
+        params.set(PARAM.canvas, kind);
+        params.delete(PARAM.camera);
+        merged = `?${params.toString()}`;
+      }
+      go(path, merged, { replace });
     },
     [go],
   );
@@ -255,6 +282,49 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     const url = standaloneFrameUrl(shown, window.location.origin, locationRef.current);
     window.open(url, "_blank", "noopener");
   };
+
+  // Canvas: a câmera vai até o quadro quando o item é aberto pela lista ou pelo
+  // painel. Aberto por um clique no próprio quadro, ela fica onde está.
+  const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number }>();
+  const requestFocus = (id: string) =>
+    setFocusRequest((current) => ({ id, nonce: (current?.nonce ?? 0) + 1 }));
+  const openId = board === "components" ? component?.id : board === "screens" ? screen?.id : undefined;
+
+  const setCanvas = (active: boolean) => {
+    if (active) {
+      if (board) return;
+      setControls({ canvas: component || !firstScreen ? "components" : "screens" });
+      return;
+    }
+    if (!board) return;
+    const leaving = { ...controls, canvas: undefined, camera: undefined };
+    if (openId !== undefined) {
+      setControls({ canvas: undefined, camera: undefined });
+      return;
+    }
+    // Sem nada aberto, a visão de um item abre o primeiro do que o canvas mostrava.
+    const target =
+      board === "components"
+        ? firstComponent && componentLocation(registry, leaving, firstComponent.id)
+        : firstScreen && screenLocation(registry, leaving, firstScreen.id);
+    if (target) go(target.path, target.search);
+    else setControls({ canvas: undefined, camera: undefined });
+  };
+
+  const showBoard = (kind: BoardKind) => {
+    if (kind === board) return;
+    const target = boardLocation(registry, controls, kind);
+    go(target.path, target.search);
+  };
+
+  const closeItem = useCallback(() => {
+    if (!board) return;
+    const target = boardLocation(registry, controls, board);
+    const current = locationRef.current;
+    if (target.path !== current.path || target.search !== current.search) go(target.path, target.search);
+  }, [board, controls, go, registry]);
+
+  const setCamera = useCallback((camera: string) => setControls({ camera }), [setControls]);
 
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
@@ -277,6 +347,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       data-chrome={controls.chrome ? "visible" : "hidden"}
       data-resizing={resizing ? "true" : undefined}
       data-viewport={viewport.id}
+      data-view={board ? "canvas" : undefined}
       data-narrow={windowWidth < TOPBAR_MIN ? "true" : undefined}
       {...tips.handlers}
     >
@@ -300,6 +371,8 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           onCleanReview={toggleChrome}
           onOpenFrame={openFrame}
           onToggleTheme={toggleTheme}
+          canvas={isEmpty ? undefined : { active: Boolean(board), onChange: setCanvas }}
+          openFrameDisabled={Boolean(board) && openId === undefined}
           navToggle={
             sides.floatLeft
               ? {
@@ -330,13 +403,17 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             handoff={handoff}
             activeScreen={screen?.id}
             activeComponent={component?.id}
+            tab={board}
+            onTab={showBoard}
             onOpenScreen={(id) => {
               openScreen(id);
+              requestFocus(id);
               // Aberta por cima do centro, a navegação sai depois da escolha.
               if (leftOpen) closeSide();
             }}
             onOpenComponent={(id) => {
               openComponent(id);
+              requestFocus(id);
               if (leftOpen) closeSide();
             }}
             floating={sides.floatLeft}
@@ -355,7 +432,28 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               <h1 className="ds-chrome-empty__title">{labels.shell.empty}</h1>
               <p className="ds-muted">{labels.shell.emptyHint}</p>
             </div>
-          ) : redirectPending ? null : (
+          ) : redirectPending ? null : board ? (
+            <Board
+              key={`${product.id}:${board}`}
+              kind={board}
+              productId={product.id}
+              registry={registry}
+              location={location}
+              controls={controls}
+              viewport={viewport}
+              openId={openId}
+              camera={controls.camera}
+              focusRequest={focusRequest}
+              resizing={resizing}
+              onOpen={board === "components" ? openComponent : openScreen}
+              onClose={closeItem}
+              onCamera={setCamera}
+              onFrameNavigate={onFrameNavigate}
+              onShortcut={onShortcut}
+              onHighlightCounts={setHighlightCounts}
+              frameRef={frameRef}
+            />
+          ) : (
             <Canvas
               location={location}
               viewport={viewport}
@@ -384,8 +482,14 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             tab={panelTab}
             onTab={(tab) => change({ panelTab: tab })}
             onOpenScenario={openScenario}
-            onOpenComponent={(id) => openComponent(id)}
-            onOpenScreen={(id) => openScreen(id)}
+            onOpenComponent={(id) => {
+              openComponent(id);
+              requestFocus(id);
+            }}
+            onOpenScreen={(id) => {
+              openScreen(id);
+              requestFocus(id);
+            }}
             onChange={change}
             floating={sides.floatRight}
             open={rightOpen}

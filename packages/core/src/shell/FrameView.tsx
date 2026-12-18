@@ -9,9 +9,19 @@
  *
  * Os dados, a persona e a rede saem da URL do próprio quadro, que o pai mantém
  * em sincronia por mensagem.
+ *
+ * No canvas, cada quadro é um documento destes. Dois comportamentos só existem
+ * lá: o quadro de um componente toma a largura do conteúdo e avisa o tamanho
+ * dele ao pai, e todo quadro entrega ao canvas a pinça e o Esc que acontecem
+ * dentro dele.
  */
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+/** Abaixo desta largura, em px, o conteúdo não tem largura própria. */
+const HUG_MIN_WIDTH = 24;
+/** Largura de um componente sem largura própria — uma barra, um divisor. */
+const HUG_FALLBACK_WIDTH = 480;
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ProductDefinition, ScenarioContext } from "../types/index.js";
 import { componentControlsOf, controlDefault, type Registry } from "../registry/index.js";
 import { ANY_CONTROL_VALUE } from "../controls/params.js";
@@ -26,7 +36,7 @@ import {
   handoffAllowsPath,
   handoffAllowsScenario,
 } from "../handoff/index.js";
-import { postFrameMessage, type FrameShortcut } from "../frame/index.js";
+import { boardFrameKind, postFrameMessage, type FrameShortcut } from "../frame/index.js";
 import { StageEmpty } from "./Stage.js";
 import { Highlight } from "./Highlight.js";
 import { useLabels } from "./labels.js";
@@ -38,6 +48,84 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
     { frame: true },
   );
   const rootRef = useRef<HTMLDivElement>(null);
+  // Decidido uma vez: o quadro não muda de lugar enquanto existe.
+  const [board] = useState(() => boardFrameKind());
+  const hug = board === "component";
+
+  // Canvas: a pinça e Cmd/Ctrl + rolagem dentro do quadro dariam zoom na página
+  // inteira. O quadro cancela e entrega o gesto ao canvas, que é quem amplia.
+  // Esc também sobe: é como se sai de um quadro em uso.
+  useEffect(() => {
+    if (!board || window.parent === window) return;
+    const origin = window.location.origin;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      postFrameMessage(
+        window.parent,
+        { ds: 1, type: "zoom", deltaY: event.deltaY * unit, x: event.clientX, y: event.clientY },
+        origin,
+      );
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      postFrameMessage(window.parent, { ds: 1, type: "exit" }, origin);
+    };
+    const onGesture = (event: Event) => event.preventDefault();
+    window.addEventListener("wheel", onWheel, { passive: false });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("gesturestart", onGesture);
+    window.addEventListener("gesturechange", onGesture);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("gesturestart", onGesture);
+      window.removeEventListener("gesturechange", onGesture);
+    };
+  }, [board]);
+
+  // Canvas, quadro de componente: a raiz deixa de ser transparente para o
+  // layout e passa a ter a largura do conteúdo, e o quadro avisa a caixa dela.
+  // É assim que o quadro toma o tamanho do que o preview desenha, sem o preview
+  // saber. Conteúdo sem largura própria — uma barra de progresso com 100% —
+  // ficaria com zero: nesse caso a raiz ganha uma largura fixa.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!hug || !root || window.parent === window) return;
+    const origin = window.location.origin;
+    let last = "";
+    const measure = () => {
+      root.style.width = "fit-content";
+      let rect = root.getBoundingClientRect();
+      if (rect.width < HUG_MIN_WIDTH) {
+        root.style.width = `min(100%, ${HUG_FALLBACK_WIDTH}px)`;
+        rect = root.getBoundingClientRect();
+      }
+      const x = Math.max(0, Math.floor(rect.left + window.scrollX));
+      const y = Math.max(0, Math.floor(rect.top + window.scrollY));
+      const width = Math.ceil(rect.right + window.scrollX) - x;
+      const height = Math.ceil(rect.bottom + window.scrollY) - y;
+      const key = `${x},${y},${width},${height}`;
+      if (key === last) return;
+      last = key;
+      postFrameMessage(
+        window.parent,
+        { ds: 1, type: "size", x, y, width: Math.max(0, width), height: Math.max(0, height) },
+        origin,
+      );
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
+    observer?.observe(root);
+    // Fonte que chega depois muda a largura do texto sem mudar a caixa de fora.
+    void document.fonts?.ready.then(measure);
+    return () => {
+      window.removeEventListener("resize", measure);
+      observer?.disconnect();
+    };
+  }, [hug]);
 
   // Link comum da UI do produto dentro do quadro: navega sem recarregar e sem
   // perder o modo quadro. Clique com modificador, `target` e download seguem o
@@ -274,8 +362,9 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
 
   return (
     // `display: contents` deixa o layout do produto como se este nó não
-    // existisse: ele só serve de raiz para observar os links.
-    <div ref={rootRef} style={{ display: "contents" }}>
+    // existisse: ele só serve de raiz para observar os links. No quadro de um
+    // componente no canvas, a raiz é a caixa que se mede.
+    <div ref={rootRef} style={hug ? { display: "flow-root", width: "fit-content" } : { display: "contents" }}>
       {Wrapper && !handoffBlocked ? <Wrapper context={context}>{screen}</Wrapper> : screen}
       {controls.highlight && !handoffBlocked && <Highlight registry={registry} />}
     </div>

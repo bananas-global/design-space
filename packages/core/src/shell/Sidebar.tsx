@@ -20,9 +20,16 @@ import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
 import { TIP_ATTRIBUTE } from "./Tip.js";
 
-type SidebarTab = "screens" | "components";
+export type SidebarTab = "screens" | "components";
 
 export type SidebarProps = {
+  /**
+   * A aba aberta, quando quem decide é o chrome: no canvas a aba diz o que ele
+   * mostra, e vai na URL. Sem isto a aba é da própria lateral e segue o item
+   * aberto.
+   */
+  tab?: SidebarTab;
+  onTab?: (tab: SidebarTab) => void;
   registry: Registry;
   handoff: HandoffScope | undefined;
   activeScreen: string | undefined;
@@ -42,6 +49,8 @@ export type SidebarProps = {
 };
 
 export function Sidebar({
+  tab: controlledTab,
+  onTab,
   registry,
   handoff,
   activeScreen,
@@ -82,7 +91,12 @@ export function Sidebar({
     if (activeComponent && hasComponents) setTab("components");
     else if (activeScreen && hasScreens) setTab("screens");
   }, [activeComponent, activeScreen, hasComponents, hasScreens]);
-  const currentTab = tab;
+  const currentTab = controlledTab ?? tab;
+  // Trocar de aba pelo clique: com a aba do chrome, é ele que troca.
+  const selectTab = (next: SidebarTab) => {
+    if (controlledTab !== undefined) onTab?.(next);
+    else setTab(next);
+  };
 
   const hidden = floating && !open;
   const onRevealRef = useRef(onReveal);
@@ -183,7 +197,7 @@ export function Sidebar({
           selected={currentTab === "screens"}
           label={s.screensTab}
           count={searching ? screens.length : undefined}
-          onSelect={() => setTab("screens")}
+          onSelect={() => selectTab("screens")}
         />
         <TabButton
           id={tabId("components")}
@@ -192,7 +206,7 @@ export function Sidebar({
           selected={currentTab === "components"}
           label={s.componentsTab}
           count={searching ? components.length : undefined}
-          onSelect={() => setTab("components")}
+          onSelect={() => selectTab("components")}
         />
       </div>
 

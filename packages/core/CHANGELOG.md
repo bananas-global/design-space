@@ -28,6 +28,12 @@ Continua preto e branco, claro e escuro.
 
 ### Alterado
 
+- **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão
+  ligado usavam o mesmo tom das bordas, a cor do texto a 10%, que em área cheia
+  pesava demais. Passam a usar `--ds-selected`, a 6% no tema claro e 9% no
+  escuro. O realce sob o ponteiro desce de 5% para 4% no claro, para continuar
+  um degrau abaixo da seleção. Bordas, halo de foco e trechos de código
+  continuam em `--ds-tint`.
 - **Campo deixa de ser preenchido com o tom de seleção.** A busca da navegação,
   o filtro do painel e os selects das Variações usavam o mesmo cinza da aba e do
   item selecionados, e se liam como selecionados ou desabilitados. Agora campo é

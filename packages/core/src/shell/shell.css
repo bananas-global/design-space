@@ -28,11 +28,15 @@
   --ds-hover: #f0f0f0;
   --ds-danger: #dc2626;
   --ds-frame-bg: #ffffff;
-  /* O tom de seleção: a cor do texto a 10%. Fundo do que está selecionado e
-     borda dos grupos e dos campos. Campo nunca é preenchido com ele: cinza
-     cheio se lê como selecionado ou como desabilitado. */
+  /* O tom: a cor do texto a 10%. Borda dos grupos e dos campos, halo do foco e
+     fundo de trecho de código. */
   --ds-tint: rgb(10 10 10 / 0.1);
-  --ds-tint-hover: rgb(10 10 10 / 0.05);
+  /* Fundo do que está selecionado: mais claro que o tom, porque em área cheia
+     os 10% pesam mais do que numa linha de 1px. Campo nunca é preenchido com
+     ele: cinza cheio se lê como selecionado ou como desabilitado. O realce
+     sob o ponteiro fica um degrau abaixo, para não se confundir com seleção. */
+  --ds-selected: rgb(10 10 10 / 0.06);
+  --ds-tint-hover: rgb(10 10 10 / 0.04);
   /* Texto de item não selecionado. */
   --ds-soft: rgb(10 10 10 / 0.6);
 
@@ -88,6 +92,7 @@
   --ds-hover: #1f1f1f;
   --ds-danger: #f87171;
   --ds-tint: rgb(250 250 250 / 0.12);
+  --ds-selected: rgb(250 250 250 / 0.09);
   --ds-tint-hover: rgb(250 250 250 / 0.06);
   --ds-soft: rgb(250 250 250 / 0.6);
   color-scheme: dark;
@@ -292,14 +297,14 @@
   margin-top: 4px;
 }
 
-/* Seleção por tom: fundo a 10% da cor do texto, texto cheio. */
+/* Seleção por tom: fundo a 6% da cor do texto, texto cheio. */
 .ds-btn[aria-pressed="true"],
 .ds-btn[aria-pressed="true"]:hover:not(:disabled),
 .ds-item[aria-current="true"],
 .ds-item[aria-current="true"]:hover,
 .ds-tab[aria-checked="true"],
 .ds-tab[aria-selected="true"] {
-  background: var(--ds-tint);
+  background: var(--ds-selected);
   color: var(--ds-fg);
 }
 

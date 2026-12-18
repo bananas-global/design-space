@@ -114,6 +114,8 @@ describe("fronteira visual", () => {
     expect(light).toContain("--ds-surface: #fafafa");
     expect(light).toContain("--ds-radius: 8px");
     expect(light).toContain("--ds-tint: rgb(10 10 10 / 0.1)");
+    expect(light).toContain("--ds-selected: rgb(10 10 10 / 0.06)");
+    expect(light).toContain("--ds-tint-hover: rgb(10 10 10 / 0.04)");
     expect(light).toContain("--ds-fs: 13px");
     expect(light).toContain("--ds-fs-sm: 12px");
 
@@ -124,6 +126,8 @@ describe("fronteira visual", () => {
     expect(dark).toContain("--ds-border: #262626");
     expect(dark).toContain("--ds-surface: #171717");
     expect(dark).toContain("--ds-tint: rgb(250 250 250 / 0.12)");
+    expect(dark).toContain("--ds-selected: rgb(250 250 250 / 0.09)");
+    expect(dark).toContain("--ds-tint-hover: rgb(250 250 250 / 0.06)");
   });
 
   it("a única cor além do preto, branco e cinzas é o vermelho do diagnóstico", () => {
@@ -326,10 +330,12 @@ describe("fronteira visual", () => {
     expect(key).toContain("background: var(--ds-surface)");
   });
 
-  it("seleção é por tom: fundo a 10% da cor do texto, texto cheio", () => {
+  it("seleção é por tom próprio, mais claro que o das bordas, com texto cheio", () => {
     expect(css).toMatch(
-      /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-tint\);\s*color: var\(--ds-fg\)/,
+      /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-selected\);\s*color: var\(--ds-fg\)/,
     );
+    // O tom das bordas não preenche nada que se selecione.
+    expect(css).not.toMatch(/\[aria-(current|selected|pressed|checked)="true"\][^{]*\{[^}]*background: var\(--ds-tint\)/);
   });
 });
 

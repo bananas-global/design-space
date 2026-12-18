@@ -27,6 +27,8 @@ export const PARAM = {
   inspector: "panel",
   panelTab: "tab",
   zoom: "zoom",
+  canvas: "canvas",
+  camera: "cam",
   rotated: "rotate",
   highlight: "highlight",
 } as const satisfies Record<

@@ -634,6 +634,18 @@ export type ControlsState = {
   panelTab?: PanelTab;
   /** Zoom da visualização, em porcentagem (25–150). Padrão: 100. */
   zoom?: number;
+  /**
+   * Canvas: o centro mostra todos os itens de uma vez, cada um num quadro, em
+   * vez de um item por vez. O valor diz o que está no canvas — os componentes
+   * do catálogo ou as telas. Ausente, o centro é a visão de um item. Ver a
+   * decisão 0022.
+   */
+  canvas?: BoardKind;
+  /**
+   * Câmera do canvas: `"<x>_<y>_<zoom>"`, com o ponto do canvas que está no
+   * centro da área e o zoom em porcentagem. Só existe com `canvas`.
+   */
+  camera?: string;
   /** Viewport girado: largura e altura trocadas quando o preset tem altura. */
   rotated?: boolean;
   /**
@@ -655,6 +667,9 @@ export type ControlsState = {
    */
   componentControls?: Record<string, string>;
 };
+
+/** O que o canvas mostra: o catálogo de componentes ou as telas. */
+export type BoardKind = "components" | "screens";
 
 /** Abas do painel direito do chrome. */
 export type PanelTab = "variations" | "info";

@@ -1016,9 +1016,13 @@
   display: grid;
 }
 
+/* A coluna do rótulo cabe a palavra mais longa dos rótulos do motor; rótulo
+   de duas palavras quebra em duas linhas. O rótulo de um controle vem do
+   produto e pode ser mais longo que isso: quebra dentro da coluna em vez de
+   invadir o valor. */
 .ds-def {
   display: grid;
-  grid-template-columns: 84px minmax(0, 1fr);
+  grid-template-columns: 96px minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   padding: 10px 0;
@@ -1030,9 +1034,11 @@
 }
 
 .ds-def dt {
+  min-width: 0;
   color: var(--ds-muted);
   font-size: var(--ds-fs-sm);
   line-height: 19.5px;
+  overflow-wrap: anywhere;
 }
 
 .ds-def dd {

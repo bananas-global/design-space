@@ -208,6 +208,13 @@ describe("fronteira visual", () => {
     expect(action).toContain("margin: -2px 0");
   });
 
+  it("nas Informações, o rótulo quebra dentro da coluna dele em vez de invadir o valor", () => {
+    expect(ruleBody(".ds-def")).toContain("grid-template-columns: 96px minmax(0, 1fr)");
+    const term = ruleBody(".ds-def dt");
+    expect(term).toContain("min-width: 0");
+    expect(term).toContain("overflow-wrap: anywhere");
+  });
+
   it("linha de lista tem 32px; controle continua com 36px", () => {
     const root = ruleBody(".ds-root");
     expect(root).toContain("--ds-control-h: 36px");

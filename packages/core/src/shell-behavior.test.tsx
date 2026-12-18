@@ -521,6 +521,42 @@ describe("chrome", () => {
     expect(after.querySelector("svg.ds-icon")).not.toBeNull();
   });
 
+  it("\"Copiar link\" só confirma o que aconteceu: copiou, abriu o prompt ou não deu", async () => {
+    const clipboard = (writeText: () => Promise<void>) =>
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const container = await mount("/requests?scenario=queue");
+    const copyButton = () => container.querySelector<HTMLButtonElement>(".ds-topbar__tools .ds-btn")!;
+    const t = DEFAULT_LABELS.topbar;
+    vi.useFakeTimers();
+    try {
+      // Copiou: o visto.
+      clipboard(() => Promise.resolve());
+      await click(copyButton());
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copied);
+      await act(async () => vi.advanceTimersByTime(1600));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+
+      // Clipboard negado: o prompt entrega o link, e o botão não diz que copiou.
+      clipboard(() => Promise.reject(new Error("denied")));
+      const prompt = vi.spyOn(window, "prompt").mockReturnValue(null);
+      await click(copyButton());
+      expect(prompt).toHaveBeenCalledWith(t.copyPrompt, expect.stringContaining("/requests?scenario=queue"));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+
+      // Sem clipboard e sem prompt: o botão diz que não deu, e nada é lançado.
+      prompt.mockImplementation(() => {
+        throw new Error("prompt() is not supported");
+      });
+      await click(copyButton());
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyFailed);
+      await act(async () => vi.advanceTimersByTime(1600));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
   it("segue o sistema por padrão e lembra a troca de tema", async () => {
     const container = await mount("/requests?scenario=queue");
     const rootElement = () => container.querySelector(".ds-root")!;

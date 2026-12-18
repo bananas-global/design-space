@@ -75,25 +75,38 @@ export function Topbar({
 }: TopbarProps) {
   const labels = useLabels();
   const t = labels.topbar;
-  const [copied, setCopied] = useState(false);
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   // A troca de ícone de um botão só se anima depois de um clique: na carga da
   // página o ícone já está no lugar.
   const [swapped, setSwapped] = useState(false);
   // Girar só faz sentido em aparelho: monitor e "Ajustar" não têm retrato.
   const canRotate = (viewportId === "mobile" || viewportId === "tablet") && Boolean(viewport.width && viewport.height);
 
+  // O botão só confirma o que aconteceu: o visto é de link copiado de fato.
   const copyLink = async () => {
+    let outcome: "copied" | "failed" | undefined;
     try {
       await navigator.clipboard.writeText(linkUrl);
+      outcome = "copied";
     } catch {
       // Clipboard bloqueado (contexto não seguro, permissão negada): o prompt
-      // entrega o texto selecionável em vez de falhar calado.
-      window.prompt(t.copyPrompt, linkUrl);
+      // entrega o texto selecionável, e ele mesmo é a resposta — nada foi
+      // copiado ainda, então o botão não muda.
+      try {
+        window.prompt(t.copyPrompt, linkUrl);
+      } catch {
+        // Sem clipboard e sem prompt (navegador embutido): o botão diz que
+        // não deu, em vez de falhar calado.
+        outcome = "failed";
+      }
     }
+    if (!outcome) return;
     setSwapped(true);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    setCopy(outcome);
+    window.setTimeout(() => setCopy("idle"), 1600);
   };
+  const copyLabel = copy === "copied" ? t.copied : copy === "failed" ? t.copyFailed : t.copyLink;
+  const copyIcon: IconName = copy === "copied" ? "check" : copy === "failed" ? "alert" : "link";
 
   return (
     <header className="ds-topbar" aria-label={t.region}>
@@ -207,12 +220,12 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={copied ? t.copied : t.copyLink}
-          title={copied ? t.copied : t.copyLink}
+          aria-label={copyLabel}
+          title={copyLabel}
           onClick={copyLink}
         >
-          <span key={copied ? "check" : "link"} className="ds-swap" data-animate={swapped ? "" : undefined}>
-            <Icon name={copied ? "check" : "link"} />
+          <span key={copyIcon} className="ds-swap" data-animate={swapped ? "" : undefined}>
+            <Icon name={copyIcon} />
           </span>
         </button>
         <button

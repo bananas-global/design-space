@@ -42,6 +42,8 @@ export type Labels = {
     zoomValue: (percent: number) => string;
     copyLink: string;
     copied: string;
+    /** Nem o clipboard nem o prompt estavam disponíveis: nada foi copiado. */
+    copyFailed: string;
     copyPrompt: string;
     cleanReview: string;
     highlight: string;
@@ -235,6 +237,7 @@ export const DEFAULT_LABELS: Labels = {
     zoomValue: (percent) => `${percent}%`,
     copyLink: "Copiar link",
     copied: "Link copiado",
+    copyFailed: "Não foi possível copiar o link",
     copyPrompt: "Copie o link:",
     cleanReview: "Revisão limpa (Shift+C)",
     highlight: "Destacar componentes",
@@ -418,6 +421,7 @@ export const EN_US_LABELS: Labels = {
     zoomValue: (percent) => `${percent}%`,
     copyLink: "Copy link",
     copied: "Link copied",
+    copyFailed: "Could not copy the link",
     copyPrompt: "Copy the link:",
     cleanReview: "Clean review (Shift+C)",
     highlight: "Highlight components",

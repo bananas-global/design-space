@@ -127,6 +127,15 @@ Continua preto e branco, claro e escuro.
   um componente longe na lista chegava com a navegação parada no topo. A lista
   rola até o item aberto ao carregar, ao trocar de item e ao limpar a busca, e
   ele para abaixo do cabeçalho de grupo preso no topo.
+- **"Copiar link" só confirma o que aconteceu.** O visto aparecia mesmo quando
+  o clipboard estava bloqueado e o botão só tinha aberto o prompt com o link;
+  onde nem o prompt existe, o clique lançava um erro sem aviso. Agora o visto é
+  só de link copiado de fato; com o prompt aberto o botão não muda; e sem
+  clipboard nem prompt ele diz que não deu, com o rótulo novo
+  `labels.topbar.copyFailed`.
+- **Nas Informações, "Comportamento esperado" não encosta mais no valor.** A
+  coluna do rótulo passa de 84px para 96px e o rótulo quebra dentro dela — o
+  de um controle vem do produto e pode ser mais longo que qualquer coluna.
 
 ## 0.15.0 (2026-12-17) — não publicada
 

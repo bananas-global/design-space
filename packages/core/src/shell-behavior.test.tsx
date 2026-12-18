@@ -996,32 +996,57 @@ describe("mensagens do quadro no chrome", () => {
 
   it("o botão de destaque avisa de componentes fora da área visível do quadro", async () => {
     const container = await mount("/requests?scenario=queue&highlight=1");
-    const report = (outside: number) =>
+    const report = (counts: { total: number; outside: number } | null) =>
       act(async () => {
         window.dispatchEvent(
           new MessageEvent("message", {
             origin: window.location.origin,
             source: frameWindow(container),
-            data: { ds: 1, type: "highlight", outside },
+            data: { ds: 1, type: "highlight", counts },
           }),
         );
       });
     const plain = DEFAULT_LABELS.topbar.highlight;
     expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
 
-    await report(5);
+    await report({ total: 8, outside: 5 });
     const warned = button(container, DEFAULT_LABELS.topbar.highlightOutside(5));
     expect(warned.getAttribute("aria-pressed")).toBe("true");
     expect(warned.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.highlightOutside(5));
     expect(warned.querySelector(".ds-btn__count")?.textContent).toBe("5");
 
-    await report(0);
+    await report({ total: 8, outside: 0 });
     expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
 
-    // Desligado, uma contagem que sobrou não aparece.
-    await report(2);
+    // Desligado, uma contagem que sobrou não aparece — nem ao religar, antes de
+    // o quadro mandar a nova.
+    await report({ total: 8, outside: 2 });
     await click(button(container, DEFAULT_LABELS.topbar.highlightOutside(2)));
     expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+    await click(button(container, plain));
+    expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+  });
+
+  it("o botão de destaque avisa quando nada do catálogo foi achado", async () => {
+    const container = await mount("/requests?scenario=queue&highlight=1");
+    const report = (counts: { total: number; outside: number } | null) =>
+      act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: window.location.origin,
+            source: frameWindow(container),
+            data: { ds: 1, type: "highlight", counts },
+          }),
+        );
+      });
+    await report({ total: 0, outside: 0 });
+    const none = button(container, DEFAULT_LABELS.topbar.highlightNone);
+    expect(none.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.highlightNone);
+    expect(none.querySelector(".ds-btn__count")?.textContent).toBe("0");
+
+    // O destaque saiu do quadro: sem contagem, sem aviso.
+    await report(null);
+    expect(button(container, DEFAULT_LABELS.topbar.highlight).querySelector(".ds-btn__count")).toBeNull();
   });
 
   it("quadro que acabou de montar zera a contagem do destaque", async () => {
@@ -1032,7 +1057,7 @@ describe("mensagens do quadro no chrome", () => {
           new MessageEvent("message", { origin: window.location.origin, source: frameWindow(container), data }),
         );
       });
-    await send({ ds: 1, type: "highlight", outside: 4 });
+    await send({ ds: 1, type: "highlight", counts: { total: 4, outside: 4 } });
     expect(container.querySelector(".ds-btn__count")?.textContent).toBe("4");
     await send({ ds: 1, type: "ready", url: `/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1` });
     expect(container.querySelector(".ds-btn__count")).toBeNull();

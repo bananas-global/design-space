@@ -23,10 +23,10 @@
  * de dentro sob o ponteiro; a marcação manual não tem instância e fica sem
  * dica. O ponteiro é lido no documento, sem tirar o clique do produto.
  *
- * Contorno que não tem nenhum pedaço dentro da janela do quadro — o fim de uma
- * tabela que rola, o pé de uma tela longa — é contado e a contagem vai para o
- * chrome, que a mostra no botão do destaque: sem ela, ligar o destaque numa
- * tela em que tudo ficou fora da vista não mostra nada.
+ * O chrome recebe a contagem — quantos contornos há e quantos não têm nenhum
+ * pedaço dentro da janela do quadro, como o fim de uma tabela que rola — e a
+ * mostra no botão do destaque. Sem ela, ligar o destaque numa tela em que nada
+ * foi achado, ou em que tudo ficou fora da vista, não mostra nada.
  *
  * Nada aqui toca nos elementos do produto. Os contornos são uma camada fixa por
  * cima da UI, sem receber ponteiro, montada no `body` do quadro: um `transform`
@@ -37,7 +37,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Registry } from "../registry/index.js";
-import { COMPONENT_ATTRIBUTE, postFrameMessage } from "../frame/index.js";
+import { COMPONENT_ATTRIBUTE, postFrameMessage, type HighlightCounts } from "../frame/index.js";
 import { installDevtoolsHook, subscribeCommits } from "../fiber/hook.js";
 import { indexImplementations, type CataloguedNode, type ImplementationIndex } from "../fiber/tree.js";
 import { readCatalogued } from "../fiber/read.js";
@@ -159,8 +159,8 @@ export function Highlight({ registry }: { registry: Registry }) {
   const measured = useRef<Box[]>([]);
   const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
   const tipRef = useRef<HTMLDivElement>(null);
-  /** A última contagem de contornos fora da vista que o chrome recebeu. */
-  const reported = useRef<number | undefined>(undefined);
+  /** A última contagem que o chrome recebeu; `null` é "sem destaque". */
+  const reported = useRef<HighlightCounts | null>(null);
 
   // Remede no próximo quadro de animação a cada coisa que pode mover um
   // componente: commit do React, rolagem em qualquer contêiner, janela
@@ -172,11 +172,12 @@ export function Highlight({ registry }: { registry: Registry }) {
     let frame = 0;
     // Só quando muda, e só com um pai para ouvir: aberto sozinho numa janela, o
     // quadro não tem botão de destaque a quem avisar.
-    const report = (outside: number) => {
-      if (reported.current === outside) return;
-      reported.current = outside;
+    const report = (counts: HighlightCounts | null) => {
+      const last = reported.current;
+      if (last === counts || (last && counts && last.total === counts.total && last.outside === counts.outside)) return;
+      reported.current = counts;
       if (window.parent !== window) {
-        postFrameMessage(window.parent, { ds: 1, type: "highlight", outside }, window.location.origin);
+        postFrameMessage(window.parent, { ds: 1, type: "highlight", counts }, window.location.origin);
       }
     };
     const schedule = () => {
@@ -190,7 +191,7 @@ export function Highlight({ registry }: { registry: Registry }) {
         // A rolagem move os contornos sem mover o ponteiro: o que está sob ele muda.
         measured.current = next;
         setHoverKey(pointer.current && boxAt(next, pointer.current.x, pointer.current.y)?.key);
-        report(countOutside(next, window.innerWidth, window.innerHeight));
+        report({ total: next.length, outside: countOutside(next, window.innerWidth, window.innerHeight) });
       });
     };
     // O ponteiro é lido no documento: a camada não o recebe, e o produto segue
@@ -232,7 +233,7 @@ export function Highlight({ registry }: { registry: Registry }) {
       document.removeEventListener("pointerdown", track, true);
       document.documentElement.removeEventListener("pointerleave", leave);
       unsubscribe();
-      if (reported.current) report(0);
+      report(null);
     };
   }, [index]);
 

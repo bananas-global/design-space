@@ -62,14 +62,29 @@ function Screen() {
   );
 }
 
+/** Tela só com marcação solta: nada do catálogo. */
+function LooseScreen() {
+  return (
+    <main>
+      <p data-box="loose">Loose markup</p>
+    </main>
+  );
+}
+
 function product(): ProductDefinition {
   return {
     id: "reference",
     name: "Reference",
     personas: [{ id: "reviewer", name: "Reviewer", permissions: [] }],
     fixtures: [{ id: "queue", label: "Queue", data: {} }],
-    routes: [{ path: "/requests", screen: Screen, name: "Request queue" }],
-    scenarios: [{ id: "queue", title: "Queue", route: "/requests", persona: "reviewer", fixture: "queue" }],
+    routes: [
+      { path: "/requests", screen: Screen, name: "Request queue" },
+      { path: "/notes", screen: LooseScreen, name: "Notes" },
+    ],
+    scenarios: [
+      { id: "queue", title: "Queue", route: "/requests", persona: "reviewer", fixture: "queue" },
+      { id: "notes", title: "Notes", route: "/notes", persona: "reviewer", fixture: "queue" },
+    ],
     components: [
       { id: "layout.card", name: "Card", preview: () => null, implementation: Card },
       { id: "actions.button", name: "Button", preview: () => null, implementation: Button },
@@ -102,6 +117,14 @@ function mockRects({ nested = false, away = [] as string[] } = {}) {
     const x = away.includes(this.dataset.box!) ? window.innerWidth + 40 : 10;
     return DOMRect.fromRect({ x, y: 40 + order * 40, width: 200, height: 30 });
   });
+}
+
+/** As contagens do destaque que o pai de mentira recebeu, na ordem. */
+function highlightReports(parent: { postMessage: ReturnType<typeof vi.fn> }) {
+  return parent.postMessage.mock.calls
+    .map((call) => call[0] as { type: string; counts?: unknown })
+    .filter((message) => message.type === "highlight")
+    .map((message) => message.counts);
 }
 
 /** O quadro dentro de um pai de mentira, que só recebe mensagem. */
@@ -259,20 +282,24 @@ describe("contornos fora da área visível", () => {
     withParent(async (parent) => {
       mockRects({ away: ["button", "badge"] });
       await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
-      const reports = () =>
-        parent.postMessage.mock.calls
-          .map((call) => call[0] as { type: string; outside?: number })
-          .filter((message) => message.type === "highlight")
-          .map((message) => message.outside);
-      expect(reports()).toEqual([2]);
+      expect(highlightReports(parent)).toEqual([{ total: 5, outside: 2 }]);
       expect(parent.postMessage).toHaveBeenLastCalledWith(
-        { ds: 1, type: "highlight", outside: 2 },
+        { ds: 1, type: "highlight", counts: { total: 5, outside: 2 } },
         window.location.origin,
       );
 
+      // Sem destaque no quadro não há contagem: nem zero, que seria "nada achado".
       act(() => root?.unmount());
       root = undefined;
-      expect(reports()).toEqual([2, 0]);
+      expect(highlightReports(parent)).toEqual([{ total: 5, outside: 2 }, null]);
+    }));
+
+  it("tela sem nada do catálogo avisa que o total é zero", () =>
+    withParent(async (parent) => {
+      mockRects();
+      await mount(`/notes?scenario=notes&highlight=1&${FRAME_PARAM}=1`);
+      expect(document.querySelectorAll(".ds-highlight__box")).toHaveLength(0);
+      expect(highlightReports(parent)).toEqual([{ total: 0, outside: 0 }]);
     }));
 
   it("sozinho numa janela, sem pai, o quadro não manda nada", async () => {

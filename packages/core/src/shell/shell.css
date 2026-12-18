@@ -315,8 +315,9 @@
   padding: 0;
 }
 
-/* Contagem no canto do botão: o que ele achou e não está à vista. Invertida,
-   com um aro da cor do fundo para se soltar da borda do botão. */
+/* Contagem no canto do botão do destaque: quantos componentes ficaram fora da
+   vista, ou zero quando nenhum foi achado. Invertida, com um aro da cor do
+   fundo para se soltar da borda do botão. */
 .ds-btn__count {
   position: absolute;
   top: -6px;

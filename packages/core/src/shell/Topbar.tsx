@@ -10,6 +10,7 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import type { DeployContext } from "../deploy/index.js";
+import type { HighlightCounts } from "../frame/index.js";
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from "../controls/state.js";
 import type { ValidationIssue } from "../registry/validate.js";
 import type { ChromeTheme, ViewportSetting } from "../types/index.js";
@@ -51,8 +52,8 @@ export type TopbarProps = {
   zoom: number;
   rotated: boolean;
   highlight: boolean;
-  /** Contornos do destaque que estão fora da área visível do quadro. */
-  highlightOutside: number;
+  /** O que o destaque achou no quadro; ausente quando ele não disse nada. */
+  highlightCounts?: HighlightCounts;
   theme: ChromeTheme;
   issues: ValidationIssue[];
   /** URL absoluta do estado atual. */
@@ -77,7 +78,7 @@ export function Topbar({
   zoom,
   rotated,
   highlight,
-  highlightOutside,
+  highlightCounts,
   theme,
   issues,
   linkUrl,
@@ -93,6 +94,14 @@ export function Topbar({
 }: TopbarProps) {
   const labels = useLabels();
   const t = labels.topbar;
+  // O destaque ligado sem nada para ver: nada achado, ou achado fora da vista.
+  const highlightWarning = !highlightCounts
+    ? undefined
+    : highlightCounts.total === 0
+      ? { count: 0, label: t.highlightNone }
+      : highlightCounts.outside > 0
+        ? { count: highlightCounts.outside, label: t.highlightOutside(highlightCounts.outside) }
+        : undefined;
   const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
   // A troca de ícone de um botão só se anima depois de um clique: na carga da
   // página o ícone já está no lugar.
@@ -205,13 +214,13 @@ export function Topbar({
           type="button"
           className="ds-btn ds-btn--icon"
           aria-pressed={highlight}
-          {...tip(highlightOutside > 0 ? t.highlightOutside(highlightOutside) : t.highlight)}
+          {...tip(highlightWarning?.label ?? t.highlight)}
           onClick={onHighlight}
         >
           <Icon name="components" />
-          {highlightOutside > 0 && (
+          {highlightWarning && (
             <span className="ds-btn__count" aria-hidden="true">
-              {highlightOutside}
+              {highlightWarning.count}
             </span>
           )}
         </button>

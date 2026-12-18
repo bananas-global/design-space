@@ -25,6 +25,7 @@ import {
   mergeChromeParams,
   standaloneFrameUrl,
   type FrameShortcut,
+  type HighlightCounts,
 } from "../frame/index.js";
 import { Topbar } from "./Topbar.js";
 import { Sidebar } from "./Sidebar.js";
@@ -196,7 +197,13 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     () => setControls({ chrome: !controls.chrome }),
     [controls.chrome, setControls],
   );
-  const [highlightOutside, setHighlightOutside] = useState(0);
+  // O que o destaque achou no quadro. Desligado, a contagem anterior não vale
+  // para a próxima vez: o quadro manda outra depois de medir.
+  const [highlightCounts, setHighlightCounts] = useState<HighlightCounts>();
+  const highlightOn = Boolean(controls.highlight);
+  useEffect(() => {
+    if (!highlightOn) setHighlightCounts(undefined);
+  }, [highlightOn]);
 
   const onShortcut = useCallback(
     (key: FrameShortcut) => {
@@ -282,7 +289,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           zoom={effectiveZoom}
           rotated={Boolean(controls.rotated)}
           highlight={Boolean(controls.highlight)}
-          highlightOutside={controls.highlight ? highlightOutside : 0}
+          highlightCounts={controls.highlight ? highlightCounts : undefined}
           theme={theme}
           issues={issues}
           linkUrl={linkUrl}
@@ -358,7 +365,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               resizing={resizing}
               onFrameNavigate={onFrameNavigate}
               onShortcut={onShortcut}
-              onHighlightOutside={setHighlightOutside}
+              onHighlightCounts={setHighlightCounts}
               frameRef={frameRef}
             />
           )}

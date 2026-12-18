@@ -49,6 +49,8 @@ export type Labels = {
     highlight: string;
     /** O mesmo botão, com contornos do destaque fora da área visível do quadro. */
     highlightOutside: (count: number) => string;
+    /** O mesmo botão, quando o destaque não achou nenhum componente no quadro. */
+    highlightNone: string;
     /** Abre o quadro sozinho, sem o chrome, numa janela própria. */
     openFrame: string;
     lightMode: string;
@@ -250,6 +252,7 @@ export const DEFAULT_LABELS: Labels = {
     cleanReview: "Revisão limpa (Shift+C)",
     highlight: "Destacar componentes",
     highlightOutside: (count) => `Destacar componentes: ${count} fora da área visível`,
+    highlightNone: "Destacar componentes: nenhum encontrado",
     openFrame: "Abrir em nova janela",
     lightMode: "Tema claro",
     darkMode: "Tema escuro",
@@ -439,6 +442,7 @@ export const EN_US_LABELS: Labels = {
     cleanReview: "Clean review (Shift+C)",
     highlight: "Highlight components",
     highlightOutside: (count) => `Highlight components: ${count} outside the visible area`,
+    highlightNone: "Highlight components: none found",
     openFrame: "Open in new window",
     lightMode: "Light theme",
     darkMode: "Dark theme",

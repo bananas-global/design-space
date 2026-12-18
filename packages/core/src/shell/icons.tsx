@@ -22,6 +22,7 @@ export type IconName =
   | "sun"
   | "moon"
   | "panel"
+  | "sidebar"
   | "alert"
   | "chevron"
   | "search"
@@ -93,6 +94,12 @@ const PATHS: Record<IconName, ReactNode> = {
     <>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M15 4v16" />
+    </>
+  ),
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
     </>
   ),
   alert: (

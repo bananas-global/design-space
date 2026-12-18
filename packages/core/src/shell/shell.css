@@ -151,9 +151,17 @@
 /* ------------------------------------------------------------ layout */
 
 .ds-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+/* O chrome dá `display` próprio a quase tudo, e isso vence o `hidden` do
+   navegador: sem esta regra, uma linha filtrada no painel ou uma lateral
+   fechada continuaria à vista. */
+.ds-root [hidden] {
+  display: none;
 }
 
 .ds-main {
@@ -181,6 +189,13 @@
   border-bottom: 1px solid var(--ds-border);
   background: var(--ds-bg);
   flex: none;
+}
+
+.ds-topbar__start {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .ds-topbar__product {
@@ -223,6 +238,26 @@
 
 .ds-topbar__tools {
   justify-self: end;
+}
+
+/* Janela estreita (`data-narrow`, decidido em `layout.ts`): a barra não cabe
+   numa linha. O produto e as ferramentas ficam na primeira; os controles de
+   visualização descem para a segunda, centrados, e quebram se ainda faltar
+   espaço. Nada se sobrepõe nem sai da janela. */
+.ds-root[data-narrow="true"] .ds-topbar {
+  grid-template-columns: minmax(0, 1fr) auto;
+  row-gap: 8px;
+  height: auto;
+  min-height: var(--ds-topbar-h);
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.ds-root[data-narrow="true"] .ds-topbar__view {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: center;
 }
 
 /* Grupo em cápsula: borda no tom de seleção, 2px de respiro e raio externo
@@ -411,6 +446,33 @@
 
 .ds-panel {
   border-left: 1px solid var(--ds-border);
+}
+
+/* Lateral que não cabe na janela: sai do fluxo e abre por cima do centro,
+   pelo botão dela na barra. O véu cobre só o centro (`.ds-main`) e fecha com
+   um clique. */
+.ds-sidebar[data-floating="true"],
+.ds-panel[data-floating="true"] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 7;
+  box-shadow: 0 0 32px rgb(0 0 0 / 0.16);
+}
+
+.ds-sidebar[data-floating="true"] {
+  left: 0;
+}
+
+.ds-panel[data-floating="true"] {
+  right: 0;
+}
+
+.ds-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: rgb(0 0 0 / 0.24);
 }
 
 .ds-search {
@@ -1508,6 +1570,34 @@
     .ds-tip:not([data-instant]) {
       opacity: 0;
       transform: scale(0.97);
+    }
+  }
+
+  /* Lateral aberta por cima do centro: chega do lado dela, com o véu. */
+  .ds-sidebar[data-floating="true"],
+  .ds-panel[data-floating="true"] {
+    transition:
+      opacity 180ms var(--ds-ease-out),
+      transform 180ms var(--ds-ease-out);
+  }
+
+  .ds-scrim {
+    transition: opacity 180ms ease;
+  }
+
+  @starting-style {
+    .ds-sidebar[data-floating="true"] {
+      opacity: 0;
+      transform: translateX(-12px);
+    }
+
+    .ds-panel[data-floating="true"] {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+
+    .ds-scrim {
+      opacity: 0;
     }
   }
 

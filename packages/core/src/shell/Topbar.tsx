@@ -8,7 +8,7 @@
  * destaque de componentes desenha por cima dela, sem tocar nos elementos.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { DeployContext } from "../deploy/index.js";
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from "../controls/state.js";
 import type { ValidationIssue } from "../registry/validate.js";
@@ -34,6 +34,15 @@ export function nextZoom(current: number, direction: 1 | -1): number {
   return [...ZOOM_STEPS].reverse().find((step) => step < current) ?? ZOOM_MIN;
 }
 
+/** Botão que abre uma lateral que saiu do fluxo, numa janela estreita. */
+export type SideToggle = {
+  open: boolean;
+  /** O nome da região que o botão abre. */
+  label: string;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onToggle: () => void;
+};
+
 export type TopbarProps = {
   productName: string;
   deploy: DeployContext;
@@ -54,6 +63,9 @@ export type TopbarProps = {
   /** Abre o quadro sozinho numa janela própria, para ferramenta de captura. */
   onOpenFrame: () => void;
   onToggleTheme: () => void;
+  /** Só existem quando a lateral correspondente não cabe na janela. */
+  navToggle?: SideToggle;
+  panelToggle?: SideToggle;
 };
 
 export function Topbar({
@@ -73,6 +85,8 @@ export function Topbar({
   onCleanReview,
   onOpenFrame,
   onToggleTheme,
+  navToggle,
+  panelToggle,
 }: TopbarProps) {
   const labels = useLabels();
   const t = labels.topbar;
@@ -111,16 +125,19 @@ export function Topbar({
 
   return (
     <header className="ds-topbar" aria-label={t.region}>
-      <div className="ds-topbar__product">
-        <span className="ds-topbar__name">{productName}</span>
-        <a
-          className="ds-topbar__version"
-          href={`https://www.npmjs.com/package/${ENGINE_PACKAGE}/v/${ENGINE_VERSION}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t.engineVersion(ENGINE_VERSION)}
-        </a>
+      <div className="ds-topbar__start">
+        {navToggle && <SideToggleButton toggle={navToggle} icon="sidebar" />}
+        <div className="ds-topbar__product">
+          <span className="ds-topbar__name">{productName}</span>
+          <a
+            className="ds-topbar__version"
+            href={`https://www.npmjs.com/package/${ENGINE_PACKAGE}/v/${ENGINE_VERSION}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t.engineVersion(ENGINE_VERSION)}
+          </a>
+        </div>
       </div>
 
       <div className="ds-topbar__view">
@@ -234,8 +251,25 @@ export function Topbar({
           </span>
         </button>
         {issues.length > 0 && <DiagnosticsIndicator issues={issues} />}
+        {panelToggle && <SideToggleButton toggle={panelToggle} icon="panel" />}
       </div>
     </header>
+  );
+}
+
+function SideToggleButton({ toggle, icon }: { toggle: SideToggle; icon: IconName }) {
+  return (
+    <button
+      ref={toggle.buttonRef}
+      type="button"
+      className="ds-btn ds-btn--icon"
+      aria-expanded={toggle.open}
+      aria-pressed={toggle.open}
+      {...tip(toggle.label)}
+      onClick={toggle.onToggle}
+    >
+      <Icon name={icon} />
+    </button>
   );
 }
 

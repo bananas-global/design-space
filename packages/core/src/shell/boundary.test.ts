@@ -353,6 +353,28 @@ describe("fronteira visual", () => {
     expect(ruleBody(marked[0]!)).toContain("background: var(--ds-tint-hover)");
   });
 
+  it("`hidden` vale dentro do chrome, mesmo onde ele dá `display` próprio", () => {
+    expect(ruleBody(".ds-root [hidden]")).toContain("display: none");
+  });
+
+  it("janela estreita: a barra passa a duas linhas, e a lateral fora do fluxo abre por cima com um véu", () => {
+    const bar = ruleBody('.ds-root[data-narrow="true"] .ds-topbar');
+    expect(bar).toContain("height: auto");
+    expect(bar).toContain("grid-template-columns: minmax(0, 1fr) auto");
+    const view = ruleBody('.ds-root[data-narrow="true"] .ds-topbar__view');
+    expect(view).toContain("grid-row: 2");
+    expect(view).toContain("flex-wrap: wrap");
+
+    const floating = ruleBody('.ds-sidebar[data-floating="true"],\n.ds-panel[data-floating="true"]');
+    expect(floating).toContain("position: absolute");
+    // O véu fica abaixo da lateral aberta e acima do centro.
+    expect(floating).toContain("z-index: 7");
+    expect(ruleBody(".ds-scrim")).toContain("z-index: 6");
+    expect(ruleBody(".ds-body")).toContain("position: relative");
+    // Sem `@media`: quem decide é a largura medida, num lugar só (`layout.ts`).
+    expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
+  });
+
   it("a dica é invertida, não recebe ponteiro, e só a primeira se anima", () => {
     const tip = ruleBody(".ds-tip");
     expect(tip).toContain("position: fixed");

@@ -49,6 +49,26 @@ Continua preto e branco, claro e escuro.
   nome inteiro de um grupo cortado — continuam no `title`; a nota do grupo
   passa do cabeçalho da seção para o título dela.
 
+- **O chrome se ajusta à janela estreita.** As laterais mantinham a largura
+  escolhida e o centro ficava com o que sobrava: em meia tela o quadro era
+  esmagado, e a barra passava por cima do nome do produto. Agora o centro
+  nunca fica com menos de 424px (o preset de celular com o respiro em volta):
+  - sem caber, as laterais encolhem até o mínimo de cada uma, a direita
+    primeiro, sem mexer na largura lembrada;
+  - nem no mínimo, o painel sai do fluxo e abre por cima do centro, por um
+    botão novo no fim da barra; mais estreita ainda, a navegação também, por
+    um botão antes do nome do produto. Uma por vez, com um véu sobre o centro.
+    Fecham com Esc, com um clique no véu, pelo botão e, na navegação, ao
+    escolher um item; o foco entra na lateral pela busca e volta para o botão.
+    ⌘K e ⌘F abrem a lateral fechada. O que estava digitado e recolhido nela
+    se mantém;
+  - abaixo de 840px de janela, a barra passa a duas linhas: produto e
+    ferramentas na primeira, os controles de visualização na segunda.
+
+  Os botões usam os nomes das regiões que já existiam
+  (`labels.sidebar.region` e `labels.panel.region`); não há rótulo novo. Com
+  espaço, nada muda.
+
 ### Alterado
 
 - **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão
@@ -168,6 +188,11 @@ Continua preto e branco, claro e escuro.
 - **Nas Informações, "Comportamento esperado" não encosta mais no valor.** A
   coluna do rótulo passa de 84px para 96px e o rótulo quebra dentro dela — o
   de um controle vem do produto e pode ser mais longo que qualquer coluna.
+- **`hidden` vale dentro do chrome sem depender do produto.** O chrome dá
+  `display` próprio a quase todo elemento, e isso vence o `hidden` do
+  navegador; uma linha do painel escondida pelo filtro só sumia porque o CSS
+  global do produto costuma reforçar `hidden`. O chrome passa a garantir isso
+  sozinho. Há regra e trava.
 
 ## 0.15.0 (2026-12-17) — não publicada
 

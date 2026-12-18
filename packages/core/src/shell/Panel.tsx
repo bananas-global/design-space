@@ -55,6 +55,12 @@ export type PanelProps = {
   /** Abre uma tela sem cenário, no `href` dela (com os exemplos de `route.params`). */
   onOpenScreen?: (screenId: string) => void;
   onChange: (patch: Partial<ControlsState>) => void;
+  /** Fora do fluxo, por cima do centro: janela estreita. */
+  floating?: boolean;
+  /** Só vale com `floating`: o painel está à vista. */
+  open?: boolean;
+  /** Pede para aparecer: o atalho do filtro com o painel fechado. */
+  onReveal?: () => void;
   width: number;
   onResize: (width: number) => void;
   onResizeStart: () => void;
@@ -62,7 +68,7 @@ export type PanelProps = {
 };
 
 export function Panel(props: PanelProps) {
-  const { tab, onTab, width, onResize, onResizeStart, onResizeEnd } = props;
+  const { tab, onTab, width, onResize, onResizeStart, onResizeEnd, floating = false, open = true, onReveal } = props;
   const labels = useLabels().panel;
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
@@ -80,16 +86,26 @@ export function Panel(props: PanelProps) {
     });
   const filtering = query.trim().length > 0;
 
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isFilterShortcut(event)) return;
       event.preventDefault();
+      // Fechado, primeiro aparece; o foco vai para o filtro quando ele abre.
+      onRevealRef.current?.();
       searchRef.current?.focus();
       searchRef.current?.select();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Ao abrir por cima do centro, o foco entra no painel, pelo filtro.
+  useEffect(() => {
+    if (floating && open) searchRef.current?.focus();
+  }, [floating, open]);
 
   // O filtro age sobre o que já está renderizado: cada linha filtrável some se
   // o texto dela não casa, e uma seção some quando todas as linhas somem.
@@ -98,7 +114,13 @@ export function Panel(props: PanelProps) {
   });
 
   return (
-    <aside className="ds-panel" aria-label={labels.region} style={{ width }}>
+    <aside
+      className="ds-panel"
+      aria-label={labels.region}
+      style={{ width }}
+      data-floating={floating ? "true" : undefined}
+      hidden={floating && !open}
+    >
       <Resizer
         side="right"
         label={labels.resize}

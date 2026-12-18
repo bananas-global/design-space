@@ -29,6 +29,12 @@ export type SidebarProps = {
   activeComponent: string | undefined;
   onOpenScreen: (screenId: string) => void;
   onOpenComponent: (componentId: string) => void;
+  /** Fora do fluxo, por cima do centro: janela estreita. */
+  floating?: boolean;
+  /** Só vale com `floating`: a navegação está à vista. */
+  open?: boolean;
+  /** Pede para aparecer: o atalho da busca com a navegação fechada. */
+  onReveal?: () => void;
   width: number;
   onResize: (width: number) => void;
   onResizeStart: () => void;
@@ -42,6 +48,9 @@ export function Sidebar({
   activeComponent,
   onOpenScreen,
   onOpenComponent,
+  floating = false,
+  open = true,
+  onReveal,
   width,
   onResize,
   onResizeStart,
@@ -75,16 +84,27 @@ export function Sidebar({
   }, [activeComponent, activeScreen, hasComponents, hasScreens]);
   const currentTab = tab;
 
+  const hidden = floating && !open;
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event)) return;
       event.preventDefault();
+      // Fechada, primeiro aparece; o foco vai para a busca quando ela abre.
+      onRevealRef.current?.();
       searchRef.current?.focus();
       searchRef.current?.select();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Ao abrir por cima do centro, o foco entra na navegação, pela busca.
+  useEffect(() => {
+    if (floating && open) searchRef.current?.focus();
+  }, [floating, open]);
 
   const screens = useMemo(
     () => registry.searchScreens(query, { handoff }),
@@ -102,11 +122,11 @@ export function Sidebar({
   // chegava com a navegação parada no topo. Durante a busca a lista é do que se
   // digita, e ao limpá-la ela volta para onde o item aberto está.
   useEffect(() => {
-    if (searching) return;
+    if (searching || hidden) return;
     listRef.current
       ?.querySelector<HTMLElement>('.ds-item[aria-current="true"]')
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [activeComponent, activeScreen, currentTab, searching]);
+  }, [activeComponent, activeScreen, currentTab, hidden, searching]);
 
   // O que Enter abre na busca. Fica marcado na lista enquanto o foco está no
   // campo, para dar para ver antes de apertar.
@@ -137,7 +157,13 @@ export function Sidebar({
     });
 
   return (
-    <nav className="ds-sidebar" aria-label={s.region} style={{ width }}>
+    <nav
+      className="ds-sidebar"
+      aria-label={s.region}
+      style={{ width }}
+      data-floating={floating ? "true" : undefined}
+      hidden={hidden}
+    >
       <SearchField
         inputRef={searchRef}
         value={query}

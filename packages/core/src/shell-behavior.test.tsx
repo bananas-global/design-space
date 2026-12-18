@@ -151,7 +151,18 @@ function setInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+const WINDOW_WIDTH = window.innerWidth;
+
+/** Muda a largura da janela, como um redimensionamento. */
+async function resizeWindow(width: number) {
+  await act(async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    window.dispatchEvent(new Event("resize"));
+  });
+}
+
 afterEach(() => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: WINDOW_WIDTH });
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
@@ -756,6 +767,128 @@ describe("chrome", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("janela estreita", () => {
+    const side = (container: HTMLElement, selector: string) => container.querySelector<HTMLElement>(selector)!;
+    const toggle = (container: HTMLElement, name: string) =>
+      container.querySelector<HTMLButtonElement>(`.ds-topbar [aria-expanded][aria-label="${name}"]`);
+    const nav = DEFAULT_LABELS.sidebar.region;
+    const panel = DEFAULT_LABELS.panel.region;
+
+    it("com espaço, nada sai do fluxo e a barra não ganha botões", async () => {
+      await resizeWindow(1440);
+      const container = await mount("/requests?scenario=queue");
+      expect(side(container, ".ds-sidebar").style.width).toBe("290px");
+      expect(side(container, ".ds-panel").style.width).toBe("320px");
+      expect(container.querySelector("[data-floating]")).toBeNull();
+      expect(toggle(container, nav)).toBeNull();
+      expect(toggle(container, panel)).toBeNull();
+      expect(container.querySelector(".ds-root")!.hasAttribute("data-narrow")).toBe(false);
+    });
+
+    it("primeiro as laterais encolhem; a largura lembrada não muda", async () => {
+      await resizeWindow(1000);
+      const container = await mount("/requests?scenario=queue");
+      expect(side(container, ".ds-sidebar").style.width).toBe("290px");
+      expect(side(container, ".ds-panel").style.width).toBe("286px");
+      expect(container.querySelector("[data-floating]")).toBeNull();
+      await resizeWindow(1440);
+      expect(side(container, ".ds-panel").style.width).toBe("320px");
+    });
+
+    it("sem caber, o painel sai do fluxo e abre por cima do centro pelo botão da barra", async () => {
+      await resizeWindow(800);
+      const container = await mount("/requests?scenario=queue");
+      const panelEl = side(container, ".ds-panel");
+      expect(container.querySelector(".ds-root")!.getAttribute("data-narrow")).toBe("true");
+      expect(side(container, ".ds-sidebar").hasAttribute("data-floating")).toBe(false);
+      expect(toggle(container, nav)).toBeNull();
+      expect(panelEl.getAttribute("data-floating")).toBe("true");
+      expect(panelEl.hidden).toBe(true);
+      expect(container.querySelector(".ds-scrim")).toBeNull();
+
+      const button = toggle(container, panel)!;
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      await click(button);
+      expect(panelEl.hidden).toBe(false);
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      // O foco entra no painel, pelo filtro.
+      expect(document.activeElement).toBe(panelEl.querySelector("input"));
+
+      // O véu cobre o centro e fecha com um clique; o foco volta para o botão.
+      await click(container.querySelector(".ds-scrim")!);
+      expect(panelEl.hidden).toBe(true);
+      expect(document.activeElement).toBe(button);
+
+      // A janela voltou a ter espaço: o painel volta ao fluxo, sem botão.
+      await resizeWindow(1440);
+      expect(panelEl.hasAttribute("data-floating")).toBe(false);
+      expect(panelEl.hidden).toBe(false);
+      expect(toggle(container, panel)).toBeNull();
+    });
+
+    it("mais estreita ainda, a navegação também; escolher um item a fecha, e Esc também", async () => {
+      await resizeWindow(560);
+      const container = await mount("/requests?scenario=queue");
+      const navEl = side(container, ".ds-sidebar");
+      const panelEl = side(container, ".ds-panel");
+      expect(navEl.hidden).toBe(true);
+      expect(panelEl.hidden).toBe(true);
+
+      await click(toggle(container, nav)!);
+      expect(navEl.hidden).toBe(false);
+      // Uma por vez.
+      await click(toggle(container, panel)!);
+      expect(navEl.hidden).toBe(true);
+      expect(panelEl.hidden).toBe(false);
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+      expect(panelEl.hidden).toBe(true);
+
+      await click(toggle(container, nav)!);
+      const detail = [...navEl.querySelectorAll<HTMLButtonElement>(".ds-item")].find((item) =>
+        item.textContent?.includes("Request detail"),
+      )!;
+      await click(detail);
+      expect(window.location.pathname).toBe("/requests/REQ-1");
+      expect(navEl.hidden).toBe(true);
+    });
+
+    it("o atalho da busca e o do filtro abrem a lateral fechada e levam o foco ao campo", async () => {
+      await resizeWindow(560);
+      const container = await mount("/requests?scenario=queue");
+      const navEl = side(container, ".ds-sidebar");
+      const panelEl = side(container, ".ds-panel");
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+      });
+      expect(navEl.hidden).toBe(false);
+      expect(document.activeElement).toBe(navEl.querySelector("input"));
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
+      });
+      expect(panelEl.hidden).toBe(false);
+      expect(navEl.hidden).toBe(true);
+      expect(document.activeElement).toBe(panelEl.querySelector("input"));
+
+      // Esc com texto no filtro limpa o filtro; só o seguinte fecha o painel.
+      const filter = panelEl.querySelector<HTMLInputElement>("input")!;
+      await act(async () => setInputValue(filter, "que"));
+      await act(async () => {
+        filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      expect(filter.value).toBe("");
+      expect(panelEl.hidden).toBe(false);
+      await act(async () => {
+        filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      expect(panelEl.hidden).toBe(true);
     });
   });
 

@@ -156,6 +156,14 @@ selects, como na 0019.
 - **Controle solto entre dois grupos.** O painel põe os soltos na seção do
   componente e os grupos depois; não intercala. Quem quer um bloco no meio
   declara um grupo.
+- **Grupo de um controle só com título igual ao rótulo.** A seção mostra a
+  mesma palavra duas vezes seguidas: no título e em cima do select. Apareceu
+  no uso, com um controle que pedia um bloco próprio depois dos outros. A saída
+  no motor seria não repetir o rótulo visível quando ele é igual ao título do
+  grupo, mantendo-o como nome do select para o leitor de tela. Ficou de fora
+  porque é uma regra por igualdade de texto e abre exceção ao "rótulo visível
+  em todo select" da 0019. Até lá, a saída é do produto: título que diga o
+  bloco e rótulo que diga a propriedade, ou o controle fora de grupo.
 - **Grupo recolhível.** O painel das telas deixou o acordeão na 0.9.2; aqui
   vale o mesmo.
 - **Herdar os grupos do componente num `ControlGroup` de tela.** Continua fora,

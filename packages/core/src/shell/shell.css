@@ -58,6 +58,10 @@
   padding: 0;
   background: var(--ds-bg);
   color: var(--ds-fg);
+  /* `scrollbar-color` herda. Um produto que colore a barra da própria janela
+     em `html` coloriria também as do chrome, e o valor herdado desliga os
+     pseudo-elementos de `.ds-scroll`. */
+  scrollbar-color: auto;
   font-family: var(--ds-font);
   font-size: var(--ds-fs);
   font-weight: 400;

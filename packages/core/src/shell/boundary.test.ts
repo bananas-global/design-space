@@ -189,6 +189,9 @@ describe("fronteira visual", () => {
     // `@supports` ele os desligaria.
     expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{\s*\.ds-scroll \{[^}]*scrollbar-width: thin/);
     expect(css.match(/scrollbar-width/g)).toHaveLength(1);
+    // `scrollbar-color` herda: sem isto, a cor que o produto dá à barra da
+    // própria janela chega às áreas do chrome e desliga os pseudo-elementos.
+    expect(ruleBody(".ds-root")).toContain("scrollbar-color: auto");
   });
 
   it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {

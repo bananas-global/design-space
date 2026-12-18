@@ -137,6 +137,26 @@ describe("fronteira visual", () => {
     expect(ruleBody(".ds-diagnostics__trigger[data-level=\"error\"]")).toContain("var(--ds-danger)");
   });
 
+  it("campo é fundo do chrome com borda no tom; o tom cheio fica para o que está selecionado", () => {
+    const field = ruleBody(".ds-input,\n.ds-select");
+    expect(field).toContain("background: var(--ds-bg)");
+    expect(field).toContain("border: 1px solid var(--ds-tint)");
+    // Nenhuma regra de campo volta a preencher com o tom de seleção.
+    const filled = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(
+      ([, selector, body]) =>
+        /\.ds-(input|select)\b/.test(selector!) && /background(-color)?:\s*var\(--ds-tint\)/.test(body!),
+    );
+    expect(filled.map(([, selector]) => selector!.trim())).toEqual([]);
+  });
+
+  it("o select usa o chevron do chrome, e o foco de campo é borda cheia com halo no tom", () => {
+    expect(css).toMatch(/\n\.ds-select \{[^}]*appearance: none/);
+    expect(ruleBody(".ds-select-wrap > .ds-icon")).toContain("pointer-events: none");
+    const focus = ruleBody(".ds-input:focus-visible,\n.ds-select:focus-visible");
+    expect(focus).toContain("border-color: var(--ds-fg)");
+    expect(focus).toContain("box-shadow: 0 0 0 3px var(--ds-tint)");
+  });
+
   it("seleção é por tom: fundo a 10% da cor do texto, texto cheio", () => {
     expect(css).toMatch(
       /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-tint\);\s*color: var\(--ds-fg\)/,

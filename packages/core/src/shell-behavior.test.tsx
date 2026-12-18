@@ -1460,13 +1460,17 @@ describe("controles de componente", () => {
     );
   });
 
-  it("o rótulo visível é só do cartão do componente: tela e cartão Contexto continuam sem", async () => {
-    const themed = catalogDefinition({ theme: { modes: ["light", "dark"] } });
+  it("o rótulo visível é do painel do componente inteiro, Contexto incluído; nas telas continua sem", async () => {
+    const themed = catalogDefinition({ theme: { modes: ["light", "dark"], locales: ["pt-BR", "en-US"] } });
     const container = await mount("/?component=actions.button", themed);
     const [context, card] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
-    expect(context!.querySelectorAll(".ds-field__label")).toHaveLength(0);
-    expect(context!.querySelector(".ds-visually-hidden")!.textContent).toBe(DEFAULT_LABELS.panel.theme);
+    // Com um componente aberto, nenhum select do painel fica sem rótulo à vista.
+    expect([...context!.querySelectorAll(".ds-field__label")].map((item) => item.textContent)).toEqual([
+      DEFAULT_LABELS.panel.theme,
+      DEFAULT_LABELS.panel.locale,
+    ]);
     expect(card!.querySelectorAll(".ds-field__label")).toHaveLength(4);
+    expect(container.querySelectorAll(".ds-panel .ds-vcard .ds-visually-hidden")).toHaveLength(0);
 
     // Numa tela, os controles dos grupos seguem a decisão de select sem rótulo.
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
@@ -1474,6 +1478,19 @@ describe("controles de componente", () => {
     expect(window.location.search).not.toContain("component=");
     expect(container.querySelectorAll(".ds-panel .ds-vcard__field").length).toBeGreaterThan(0);
     expect(container.querySelectorAll(".ds-panel .ds-vcard__field--labeled")).toHaveLength(0);
+  });
+
+  it("todo select do painel traz o chevron do chrome por cima, no lugar da seta do navegador", async () => {
+    const container = await mount("/?component=actions.button", catalogDefinition());
+    const selects = [...container.querySelectorAll<HTMLSelectElement>(".ds-panel select.ds-select")];
+    expect(selects.length).toBeGreaterThan(0);
+    for (const item of selects) {
+      const wrap = item.parentElement!;
+      expect(wrap.className).toBe("ds-select-wrap");
+      expect(wrap.querySelector("svg.ds-icon")!.getAttribute("aria-hidden")).toBe("true");
+      // O rótulo continua sendo o nome acessível: o select segue dentro do label.
+      expect(item.closest("label.ds-vcard__field")).not.toBeNull();
+    }
   });
 
   it("mudar um controle vai para a URL e para o quadro por mensagem, sem recarregar", async () => {

@@ -63,7 +63,8 @@ Na 0.15.0 (compatível — tudo é opcional):
    tem escopo local, e nada de `ScenarioContext` no preview.
 6. **Com um componente aberto, o cartão Contexto aparece só com tema e idioma,**
    quando o produto declara mais de um modo ou mais de um idioma. Persona, rede
-   e fonte de dados são da situação de uma tela e ficam de fora.
+   e fonte de dados são da situação de uma tela e ficam de fora. Nesse cartão os
+   selects também têm rótulo visível, como os do cartão do componente.
 
 7. **Todo controle de componente tem também "todos os valores".** Um select
    mostra uma combinação por vez, e quem revisa um componente quer ver a
@@ -92,10 +93,13 @@ tela, tem poucos controles, e as opções dizem o que são ("Todas", "Uma",
 propriedades dele — cinco, num botão —, com opções que se repetem entre elas
 ("padrão", "padrão") ou não dizem de qual são ("md", "cheio"). Quem abriu o
 primeiro componente não conseguiu dizer qual select era Forma e qual era
-Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha; as telas
-e o cartão Contexto não mudam. Fica uma diferença visível entre os dois
-painéis, e ela é deliberada: se o mesmo problema aparecer num grupo de tela, a
-resposta é rever a 0013, não esta decisão.
+Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha, e vale
+para o painel do componente inteiro: o cartão Contexto, que ali só tem tema e
+idioma, mostra os rótulos também — um select sozinho com o nome de um modo não
+diz que é o tema, e um cartão com rótulo embaixo de outro sem lia-se como
+descuido. As telas não mudam, Contexto incluído. Fica uma diferença visível
+entre os dois painéis, e ela é deliberada: se o mesmo problema aparecer num
+grupo de tela, a resposta é rever a 0013, não esta decisão.
 
 ### Por que não um modo ligado/desligado
 

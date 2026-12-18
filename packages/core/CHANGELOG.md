@@ -6,6 +6,29 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## Não lançada — ajustes visuais do chrome
+
+**Patch.** Só aparência do chrome; nenhum contrato, rótulo ou parâmetro de URL
+muda. Continua preto e branco, claro e escuro.
+
+### Alterado
+
+- **Campo deixa de ser preenchido com o tom de seleção.** A busca da navegação,
+  o filtro do painel e os selects das Variações usavam o mesmo cinza da aba e do
+  item selecionados, e se liam como selecionados ou desabilitados. Agora campo é
+  fundo do chrome com borda no tom; o tom cheio fica só para o que está
+  selecionado. Há trava em `src/shell/boundary.test.ts`.
+- **O select usa o chevron do chrome** no lugar da seta do navegador, que mudava
+  de desenho entre sistemas. O select continua nativo: teclado, leitor de tela e
+  a lista de opções são os do navegador.
+- **Foco de campo visível.** Busca, filtro e select só escureciam a borda. Com
+  foco, a borda vira a cor do texto e ganha um halo no tom. Botões, abas e itens
+  seguem com o anel que já tinham.
+- **Com um componente aberto, os selects do cartão Contexto têm rótulo visível**
+  (tema e idioma), como os do cartão do componente: o painel do componente passa
+  a ter uma regra só. Nas telas nada muda — os selects seguem sem rótulo
+  visível, pela [0013](../../docs/decisions/0013-fluxos-e-controles-por-componente.md).
+
 ## 0.15.0 (2026-12-17) — não publicada
 
 **Minor.** Um campo opcional em `ComponentPreview`, dois campos em

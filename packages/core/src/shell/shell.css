@@ -28,8 +28,9 @@
   --ds-hover: #f0f0f0;
   --ds-danger: #dc2626;
   --ds-frame-bg: #ffffff;
-  /* O tom de seleção: a cor do texto a 10%. Fundo do item ativo, da busca e
-     borda dos grupos. */
+  /* O tom de seleção: a cor do texto a 10%. Fundo do que está selecionado e
+     borda dos grupos e dos campos. Campo nunca é preenchido com ele: cinza
+     cheio se lê como selecionado ou como desabilitado. */
   --ds-tint: rgb(10 10 10 / 0.1);
   --ds-tint-hover: rgb(10 10 10 / 0.05);
   /* Texto de item não selecionado. */
@@ -418,8 +419,6 @@
   height: var(--ds-row-h);
   padding-left: 34px;
   padding-right: 44px;
-  border-color: var(--ds-tint);
-  background: var(--ds-tint);
 }
 
 .ds-kbd {
@@ -446,17 +445,43 @@
   font-size: var(--ds-fs);
 }
 
-.ds-panel .ds-select {
-  height: var(--ds-row-h);
-  padding: 0 10px;
-  border-color: var(--ds-tint);
-  background-color: var(--ds-tint);
+/* O select perde a seta do navegador e ganha o chevron do chrome, desenhado
+   por cima dele em `.ds-select-wrap`. */
+.ds-select {
+  padding: 0 30px 0 10px;
+  appearance: none;
+  -webkit-appearance: none;
+  text-overflow: ellipsis;
+  cursor: pointer;
 }
 
-.ds-input:focus,
-.ds-select:focus {
-  border-color: var(--ds-soft);
-  outline: none;
+.ds-select:hover {
+  background: var(--ds-tint-hover);
+}
+
+.ds-select-wrap {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+
+.ds-select-wrap > .ds-icon {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  margin-top: -7px;
+  color: var(--ds-muted);
+  transform: rotate(90deg);
+  pointer-events: none;
+}
+
+/* Foco de campo: a borda vira a cor do texto e ganha um halo no tom. O anel
+   geral (`.ds-root :focus-visible`) fica para botões, abas e itens. */
+.ds-input:focus-visible,
+.ds-select:focus-visible {
+  border-color: var(--ds-fg);
+  outline: 0;
+  box-shadow: 0 0 0 3px var(--ds-tint);
 }
 
 .ds-input::placeholder {

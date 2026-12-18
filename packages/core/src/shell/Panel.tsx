@@ -180,10 +180,11 @@ function Variations({
   const locales = product.theme?.locales ?? [];
   // Tema e idioma valem para tela e para componente; persona, rede e fonte de
   // dados são da situação de uma tela.
-  const appearance = (
+  const appearance = (visibleLabel: boolean) => (
     <>
       {modes.length > 1 && (
         <Select
+          visibleLabel={visibleLabel}
           label={p.theme}
           value={controls.themeMode ?? modes[0]!}
           options={modes.map((mode) => ({ value: mode, label: mode }))}
@@ -192,6 +193,7 @@ function Variations({
       )}
       {locales.length > 1 && (
         <Select
+          visibleLabel={visibleLabel}
           label={p.locale}
           value={controls.locale ?? locales[0]!}
           options={locales.map((locale) => ({ value: locale, label: locale }))}
@@ -243,7 +245,7 @@ function Variations({
         {componentFixture.didFallback && componentFixture.requestedId && current && (
           <p className="ds-notice">{p.fixtureFallback(componentFixture.requestedId, current.id)}</p>
         )}
-        {hasContext && <Card title={p.context}>{appearance}</Card>}
+        {hasContext && <Card title={p.context}>{appearance(true)}</Card>}
         {hasVariations ? (
           <Card title={component.name} hint={current?.description}>
             {fixtures.length > 0 && (
@@ -308,7 +310,7 @@ function Variations({
           options={NETWORK_STATES.map((state) => ({ value: state, label: labels.network[state] }))}
           onChange={(value) => onChange({ network: value as NetworkState })}
         />
-        {appearance}
+        {appearance(false)}
         {adapters.length > 0 && (
           <Select
             label={p.dataSource}
@@ -410,10 +412,13 @@ function Card({
 /**
  * Todo controle é um select. Nas telas ele não tem rótulo visível: o cartão é
  * de um componente da tela e as opções dizem o que são; o rótulo fica para o
- * leitor de tela, para a dica e para o filtro do painel. No cartão de um
+ * leitor de tela, para a dica e para o filtro do painel. No painel de um
  * componente do catálogo os selects são as propriedades dele, uma embaixo da
  * outra, e opções como "padrão" ou "md" não dizem de qual: ali o rótulo é
- * visível (`visibleLabel`), sobre o select.
+ * visível (`visibleLabel`), sobre o select — no cartão do componente e no
+ * cartão Contexto, para o painel inteiro ter uma regra só.
+ *
+ * A seta é o chevron do chrome, por cima do select sem a seta do navegador.
  */
 function Select({
   label,
@@ -437,13 +442,16 @@ function Select({
       title={hint ? `${label} — ${hint}` : label}
     >
       <span className={visibleLabel ? "ds-field__label" : "ds-visually-hidden"}>{label}</span>
-      <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+      <span className="ds-select-wrap">
+        <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron" size={14} />
+      </span>
     </label>
   );
 }

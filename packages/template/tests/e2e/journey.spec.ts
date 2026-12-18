@@ -454,7 +454,7 @@ test.describe("controles de componente", () => {
 test.describe("matriz de um componente", () => {
   const cells = (page: Page) => app(page).getByRole("list", { name: "Matriz de combinações" }).getByRole("listitem");
 
-  test("o botão do topo abre a matriz completa, e fixar uma propriedade a filtra", async ({ page }) => {
+  test("a ação da seção abre a matriz completa, e fixar uma propriedade a filtra", async ({ page }) => {
     await page.goto("/?component=actions.buttons");
     await expect(app(page).getByRole("button", { name: "Confirmar" })).toHaveCount(1);
     const frame = await frameOf(page);
@@ -462,10 +462,12 @@ test.describe("matriz de um componente", () => {
       (window as unknown as { __marker: number }).__marker = 1;
     });
 
-    // Primeiro item do painel, acima do cartão do componente.
+    // No cabeçalho da seção do componente, ao lado do nome dele.
     const panel = page.locator(".ds-panel");
     const full = panel.getByRole("button", { name: "View full matrix" });
-    await expect(panel.locator(".ds-panel__body .ds-vcards > *").first()).toContainText("View full matrix");
+    await expect(
+      panel.locator(".ds-vcard__head").filter({ has: page.getByRole("button", { name: "View full matrix" }) }),
+    ).toHaveCount(1);
     await expect(full).toBeEnabled();
     await full.click();
     await expect(full).toBeDisabled();

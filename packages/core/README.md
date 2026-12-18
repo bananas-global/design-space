@@ -755,8 +755,8 @@ das opções declaradas, uma primeira opção "Todos os valores"
 - um ou mais com valor escolhido: a matriz **filtrada** por eles;
 - todos com valor escolhido: **uma combinação**.
 
-No topo do painel, acima do contexto, das fixtures e de todos os controles,
-fica o botão **Ver matriz completa** (`labels.panel.matrix`). Ele põe todos os
+No cabeçalho da seção do componente, ao lado do nome dele, fica o botão **Ver
+matriz completa** (`labels.panel.matrix`). Ele põe todos os
 controles em "todos os valores", e fica desabilitado quando já estão. Não é um
 alternador: para sair da matriz, escolhe-se um valor nos selects.
 

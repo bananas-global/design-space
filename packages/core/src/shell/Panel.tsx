@@ -214,8 +214,8 @@ function Variations({
     // Todo controle de componente tem, além das opções dele, "todos os
     // valores". O que o preview mostra sai só dos selects: tudo em "todos" é a
     // matriz completa, alguns fixados é a matriz filtrada, todos fixados é uma
-    // combinação só. O botão do topo põe todos em "todos" e fica desabilitado
-    // quando já estão.
+    // combinação só. A ação do cartão do componente põe todos em "todos" e fica
+    // desabilitada quando já estão.
     const componentValues = Object.fromEntries(
       own.map((control) => [
         control.id,
@@ -225,30 +225,29 @@ function Variations({
     const fullMatrix = own.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
     return (
       <div className="ds-vcards">
-        {own.length > 0 && (
-          <div data-ds-filter>
-            <button
-              type="button"
-              className="ds-btn ds-vcards__action"
-              disabled={fullMatrix}
-              onClick={() =>
-                onChange({
-                  componentControls: Object.fromEntries(
-                    own.map((control) => [control.id, ANY_CONTROL_VALUE]),
-                  ),
-                })
-              }
-            >
-              {p.matrix}
-            </button>
-          </div>
-        )}
         {componentFixture.didFallback && componentFixture.requestedId && current && (
           <p className="ds-notice">{p.fixtureFallback(componentFixture.requestedId, current.id)}</p>
         )}
         {hasContext && <Card title={p.context}>{appearance}</Card>}
         {hasVariations ? (
-          <Card title={component.name} hint={current?.description}>
+          <Card
+            title={component.name}
+            hint={current?.description}
+            action={
+              own.length > 0
+                ? {
+                    label: p.matrix,
+                    disabled: fullMatrix,
+                    onClick: () =>
+                      onChange({
+                        componentControls: Object.fromEntries(
+                          own.map((control) => [control.id, ANY_CONTROL_VALUE]),
+                        ),
+                      }),
+                  }
+                : undefined
+            }
+          >
             {fixtures.length > 0 && (
               <Select
                 visibleLabel
@@ -375,19 +374,23 @@ function Variations({
 }
 
 /**
- * Cartão do painel Variações: o título numa linha só, uma seta discreta para o
- * componente no catálogo e, embaixo, os selects. A nota do grupo fica no
- * `title` do cabeçalho — contexto sob demanda, sem ocupar o painel.
+ * Seção do painel Variações (a classe ainda se chama cartão): o título numa
+ * linha só e, embaixo, os selects. Sem moldura — a caixa aqui é o select. No
+ * cabeçalho, à direita, cabem uma ação em texto, que age sobre os campos da
+ * seção, e uma seta discreta para o componente no catálogo. A nota do grupo
+ * fica no `title` do cabeçalho — contexto sob demanda, sem ocupar o painel.
  */
 function Card({
   title,
   hint,
   link,
+  action,
   children,
 }: {
   title: string;
   hint?: string;
   link?: { label: string; onOpen: () => void };
+  action?: { label: string; disabled?: boolean; onClick: () => void };
   children: ReactNode;
 }) {
   return (
@@ -396,6 +399,17 @@ function Card({
         <h3 className="ds-vcard__title ds-section__title" data-ds-filter-title>
           {title}
         </h3>
+        {action && (
+          <button
+            type="button"
+            className="ds-btn ds-vcard__action"
+            data-ds-filter
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
         {link && (
           <button
             type="button"

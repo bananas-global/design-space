@@ -74,10 +74,12 @@ Na 0.15.0 (compatível — tudo é opcional):
    valor é uma combinação. Na URL é `c.<id>=*`, valor reservado. O preview
    recebe `freeControls: string[]`, os ids dos controles em "todos";
    `controls` continua completo. Quem desenha a grade é o preview.
-8. **O botão "Ver matriz completa" é o primeiro item do painel** do componente,
-   acima do contexto, das fixtures e dos controles. Põe todos os controles em
-   "todos os valores" e fica desabilitado quando já estão. Não é alternador:
-   sai-se da matriz escolhendo valor nos selects.
+8. **O botão "Ver matriz completa" é a ação da seção do componente**, no
+   cabeçalho dela, ao lado do nome. Põe todos os controles em "todos os
+   valores" e fica desabilitado quando já estão. Não é alternador: sai-se da
+   matriz escolhendo valor nos selects. A primeira versão o punha no topo do
+   painel, acima do contexto; ali ele se lia como ação do painel inteiro, e ele
+   só age sobre os controles do componente, que estão nessa seção.
 9. **Sem nada na URL, o componente abre numa combinação** — o padrão de cada
    controle —, com o botão habilitado. Um controle com `default: "*"` abre em
    "todos os valores". Qual das duas aberturas deve ser a do motor para o
@@ -181,9 +183,9 @@ com isso à vista.
    já lê `theme=` e já entrega `themeMode` ao preview, e o seletor só existir
    nas telas é incoerência, não conceito novo. Os itens 1 a 5 são contrato novo.
 
-2. **Zero aparência — passa.** O painel usa o cartão, o select e o botão que já
-   existem; a única regra de CSS nova dá largura total ao botão no topo do
-   painel. A grade de combinações é desenhada pelo preview, não pelo motor. O motor não sabe o que é "perigo" nem "grande";
+2. **Zero aparência — passa.** O painel usa a seção, o select e o botão que já
+   existem; a única regra de CSS nova desenha o botão pequeno no cabeçalho da
+   seção. A grade de combinações é desenhada pelo preview, não pelo motor. O motor não sabe o que é "perigo" nem "grande";
    recebe textos e devolve o `value` escolhido. Como cada combinação aparece é
    decisão do preview, que é do produto.
 

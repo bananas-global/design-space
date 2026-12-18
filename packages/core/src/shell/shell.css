@@ -515,8 +515,9 @@
   padding: 6px 8px 16px;
 }
 
+/* A margem lateral é a da busca e das abas: os campos alinham com elas. */
 .ds-panel__body {
-  padding: 10px 12px 20px;
+  padding: 16px 10px 20px;
 }
 
 /* Abas em caixa normal, como todo texto do chrome: nada aqui força maiúscula. */
@@ -837,31 +838,32 @@
   font-size: var(--ds-fs-sm);
 }
 
-/* Variações: um cartão por componente, com o título numa linha e os selects
-   embaixo. Sem acordeão, sem contagem. Nas telas, sem rótulo visível; no cartão
-   de um componente do catálogo, cada select tem o rótulo em cima. */
+/* Variações: uma seção por componente, com o título numa linha e os selects
+   embaixo. Sem acordeão, sem contagem. Nas telas, sem rótulo visível; na seção
+   de um componente do catálogo, cada select tem o rótulo em cima.
+
+   A seção não tem moldura: o select já é uma caixa, e caixa dentro de caixa
+   dava duas bordas para ler. Quem separa uma seção da outra é o espaço e o
+   título, como nas Informações e na navegação. */
 .ds-vcards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  gap: 22px;
 }
 
-/* `min-width: 0` em toda a cadeia: sem ele o título de uma linha só empurra o
-   cartão para fora do painel. */
+/* `min-width: 0` em toda a cadeia: sem ele o título de uma linha só empurra a
+   seção para fora do painel. */
 .ds-vcard {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid var(--ds-tint);
-  border-radius: calc(var(--ds-radius) + 2px);
+  gap: 8px;
 }
 
 .ds-vcard__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 20px;
 }
@@ -904,19 +906,20 @@
   gap: 4px;
 }
 
-/* Ação do painel acima dos cartões: ocupa a largura do painel, como um cartão. */
-.ds-vcards__action.ds-btn {
-  width: 100%;
+/* Ação da seção, no cabeçalho: um botão pequeno em texto, que não aumenta a
+   altura da linha do título. */
+.ds-vcard__action.ds-btn {
+  flex: none;
+  height: 24px;
+  margin: -2px 0;
+  padding: 0 8px;
+  border-radius: calc(var(--ds-radius) - 2px);
+  font-size: var(--ds-fs-sm);
 }
 
 .ds-vcard__field .ds-select {
   width: 100%;
   min-width: 0;
-}
-
-/* O realce do item sangra para fora; o texto alinha com o título do cartão. */
-.ds-vcard .ds-items {
-  margin: 0 -8px;
 }
 
 .ds-visually-hidden {
@@ -936,7 +939,6 @@
 .ds-info {
   display: grid;
   gap: 24px;
-  padding-top: 4px;
 }
 
 .ds-section {

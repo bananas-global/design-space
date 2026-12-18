@@ -1744,7 +1744,7 @@ describe("controles de componente", () => {
     expect(visible()).toEqual([`Variant${DEFAULT_LABELS.panel.matrixAny}PrimarySecondaryDanger`]);
     await act(async () => setInputValue(input, "size"));
     expect(visible()).toEqual([`Size${DEFAULT_LABELS.panel.matrixAny}SmallMediumLarge`]);
-    // O botão do topo também é uma linha do filtro.
+    // A ação da seção também é uma linha do filtro.
     await act(async () => setInputValue(input, DEFAULT_LABELS.panel.matrix));
     expect(visible()).toEqual([DEFAULT_LABELS.panel.matrix]);
   });
@@ -1900,14 +1900,18 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
     };
   };
 
-  it("o botão é o primeiro item do painel, acima do contexto, das fixtures e de todos os controles", async () => {
+  it("o botão é a ação da seção do componente, no cabeçalho dela, e não um item solto do painel", async () => {
     const container = await mount(
       "/?component=actions.button",
       catalogDefinition({ theme: { modes: ["light", "dark"] } }),
     );
+    // Age só sobre os controles do componente: fica na seção deles, ao lado do
+    // título, e não na do Contexto.
+    const head = full(container).closest(".ds-vcard__head")!;
+    expect(head.querySelector("[data-ds-filter-title]")!.textContent).toBe("Button");
+    expect(full(container).classList.contains("ds-vcard__action")).toBe(true);
     const body = container.querySelector(".ds-panel .ds-panel__body .ds-vcards")!;
-    expect(body.firstElementChild!.contains(full(container))).toBe(true);
-    expect(full(container).closest(".ds-vcard")).toBeNull();
+    expect([...body.children].every((child) => child.classList.contains("ds-vcard"))).toBe(true);
     expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context, "Button"]);
     // Não é alternador: sem `aria-pressed`. Habilitado porque há controle com valor fixado.
     expect(full(container).hasAttribute("aria-pressed")).toBe(false);

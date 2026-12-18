@@ -179,6 +179,17 @@ describe("fronteira visual", () => {
     expect(tag).toContain("background: var(--ds-surface)");
   });
 
+  it("seção do painel não tem moldura: a caixa é o select", () => {
+    const section = declaredProperties(".ds-vcard");
+    for (const property of ["border", "border-radius", "padding", "background"]) {
+      expect(section, property).not.toContain(property);
+    }
+    // A ação da seção é um botão pequeno que não aumenta a linha do título.
+    const action = ruleBody(".ds-vcard__action.ds-btn");
+    expect(action).toContain("height: 24px");
+    expect(action).toContain("margin: -2px 0");
+  });
+
   it("linha de lista tem 32px; controle continua com 36px", () => {
     const root = ruleBody(".ds-root");
     expect(root).toContain("--ds-control-h: 36px");

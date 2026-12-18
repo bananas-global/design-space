@@ -857,7 +857,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-width: 0;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ds-vcard__head {
@@ -868,7 +868,11 @@
   min-height: 20px;
 }
 
-.ds-vcard__title {
+/* O seletor leva as duas classes para vencer o respiro inferior de
+   `.ds-section__title`, que vem depois no arquivo: com ele, o título ficava
+   acima do centro da linha, desalinhado da ação e da seta ao lado. Quem dá a
+   distância até os campos é o `gap` da seção. */
+.ds-section__title.ds-vcard__title {
   flex: 1;
   min-width: 0;
   padding: 0;

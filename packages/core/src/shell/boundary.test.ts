@@ -184,6 +184,10 @@ describe("fronteira visual", () => {
     for (const property of ["border", "border-radius", "padding", "background"]) {
       expect(section, property).not.toContain(property);
     }
+    // O título fica no centro da linha do cabeçalho, alinhado com a ação e a
+    // seta: o seletor precisa vencer o respiro de `.ds-section__title`.
+    expect(ruleBody(".ds-section__title.ds-vcard__title")).toContain("padding: 0");
+    expect(selectors()).not.toContain(".ds-vcard__title");
     // A ação da seção é um botão pequeno que não aumenta a linha do título.
     const action = ruleBody(".ds-vcard__action.ds-btn");
     expect(action).toContain("height: 24px");

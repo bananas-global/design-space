@@ -6,15 +6,19 @@
  * catálogo. A busca vale
  * para as duas abas ao mesmo tempo, sem diferenciar acento nem caixa, e durante
  * a busca cada aba mostra quantos itens casam — quem busca "botao" na aba Telas
- * vê que a resposta está em Componentes.
+ * vê que a resposta está em Componentes. Enter abre o primeiro resultado: o da
+ * aba aberta e, se ela não tem nenhum, o da outra.
  */
 
-import { useEffect, useMemo, useRef, useState } from "react";
-import { groupScreens, type Registry, type ScreenNode } from "../registry/index.js";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { ComponentPreview, HandoffScope } from "../types/index.js";
-import { Icon } from "./icons.js";
+import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { SearchField } from "./SearchField.js";
+import { onTabListKeyDown } from "./tabs.js";
+import { TIP_ATTRIBUTE } from "./Tip.js";
 
 type SidebarTab = "screens" | "components";
 
@@ -25,6 +29,12 @@ export type SidebarProps = {
   activeComponent: string | undefined;
   onOpenScreen: (screenId: string) => void;
   onOpenComponent: (componentId: string) => void;
+  /** Fora do fluxo, por cima do centro: janela estreita. */
+  floating?: boolean;
+  /** Só vale com `floating`: a navegação está à vista. */
+  open?: boolean;
+  /** Pede para aparecer: o atalho da busca com a navegação fechada. */
+  onReveal?: () => void;
   width: number;
   onResize: (width: number) => void;
   onResizeStart: () => void;
@@ -38,6 +48,9 @@ export function Sidebar({
   activeComponent,
   onOpenScreen,
   onOpenComponent,
+  floating = false,
+  open = true,
+  onReveal,
   width,
   onResize,
   onResizeStart,
@@ -48,6 +61,10 @@ export function Sidebar({
   const [query, setQuery] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const tabId = (name: SidebarTab) => `${id}-${name}`;
+  const listId = `${id}-list`;
 
   const allScreens = registry.screensFor({ handoff });
   const allComponents = registry.componentsFor(handoff);
@@ -67,16 +84,27 @@ export function Sidebar({
   }, [activeComponent, activeScreen, hasComponents, hasScreens]);
   const currentTab = tab;
 
+  const hidden = floating && !open;
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isSearchShortcut(event)) return;
       event.preventDefault();
+      // Fechada, primeiro aparece; o foco vai para a busca quando ela abre.
+      onRevealRef.current?.();
       searchRef.current?.focus();
       searchRef.current?.select();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Ao abrir por cima do centro, o foco entra na navegação, pela busca.
+  useEffect(() => {
+    if (floating && open) searchRef.current?.focus();
+  }, [floating, open]);
 
   const screens = useMemo(
     () => registry.searchScreens(query, { handoff }),
@@ -90,6 +118,36 @@ export function Sidebar({
   const flows = useMemo(() => groupScreens(screens), [screens]);
   const searching = query.trim().length > 0;
 
+  // O item aberto fica à vista: um link direto para um item longe na lista
+  // chegava com a navegação parada no topo. Durante a busca a lista é do que se
+  // digita, e ao limpá-la ela volta para onde o item aberto está.
+  useEffect(() => {
+    if (searching || hidden) return;
+    listRef.current
+      ?.querySelector<HTMLElement>('.ds-item[aria-current="true"]')
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [activeComponent, activeScreen, currentTab, hidden, searching]);
+
+  // O que Enter abre na busca. Fica marcado na lista enquanto o foco está no
+  // campo, para dar para ver antes de apertar.
+  const candidate = useMemo((): { tab: SidebarTab; id: string } | undefined => {
+    if (!searching) return undefined;
+    const screen = flows[0]?.screens[0];
+    const component = groups[0]?.items[0];
+    const found: { tab: SidebarTab; id: string }[] = [];
+    if (screen) found.push({ tab: "screens", id: screen.id });
+    if (component) found.push({ tab: "components", id: component.id });
+    return found.find((item) => item.tab === currentTab) ?? found[0];
+  }, [currentTab, flows, groups, searching]);
+  const openCandidate = () => {
+    if (!candidate) return;
+    setTab(candidate.tab);
+    if (candidate.tab === "screens") onOpenScreen(candidate.id);
+    else onOpenComponent(candidate.id);
+  };
+  const isCandidate = (tabName: SidebarTab, itemId: string) =>
+    candidate?.tab === tabName && candidate.id === itemId;
+
   const toggleGroup = (group: string) =>
     setCollapsed((current) => {
       const next = new Set(current);
@@ -99,34 +157,38 @@ export function Sidebar({
     });
 
   return (
-    <nav className="ds-sidebar" aria-label={s.region} style={{ width }}>
-      <div className="ds-search">
-        <Icon name="search" size={14} />
-        <input
-          ref={searchRef}
-          className="ds-input ds-search__input"
-          type="search"
-          value={query}
-          placeholder={s.searchPlaceholder}
-          aria-label={s.searchLabel}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setQuery("");
-          }}
-        />
-        <kbd className="ds-kbd" aria-hidden="true">
-          {s.searchShortcut}
-        </kbd>
-      </div>
+    <nav
+      className="ds-sidebar"
+      aria-label={s.region}
+      style={{ width }}
+      data-floating={floating ? "true" : undefined}
+      hidden={hidden}
+    >
+      <SearchField
+        inputRef={searchRef}
+        value={query}
+        onChange={setQuery}
+        placeholder={s.searchPlaceholder}
+        label={s.searchLabel}
+        shortcut={s.searchShortcut}
+        clearLabel={s.searchClear}
+        onEnter={openCandidate}
+      />
 
-      <div className="ds-tabs" role="tablist" aria-label={s.tabs}>
+      <div className="ds-tabs" role="tablist" aria-label={s.tabs} onKeyDown={onTabListKeyDown}>
         <TabButton
+          id={tabId("screens")}
+          controls={listId}
+          icon="screens"
           selected={currentTab === "screens"}
           label={s.screensTab}
           count={searching ? screens.length : undefined}
           onSelect={() => setTab("screens")}
         />
         <TabButton
+          id={tabId("components")}
+          controls={listId}
+          icon="components"
           selected={currentTab === "components"}
           label={s.componentsTab}
           count={searching ? components.length : undefined}
@@ -134,7 +196,15 @@ export function Sidebar({
         />
       </div>
 
-      <div className="ds-sidebar__list" role="tabpanel">
+      {/* `data-searching`: durante a busca a lista muda a cada tecla, e o CSS não a anima. */}
+      <div
+        ref={listRef}
+        id={listId}
+        className="ds-sidebar__list ds-scroll"
+        role="tabpanel"
+        aria-labelledby={tabId(currentTab)}
+        data-searching={searching ? "true" : undefined}
+      >
         {currentTab === "screens" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>
@@ -149,6 +219,7 @@ export function Sidebar({
                       key={screen.id}
                       screen={screen}
                       active={screen.id === activeScreen && !activeComponent}
+                      candidate={isCandidate("screens", screen.id)}
                       onOpen={onOpenScreen}
                     />
                   ))}
@@ -160,17 +231,13 @@ export function Sidebar({
               const isCollapsed = collapsed.has(key) && !searching;
               return (
                 <section key={key} className="ds-group-section">
-                  <button
-                    type="button"
-                    className="ds-group-section__head"
-                    aria-expanded={!isCollapsed}
-                    aria-label={s.toggleGroup(flow.name)}
-                    onClick={() => toggleGroup(key)}
-                  >
-                    <Icon name="chevron" size={12} />
-                    <span>{flow.name}</span>
-                    <span className="ds-count">{flow.screens.length}</span>
-                  </button>
+                  <GroupHead
+                    name={flow.name}
+                    count={flow.screens.length}
+                    expanded={!isCollapsed}
+                    label={s.toggleGroup(flow.name)}
+                    onToggle={() => toggleGroup(key)}
+                  />
                   {!isCollapsed && list}
                 </section>
               );
@@ -181,21 +248,18 @@ export function Sidebar({
         ) : components.length === 0 ? (
           <p className="ds-empty">{s.noMatch(query)}</p>
         ) : (
-          groups.map(({ group, items }) => {
-            const isCollapsed = collapsed.has(group) && !searching;
+          groups.map(({ key, group, tags, items }) => {
+            const isCollapsed = collapsed.has(key) && !searching;
             return (
-              <section key={group} className="ds-group-section">
-                <button
-                  type="button"
-                  className="ds-group-section__head"
-                  aria-expanded={!isCollapsed}
-                  aria-label={s.toggleGroup(group)}
-                  onClick={() => toggleGroup(group)}
-                >
-                  <Icon name="chevron" size={12} />
-                  <span>{group}</span>
-                  <span className="ds-count">{items.length}</span>
-                </button>
+              <section key={key} className="ds-group-section">
+                <GroupHead
+                  name={group}
+                  tags={tags}
+                  count={items.length}
+                  expanded={!isCollapsed}
+                  label={s.toggleGroup([group, ...tags].join(", "))}
+                  onToggle={() => toggleGroup(key)}
+                />
                 {!isCollapsed && (
                   <ul className="ds-items">
                     {items.map((component) => (
@@ -204,6 +268,7 @@ export function Sidebar({
                           type="button"
                           className="ds-item"
                           aria-current={component.id === activeComponent ? "true" : undefined}
+                          data-candidate={isCandidate("components", component.id) ? "" : undefined}
                           onClick={() => onOpenComponent(component.id)}
                         >
                           <span className="ds-item__title">{component.name}</span>
@@ -230,12 +295,66 @@ export function Sidebar({
   );
 }
 
+/**
+ * Cabeçalho de um grupo — fluxo de telas ou grupo de componentes. A linha
+ * inteira é o botão do acordeão: seta, nome numa linha só, as etiquetas do
+ * grupo quando ele declara e, no fim, a contagem numa etiqueta. Fica preso no topo da lista enquanto o grupo rola, para dar
+ * para recolher um grupo longo sem voltar ao começo dele.
+ */
+function GroupHead({
+  name,
+  tags = [],
+  count,
+  expanded,
+  label,
+  onToggle,
+}: {
+  name: string;
+  tags?: string[];
+  count: number;
+  expanded: boolean;
+  label: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="ds-group-section__head"
+      aria-expanded={expanded}
+      aria-label={label}
+      title={[name, ...tags].join(", ")}
+      onClick={onToggle}
+    >
+      <Icon name="chevron" size={12} />
+      <span className="ds-group-section__title">{name}</span>
+      {tags.map((tag) => (
+        <span key={tag} className="ds-tag">
+          {tag}
+        </span>
+      ))}
+      <span className="ds-count ds-tag">{count}</span>
+    </button>
+  );
+}
+
+/**
+ * Aba com ícone. O rótulo só é visível na aba aberta; na outra fica o ícone,
+ * com o rótulo no nome acessível e na dica. Só a aberta entra na ordem de
+ * tabulação; as setas levam à outra (`onTabListKeyDown`).
+ */
 function TabButton({
+  id,
+  controls,
+  icon,
   selected,
   label,
   count,
   onSelect,
 }: {
+  id: string;
+  /** Id do painel que a aba controla. */
+  controls: string;
+  icon: IconName;
   selected: boolean;
   label: string;
   /** Só durante a busca: diz em qual aba estão os resultados. */
@@ -246,12 +365,16 @@ function TabButton({
     <button
       type="button"
       role="tab"
+      id={id}
       className="ds-tab"
       aria-selected={selected}
+      aria-controls={controls}
       tabIndex={selected ? 0 : -1}
+      {...{ [TIP_ATTRIBUTE]: selected ? undefined : label }}
       onClick={onSelect}
     >
-      <span>{label}</span>
+      <Icon name={icon} />
+      <span className="ds-tab__label">{label}</span>
       {count !== undefined && <span className="ds-count">{count}</span>}
     </button>
   );
@@ -260,10 +383,13 @@ function TabButton({
 function ScreenItem({
   screen,
   active,
+  candidate,
   onOpen,
 }: {
   screen: ScreenNode;
   active: boolean;
+  /** É o que Enter abre na busca. */
+  candidate: boolean;
   onOpen: (screenId: string) => void;
 }) {
   return (
@@ -272,6 +398,7 @@ function ScreenItem({
         type="button"
         className="ds-item"
         aria-current={active ? "true" : undefined}
+        data-candidate={candidate ? "" : undefined}
         onClick={() => onOpen(screen.id)}
       >
         <span className="ds-item__title">{screen.name}</span>
@@ -281,20 +408,28 @@ function ScreenItem({
   );
 }
 
-/** Componentes agrupados por `group`, na ordem em que cada grupo aparece. */
+/**
+ * Componentes agrupados por `group` e `groupTags`, na ordem em que cada grupo
+ * aparece. As etiquetas fazem parte da identidade: mesmo nome com etiquetas
+ * diferentes são seções diferentes. `key` é essa identidade, para o React e
+ * para lembrar o que está recolhido; sem etiquetas, é o próprio nome.
+ */
 export function groupComponents(
   components: ComponentPreview[],
   ungrouped: string,
-): { group: string; items: ComponentPreview[] }[] {
-  const groups = new Map<string, ComponentPreview[]>();
+): { key: string; group: string; tags: string[]; items: ComponentPreview[] }[] {
+  const groups = new Map<string, { group: string; tags: string[]; items: ComponentPreview[] }>();
   for (const component of components) {
     const group = component.group?.trim() || ungrouped;
-    const list = groups.get(group) ?? [];
-    list.push(component);
-    groups.set(group, list);
+    const tags = groupTagsOf(component);
+    const key = [group, ...tags].join("\u0000");
+    const entry = groups.get(key) ?? { group, tags, items: [] };
+    entry.items.push(component);
+    groups.set(key, entry);
   }
-  return [...groups].map(([group, items]) => ({ group, items }));
+  return [...groups].map(([key, entry]) => ({ key, ...entry }));
 }
+
 
 /** Command/Ctrl + K, sem outros modificadores. */
 export function isSearchShortcut(

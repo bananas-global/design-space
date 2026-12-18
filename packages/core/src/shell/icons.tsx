@@ -22,10 +22,16 @@ export type IconName =
   | "sun"
   | "moon"
   | "panel"
+  | "sidebar"
   | "alert"
   | "chevron"
   | "search"
-  | "copy";
+  | "copy"
+  | "screens"
+  | "variations"
+  | "info"
+  | "grid"
+  | "close";
 
 const PATHS: Record<IconName, ReactNode> = {
   mobile: (
@@ -90,6 +96,12 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M15 4v16" />
     </>
   ),
+  sidebar: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M9 4v16" />
+    </>
+  ),
   alert: (
     <>
       <circle cx="12" cy="12" r="9" />
@@ -103,6 +115,32 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M20 20l-4.2-4.2" />
     </>
   ),
+  screens: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M9 9v11" />
+    </>
+  ),
+  variations: (
+    <>
+      <path d="M4 7.5h8M18 7.5h2M4 16.5h2M12 16.5h8" />
+      <circle cx="15" cy="7.5" r="2.5" />
+      <circle cx="9" cy="16.5" r="2.5" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5.5M12 7.8v.3" />
+    </>
+  ),
+  grid: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="2" />
+      <path d="M3.5 12h17M12 3.5v17" />
+    </>
+  ),
+  close: <path d="M6 6l12 12M18 6 6 18" />,
   copy: (
     <>
       <rect x="8.5" y="8.5" width="12" height="12" rx="2" />

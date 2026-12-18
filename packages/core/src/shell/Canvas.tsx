@@ -11,6 +11,10 @@
  *   `location.replace`, que não cria entrada no histórico do navegador;
  * - variação, persona, rede e dados vão por mensagem, sem recarregar;
  * - navegação feita pela UI do produto chega por mensagem e vira a URL do pai.
+ *
+ * Com viewport de tamanho fixo, as dimensões que o produto enxerga ficam
+ * escritas acima do quadro, no respiro: quem avalia responsividade precisa
+ * saber em que largura está, e o ícone do preset não diz.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
@@ -18,12 +22,14 @@ import type { DesignSpaceLocation } from "../controls/state.js";
 import {
   FRAME_ATTRIBUTE,
   type FrameShortcut,
+  type HighlightCounts,
   acceptFrameMessage,
   frameKey,
   postFrameMessage,
   toFrameUrl,
 } from "../frame/index.js";
 import type { ViewportSetting } from "../types/index.js";
+import { useLabels } from "./labels.js";
 
 export type CanvasProps = {
   location: DesignSpaceLocation;
@@ -39,6 +45,8 @@ export type CanvasProps = {
   resizing: boolean;
   onFrameNavigate: (url: string, replace: boolean) => void;
   onShortcut: (key: FrameShortcut) => void;
+  /** O que o destaque achou no quadro; `undefined` enquanto ele não disse nada. */
+  onHighlightCounts: (counts: HighlightCounts | undefined) => void;
   /** O `<iframe>`, com o dono no chrome: "Abrir em nova janela" lê o endereço dele. */
   frameRef: RefObject<HTMLIFrameElement | null>;
 };
@@ -54,9 +62,11 @@ export function Canvas({
   resizing,
   onFrameNavigate,
   onShortcut,
+  onHighlightCounts,
   onEffectiveZoom,
   frameRef,
 }: CanvasProps) {
+  const labels = useLabels();
   const areaRef = useRef<HTMLDivElement>(null);
   const area = useAreaSize(areaRef);
 
@@ -106,6 +116,9 @@ export function Canvas({
 
       switch (message.type) {
         case "ready": {
+          // Documento novo no quadro: a contagem do anterior não vale mais, e o
+          // destaque dele manda a sua depois da primeira medida.
+          onHighlightCounts(undefined);
           if (message.url === shownRef.current) return;
           if (message.url === loadedRef.current) {
             // O quadro montou no endereço pedido, mas o estado mudou enquanto
@@ -131,13 +144,16 @@ export function Canvas({
         case "shortcut":
           onShortcut(message.key);
           return;
+        case "highlight":
+          onHighlightCounts(message.counts ?? undefined);
+          return;
         default:
           return;
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [frameRef, onFrameNavigate, onShortcut, origin]);
+  }, [frameRef, onFrameNavigate, onHighlightCounts, onShortcut, origin]);
 
   const fixed = Boolean(viewport.width);
   const gutter = fixed ? GUTTER : 0;
@@ -155,24 +171,29 @@ export function Canvas({
   const height = viewport.height ?? availableHeight / scale;
 
   return (
-    <div className="ds-canvas" ref={areaRef} data-fit={fixed ? undefined : "true"}>
-      <div
-        className="ds-canvas__box"
-        style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}
-      >
-        <iframe
-          ref={frameRef}
-          {...{ [FRAME_ATTRIBUTE]: "" }}
-          className="ds-frame"
-          src={initialSrc}
-          title={title}
-          style={{
-            width: Math.floor(width),
-            height: Math.floor(height),
-            transform: scale === 1 ? undefined : `scale(${scale})`,
-            pointerEvents: resizing ? "none" : undefined,
-          }}
-        />
+    <div className="ds-canvas ds-scroll" ref={areaRef} data-fit={fixed ? undefined : "true"}>
+      <div className="ds-canvas__stage">
+        {fixed && (
+          <p className="ds-canvas__size">{labels.shell.frameSize(Math.floor(width), Math.floor(height))}</p>
+        )}
+        <div
+          className="ds-canvas__box"
+          style={{ width: Math.floor(width * scale), height: Math.floor(height * scale) }}
+        >
+          <iframe
+            ref={frameRef}
+            {...{ [FRAME_ATTRIBUTE]: "" }}
+            className="ds-frame"
+            src={initialSrc}
+            title={title}
+            style={{
+              width: Math.floor(width),
+              height: Math.floor(height),
+              transform: scale === 1 ? undefined : `scale(${scale})`,
+              pointerEvents: resizing ? "none" : undefined,
+            }}
+          />
+        </div>
       </div>
     </div>
   );

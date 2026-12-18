@@ -137,6 +137,28 @@ describe("validação de postMessage", () => {
     ).toBeUndefined();
   });
 
+  it("aceita a contagem do destaque, ou a falta dela, e só com inteiros coerentes", () => {
+    const accept = (counts: unknown) =>
+      acceptFrameMessage({ origin: expected.origin, source, data: { ds: 1, type: "highlight", counts } }, expected);
+    expect(accept({ total: 5, outside: 3 })).toEqual({ ds: 1, type: "highlight", counts: { total: 5, outside: 3 } });
+    expect(accept({ total: 0, outside: 0 })).toBeDefined();
+    // Destaque desligado dentro do quadro: não há contagem.
+    expect(accept(null)).toBeDefined();
+    for (const counts of [
+      undefined,
+      3,
+      {},
+      { total: 5 },
+      { total: -1, outside: 0 },
+      { total: 5, outside: 1.5 },
+      { total: "5", outside: 0 },
+      // Não dá para ter mais fora da vista do que o total.
+      { total: 2, outside: 3 },
+    ]) {
+      expect(accept(counts)).toBeUndefined();
+    }
+  });
+
   it("recusa mensagem fora do protocolo", () => {
     for (const data of [
       null,

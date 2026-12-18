@@ -10,6 +10,8 @@ cabe a quem mantém o motor (ver "Os três critérios")
 **Estende:** a [0013](0013-fluxos-e-controles-por-componente.md) ao catálogo, que
 ela deixou de fora ("os previews do catálogo de componentes não mudam nesta
 versão")
+**Estendida por:** a [0021](0021-grupos-de-controles-no-componente.md), que
+agrupa os controles do componente e deixa um grupo fora do botão do item 8
 
 ## Contexto
 
@@ -63,7 +65,8 @@ Na 0.15.0 (compatível — tudo é opcional):
    tem escopo local, e nada de `ScenarioContext` no preview.
 6. **Com um componente aberto, o cartão Contexto aparece só com tema e idioma,**
    quando o produto declara mais de um modo ou mais de um idioma. Persona, rede
-   e fonte de dados são da situação de uma tela e ficam de fora.
+   e fonte de dados são da situação de uma tela e ficam de fora. No cartão
+   Contexto os selects têm rótulo visível, em componente e em tela.
 
 7. **Todo controle de componente tem também "todos os valores".** Um select
    mostra uma combinação por vez, e quem revisa um componente quer ver a
@@ -73,10 +76,12 @@ Na 0.15.0 (compatível — tudo é opcional):
    valor é uma combinação. Na URL é `c.<id>=*`, valor reservado. O preview
    recebe `freeControls: string[]`, os ids dos controles em "todos";
    `controls` continua completo. Quem desenha a grade é o preview.
-8. **O botão "Ver matriz completa" é o primeiro item do painel** do componente,
-   acima do contexto, das fixtures e dos controles. Põe todos os controles em
-   "todos os valores" e fica desabilitado quando já estão. Não é alternador:
-   sai-se da matriz escolhendo valor nos selects.
+8. **O botão "Ver matriz completa" é a ação da seção do componente**, no
+   cabeçalho dela, ao lado do nome. Põe todos os controles em "todos os
+   valores" e fica desabilitado quando já estão. Não é alternador: sai-se da
+   matriz escolhendo valor nos selects. A primeira versão o punha no topo do
+   painel, acima do contexto; ali ele se lia como ação do painel inteiro, e ele
+   só age sobre os controles do componente, que estão nessa seção.
 9. **Sem nada na URL, o componente abre numa combinação** — o padrão de cada
    controle —, com o botão habilitado. Um controle com `default: "*"` abre em
    "todos os valores". Qual das duas aberturas deve ser a do motor para o
@@ -92,10 +97,21 @@ tela, tem poucos controles, e as opções dizem o que são ("Todas", "Uma",
 propriedades dele — cinco, num botão —, com opções que se repetem entre elas
 ("padrão", "padrão") ou não dizem de qual são ("md", "cheio"). Quem abriu o
 primeiro componente não conseguiu dizer qual select era Forma e qual era
-Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha; as telas
-e o cartão Contexto não mudam. Fica uma diferença visível entre os dois
-painéis, e ela é deliberada: se o mesmo problema aparecer num grupo de tela, a
-resposta é rever a 0013, não esta decisão.
+Estado. O rótulo usa o estilo de rótulo pequeno que o chrome já tinha.
+
+O cartão Contexto mostra os rótulos também, em componente e em tela: cada
+select dele é de uma natureza — persona, rede, tema, idioma, fonte de dados —,
+e o valor sozinho ("Sucesso", o nome de um modo) não diz qual. Quem revisou viu
+um select só com o nome de uma marca e não soube que era o tema.
+
+Os cartões de grupo das telas ficaram de fora na primeira versão, e o mesmo
+problema apareceu neles: um grupo com dois selects mostrava "Todas" e "Todas as
+situações", e não dava para dizer de que era cada um sem abrir a lista. O
+rótulo passa a ser visível em todo select do painel — Contexto, componente e
+grupo de tela —, e a diferença entre os cartões deixa de existir. Isso desfaz,
+só nesse ponto, a escolha da 0.9.2 de esconder o rótulo dos selects das telas;
+o resto dela continua (só selects, sem acordeão, sem contagem, nota só na
+dica). Quem mantém o motor decide se fica assim.
 
 ### Por que não um modo ligado/desligado
 
@@ -174,9 +190,9 @@ com isso à vista.
    já lê `theme=` e já entrega `themeMode` ao preview, e o seletor só existir
    nas telas é incoerência, não conceito novo. Os itens 1 a 5 são contrato novo.
 
-2. **Zero aparência — passa.** O painel usa o cartão, o select e o botão que já
-   existem; a única regra de CSS nova dá largura total ao botão no topo do
-   painel. A grade de combinações é desenhada pelo preview, não pelo motor. O motor não sabe o que é "perigo" nem "grande";
+2. **Zero aparência — passa.** O painel usa a seção, o select e o botão que já
+   existem; a única regra de CSS nova desenha o botão pequeno no cabeçalho da
+   seção. A grade de combinações é desenhada pelo preview, não pelo motor. O motor não sabe o que é "perigo" nem "grande";
    recebe textos e devolve o `value` escolhido. Como cada combinação aparece é
    decisão do preview, que é do produto.
 

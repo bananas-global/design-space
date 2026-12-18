@@ -25,6 +25,7 @@ import {
   mergeChromeParams,
   standaloneFrameUrl,
   type FrameShortcut,
+  type HighlightCounts,
 } from "../frame/index.js";
 import { Topbar } from "./Topbar.js";
 import { Sidebar } from "./Sidebar.js";
@@ -32,6 +33,8 @@ import { Panel } from "./Panel.js";
 import { Canvas } from "./Canvas.js";
 import { FrameView } from "./FrameView.js";
 import { LabelsContext, resolveLabels, useLabels } from "./labels.js";
+import { tip, useTips } from "./Tip.js";
+import { LEFT, RIGHT, TOPBAR_MIN, fitSides, useWindowWidth } from "./layout.js";
 import {
   STORAGE_KEYS,
   storedTheme,
@@ -62,10 +65,6 @@ export function DesignSpace({ product }: DesignSpaceProps) {
   );
 }
 
-/** Larguras das laterais: padrão, mínimo e máximo, em px. */
-const LEFT = { initial: 290, min: 200, max: 480 } as const;
-const RIGHT = { initial: 320, min: 260, max: 560 } as const;
-
 function Chrome({ product, registry }: { product: ProductDefinition; registry: Registry }) {
   const labels = useLabels();
   const deploy = useMemo(() => getDeployContext(product.deploy), [product.deploy]);
@@ -92,6 +91,41 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     RIGHT.max,
   );
   const [resizing, setResizing] = useState(false);
+
+  // Janela estreita: as laterais encolhem e, sem caber, saem do fluxo e abrem
+  // por cima do centro, uma por vez (ver `layout.ts`).
+  const windowWidth = useWindowWidth();
+  const sides = fitSides(windowWidth, leftWidth, rightWidth);
+  const [openSide, setOpenSide] = useState<"left" | "right">();
+  const leftOpen = sides.floatLeft && openSide === "left";
+  const rightOpen = sides.floatRight && openSide === "right";
+  const navToggleRef = useRef<HTMLButtonElement>(null);
+  const panelToggleRef = useRef<HTMLButtonElement>(null);
+  const openSideRef = useRef(openSide);
+  openSideRef.current = openSide;
+  const closeSide = useCallback(() => {
+    const side = openSideRef.current;
+    if (!side) return;
+    // O foco que estava dentro da lateral volta para o botão que a abriu.
+    const inside = document.activeElement?.closest(".ds-sidebar, .ds-panel");
+    setOpenSide(undefined);
+    if (inside) (side === "left" ? navToggleRef : panelToggleRef).current?.focus();
+  }, []);
+  const anySideOpen = leftOpen || rightOpen;
+  // A lateral que voltou a caber não fica marcada como aberta para a próxima vez.
+  const stale = (openSide === "left" && !sides.floatLeft) || (openSide === "right" && !sides.floatRight);
+  useEffect(() => {
+    if (stale) setOpenSide(undefined);
+  }, [stale]);
+  useEffect(() => {
+    if (!anySideOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Esc que limpou uma busca já foi usado.
+      if (event.key === "Escape" && !event.defaultPrevented) closeSide();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [anySideOpen, closeSide]);
 
   const handoff = controls.handoff;
   const component = registry.component(controls.component);
@@ -163,6 +197,14 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     () => setControls({ chrome: !controls.chrome }),
     [controls.chrome, setControls],
   );
+  // O que o destaque achou no quadro. Desligado, a contagem anterior não vale
+  // para a próxima vez: o quadro manda outra depois de medir.
+  const [highlightCounts, setHighlightCounts] = useState<HighlightCounts>();
+  const highlightOn = Boolean(controls.highlight);
+  useEffect(() => {
+    if (!highlightOn) setHighlightCounts(undefined);
+  }, [highlightOn]);
+
   const onShortcut = useCallback(
     (key: FrameShortcut) => {
       if (key === "C") {
@@ -226,6 +268,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   const panelTab: PanelTab = controls.panelTab ?? "variations";
   const zoom = controls.zoom ?? 100;
   const [effectiveZoom, setEffectiveZoom] = useState(zoom);
+  const tips = useTips();
 
   return (
     <div
@@ -234,6 +277,8 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       data-chrome={controls.chrome ? "visible" : "hidden"}
       data-resizing={resizing ? "true" : undefined}
       data-viewport={viewport.id}
+      data-narrow={windowWidth < TOPBAR_MIN ? "true" : undefined}
+      {...tips.handlers}
     >
       {controls.chrome && (
         <Topbar
@@ -244,6 +289,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           zoom={effectiveZoom}
           rotated={Boolean(controls.rotated)}
           highlight={Boolean(controls.highlight)}
+          highlightCounts={controls.highlight ? highlightCounts : undefined}
           theme={theme}
           issues={issues}
           linkUrl={linkUrl}
@@ -254,6 +300,26 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           onCleanReview={toggleChrome}
           onOpenFrame={openFrame}
           onToggleTheme={toggleTheme}
+          navToggle={
+            sides.floatLeft
+              ? {
+                  open: leftOpen,
+                  label: labels.sidebar.region,
+                  buttonRef: navToggleRef,
+                  onToggle: () => (leftOpen ? closeSide() : setOpenSide("left")),
+                }
+              : undefined
+          }
+          panelToggle={
+            sides.floatRight
+              ? {
+                  open: rightOpen,
+                  label: labels.panel.region,
+                  buttonRef: panelToggleRef,
+                  onToggle: () => (rightOpen ? closeSide() : setOpenSide("right")),
+                }
+              : undefined
+          }
         />
       )}
 
@@ -264,9 +330,19 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             handoff={handoff}
             activeScreen={screen?.id}
             activeComponent={component?.id}
-            onOpenScreen={(id) => openScreen(id)}
-            onOpenComponent={(id) => openComponent(id)}
-            width={leftWidth}
+            onOpenScreen={(id) => {
+              openScreen(id);
+              // Aberta por cima do centro, a navegação sai depois da escolha.
+              if (leftOpen) closeSide();
+            }}
+            onOpenComponent={(id) => {
+              openComponent(id);
+              if (leftOpen) closeSide();
+            }}
+            floating={sides.floatLeft}
+            open={leftOpen}
+            onReveal={sides.floatLeft ? () => setOpenSide("left") : undefined}
+            width={sides.left}
             onResize={setLeftWidth}
             onResizeStart={() => setResizing(true)}
             onResizeEnd={() => setResizing(false)}
@@ -289,9 +365,12 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               resizing={resizing}
               onFrameNavigate={onFrameNavigate}
               onShortcut={onShortcut}
+              onHighlightCounts={setHighlightCounts}
               frameRef={frameRef}
             />
           )}
+          {/* O véu cobre só o centro: a lateral que continua no fluxo segue em uso. */}
+          {anySideOpen && <div className="ds-scrim" aria-hidden="true" onClick={closeSide} />}
         </main>
 
         {controls.chrome && (
@@ -308,7 +387,10 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             onOpenComponent={(id) => openComponent(id)}
             onOpenScreen={(id) => openScreen(id)}
             onChange={change}
-            width={rightWidth}
+            floating={sides.floatRight}
+            open={rightOpen}
+            onReveal={sides.floatRight ? () => setOpenSide("right") : undefined}
+            width={sides.right}
             onResize={setRightWidth}
             onResizeStart={() => setResizing(true)}
             onResizeEnd={() => setResizing(false)}
@@ -323,13 +405,13 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
         <button
           type="button"
           className="ds-restore"
-          aria-label={labels.shell.restoreChrome}
-          title={labels.shell.restoreChrome}
+          {...tip(labels.shell.restoreChrome)}
           onClick={toggleChrome}
         >
           <span className="ds-restore__dot" aria-hidden="true" />
         </button>
       )}
+      {tips.element}
     </div>
   );
 }

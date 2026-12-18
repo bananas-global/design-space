@@ -5,18 +5,22 @@
  * (persona, rede, tema, idioma, fonte de dados), depois um bloco por grupo de
  * controles da tela e, por último, os cenários como atalhos para combinações.
  * Com um componente do catálogo aberto, o contexto é só tema e idioma, e o bloco
- * dele traz as fixtures e um select por controle. Informações responde "o que eu
+ * dele traz as fixtures e um select por controle; se o componente agrupa
+ * controles, cada grupo é um bloco próprio, embaixo. Informações responde "o que eu
  * preciso saber para implementar?" — rota, intenção, comportamento esperado,
  * regras e de onde vem cada componente no sistema real, com o texto pronto para
  * o PR.
  */
 
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import {
   componentControlInitial,
   componentControlsOf,
+  componentMatrixControlsOf,
   controlDefault,
+  isComponentControlGroup,
+  groupTagsOf,
   normalizeSearch,
   scenarioMatchesControls,
   type ComponentFixtureResolution,
@@ -32,9 +36,12 @@ import {
   type PanelTab,
   type Scenario,
 } from "../types/index.js";
-import { Icon } from "./icons.js";
+import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
+import { SearchField } from "./SearchField.js";
+import { onTabListKeyDown } from "./tabs.js";
+import { TIP_ATTRIBUTE, tip } from "./Tip.js";
 
 export type PanelProps = {
   registry: Registry;
@@ -51,6 +58,12 @@ export type PanelProps = {
   /** Abre uma tela sem cenário, no `href` dela (com os exemplos de `route.params`). */
   onOpenScreen?: (screenId: string) => void;
   onChange: (patch: Partial<ControlsState>) => void;
+  /** Fora do fluxo, por cima do centro: janela estreita. */
+  floating?: boolean;
+  /** Só vale com `floating`: o painel está à vista. */
+  open?: boolean;
+  /** Pede para aparecer: o atalho do filtro com o painel fechado. */
+  onReveal?: () => void;
   width: number;
   onResize: (width: number) => void;
   onResizeStart: () => void;
@@ -58,11 +71,13 @@ export type PanelProps = {
 };
 
 export function Panel(props: PanelProps) {
-  const { tab, onTab, width, onResize, onResizeStart, onResizeEnd } = props;
+  const { tab, onTab, width, onResize, onResizeStart, onResizeEnd, floating = false, open = true, onReveal } = props;
   const labels = useLabels().panel;
   const [query, setQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const bodyId = `${id}-body`;
   const [empty, setEmpty] = useState(false);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const onToggle = (id: string) =>
@@ -74,16 +89,26 @@ export function Panel(props: PanelProps) {
     });
   const filtering = query.trim().length > 0;
 
+  const onRevealRef = useRef(onReveal);
+  onRevealRef.current = onReveal;
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isFilterShortcut(event)) return;
       event.preventDefault();
+      // Fechado, primeiro aparece; o foco vai para o filtro quando ele abre.
+      onRevealRef.current?.();
       searchRef.current?.focus();
       searchRef.current?.select();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  // Ao abrir por cima do centro, o foco entra no painel, pelo filtro.
+  useEffect(() => {
+    if (floating && open) searchRef.current?.focus();
+  }, [floating, open]);
 
   // O filtro age sobre o que já está renderizado: cada linha filtrável some se
   // o texto dela não casa, e uma seção some quando todas as linhas somem.
@@ -92,7 +117,13 @@ export function Panel(props: PanelProps) {
   });
 
   return (
-    <aside className="ds-panel" aria-label={labels.region} style={{ width }}>
+    <aside
+      className="ds-panel"
+      aria-label={labels.region}
+      style={{ width }}
+      data-floating={floating ? "true" : undefined}
+      hidden={floating && !open}
+    >
       <Resizer
         side="right"
         label={labels.resize}
@@ -101,47 +132,52 @@ export function Panel(props: PanelProps) {
         onStart={onResizeStart}
         onEnd={onResizeEnd}
       />
-      <div className="ds-search">
-        <Icon name="search" size={14} />
-        <input
-          ref={searchRef}
-          className="ds-input ds-search__input"
-          type="search"
-          value={query}
-          placeholder={labels.searchPlaceholder}
-          aria-label={labels.searchLabel}
-          onChange={(event) => setQuery(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setQuery("");
-          }}
-        />
-        <kbd className="ds-kbd" aria-hidden="true">
-          {labels.searchShortcut}
-        </kbd>
-      </div>
-      <div className="ds-tabs" role="tablist" aria-label={labels.tabs}>
+      <SearchField
+        inputRef={searchRef}
+        value={query}
+        onChange={setQuery}
+        placeholder={labels.searchPlaceholder}
+        label={labels.searchLabel}
+        shortcut={labels.searchShortcut}
+        clearLabel={labels.searchClear}
+      />
+      <div className="ds-tabs" role="tablist" aria-label={labels.tabs} onKeyDown={onTabListKeyDown}>
         <button
           type="button"
           role="tab"
+          id={`${id}-variations`}
           className="ds-tab"
           aria-selected={tab === "variations"}
+          aria-controls={bodyId}
           tabIndex={tab === "variations" ? 0 : -1}
+          {...{ [TIP_ATTRIBUTE]: tab === "variations" ? undefined : labels.variationsTab }}
           onClick={() => onTab("variations")}
         >
-          {labels.variationsTab}
+          <Icon name="variations" />
+          <span className="ds-tab__label">{labels.variationsTab}</span>
         </button>
         <button
           type="button"
           role="tab"
+          id={`${id}-info`}
           className="ds-tab"
           aria-selected={tab === "info"}
+          aria-controls={bodyId}
           tabIndex={tab === "info" ? 0 : -1}
+          {...{ [TIP_ATTRIBUTE]: tab === "info" ? undefined : labels.infoTab }}
           onClick={() => onTab("info")}
         >
-          {labels.infoTab}
+          <Icon name="info" />
+          <span className="ds-tab__label">{labels.infoTab}</span>
         </button>
       </div>
-      <div className="ds-panel__body" role="tabpanel" ref={bodyRef}>
+      <div
+        className="ds-panel__body ds-scroll"
+        role="tabpanel"
+        id={bodyId}
+        aria-labelledby={`${id}-${tab}`}
+        ref={bodyRef}
+      >
         {tab === "variations" ? (
           <Variations {...props} collapsed={collapsed} onToggle={onToggle} filtering={filtering} />
         ) : (
@@ -211,67 +247,83 @@ function Variations({
     // Todo controle de componente tem, além das opções dele, "todos os
     // valores". O que o preview mostra sai só dos selects: tudo em "todos" é a
     // matriz completa, alguns fixados é a matriz filtrada, todos fixados é uma
-    // combinação só. O botão do topo põe todos em "todos" e fica desabilitado
-    // quando já estão.
+    // combinação só.
     const componentValues = Object.fromEntries(
       own.map((control) => [
         control.id,
         controls.componentControls?.[control.id] ?? componentControlInitial(control),
       ]),
     );
-    const fullMatrix = own.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
+    // A ação da seção do componente solta os controles da matriz — os de fora
+    // de grupo e os de grupo sem `matrix: false` — e fica desabilitada quando
+    // eles já estão soltos. Os de um grupo fora da matriz ficam onde estão, e
+    // ela não olha para eles.
+    const inMatrix = componentMatrixControlsOf(component);
+    const fullMatrix = inMatrix.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
+    // Um controle é um select, na seção do componente ou na de um grupo.
+    const field = (control: Control) => (
+      <Select
+        key={control.id}
+        label={control.label}
+        hint={control.description}
+        value={componentValues[control.id]!}
+        options={[{ value: ANY_CONTROL_VALUE, label: p.matrixAny }, ...(control.options ?? [])]}
+        onChange={(value) => onChange({ componentControls: { ...componentValues, [control.id]: value } })}
+      />
+    );
+    // Fora de grupo, o controle fica na seção do componente, com as fixtures.
+    // Cada grupo é uma seção própria, embaixo, na ordem declarada.
+    const items = Array.isArray(component.controls) ? component.controls : [];
+    const loose = items.filter((item): item is Control => Boolean(item) && !isComponentControlGroup(item));
+    const groups = items.filter(isComponentControlGroup).filter((group) => group.controls.length > 0);
     return (
       <div className="ds-vcards">
-        {own.length > 0 && (
-          <div data-ds-filter>
-            <button
-              type="button"
-              className="ds-btn ds-vcards__action"
-              disabled={fullMatrix}
-              onClick={() =>
-                onChange({
-                  componentControls: Object.fromEntries(
-                    own.map((control) => [control.id, ANY_CONTROL_VALUE]),
-                  ),
-                })
-              }
-            >
-              {p.matrix}
-            </button>
-          </div>
-        )}
         {componentFixture.didFallback && componentFixture.requestedId && current && (
           <p className="ds-notice">{p.fixtureFallback(componentFixture.requestedId, current.id)}</p>
         )}
         {hasContext && <Card title={p.context}>{appearance}</Card>}
         {hasVariations ? (
-          <Card title={component.name} hint={current?.description}>
-            {fixtures.length > 0 && (
-              <Select
-                visibleLabel
-                label={p.componentVariations}
-                value={current?.id ?? ""}
-                options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
-                onChange={(value) => onChange({ fixture: value })}
-              />
-            )}
-            {own.map((control) => (
-              <Select
-                key={control.id}
-                visibleLabel
-                label={control.label}
-                hint={control.description}
-                value={componentValues[control.id]!}
-                options={[
-                  { value: ANY_CONTROL_VALUE, label: p.matrixAny },
-                  ...(control.options ?? []),
-                ]}
-                onChange={(value) =>
-                  onChange({ componentControls: { ...componentValues, [control.id]: value } })
-                }
-              />
+          <>
+            <Card
+              title={component.name}
+              hint={current?.description}
+              action={
+                inMatrix.length > 0
+                  ? {
+                      icon: "grid",
+                      label: p.matrix,
+                      disabled: fullMatrix,
+                      onClick: () =>
+                        onChange({
+                          componentControls: {
+                            ...componentValues,
+                            ...Object.fromEntries(inMatrix.map((control) => [control.id, ANY_CONTROL_VALUE])),
+                          },
+                        }),
+                    }
+                  : undefined
+              }
+            >
+              {(fixtures.length > 0 || loose.length > 0) && (
+                <>
+                  {fixtures.length > 0 && (
+                    <Select
+                      label={p.componentVariations}
+                      value={current?.id ?? ""}
+                      options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
+                      onChange={(value) => onChange({ fixture: value })}
+                    />
+                  )}
+                  {loose.map(field)}
+                </>
+              )}
+            </Card>
+            {groups.map((group) => (
+              <Card key={group.id} title={group.title} hint={group.note}>
+                {group.controls.map(field)}
+              </Card>
             ))}
-          </Card>
+          </>
         ) : (
           <p className="ds-empty">{p.noComponentVariations}</p>
         )}
@@ -369,51 +421,76 @@ function Variations({
 }
 
 /**
- * Cartão do painel Variações: o título numa linha só, uma seta discreta para o
- * componente no catálogo e, embaixo, os selects. A nota do grupo fica no
- * `title` do cabeçalho — contexto sob demanda, sem ocupar o painel.
+ * Seção do painel Variações (a classe ainda se chama cartão): o título numa
+ * linha só e, embaixo, os selects. Sem moldura — a caixa aqui é o select. No
+ * cabeçalho, à direita, cabem uma ação em texto, que age sobre os campos da
+ * seção, e uma seta discreta para o componente no catálogo. A nota do grupo
+ * fica no `title` do título — contexto sob demanda, sem ocupar o painel. Fica
+ * no título, e não no cabeçalho inteiro, para não aparecer junto com a dica
+ * dos botões ao lado. Sem campo nenhum, a seção é só o cabeçalho: é o caso do
+ * componente que pôs todos os controles em grupos e não tem fixture.
  */
 function Card({
   title,
   hint,
   link,
+  action,
   children,
 }: {
   title: string;
   hint?: string;
   link?: { label: string; onOpen: () => void };
-  children: ReactNode;
+  action?: { icon?: IconName; label: string; disabled?: boolean; onClick: () => void };
+  /** Sem filhos, a seção é só o cabeçalho. */
+  children?: ReactNode;
 }) {
   return (
     <section className="ds-vcard" data-ds-filter-group>
-      <header className="ds-vcard__head" title={hint ? `${title} — ${hint}` : title}>
-        <h3 className="ds-vcard__title ds-section__title" data-ds-filter-title>
+      <header className="ds-vcard__head">
+        <h3
+          className="ds-vcard__title ds-section__title"
+          data-ds-filter-title
+          title={hint ? `${title} — ${hint}` : title}
+        >
           {title}
         </h3>
+        {action && (
+          <button
+            type="button"
+            className="ds-btn ds-vcard__action"
+            data-ds-filter
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
+            {action.icon && <Icon name={action.icon} size={14} />}
+            {action.label}
+          </button>
+        )}
         {link && (
           <button
             type="button"
             className="ds-btn ds-btn--icon ds-vcard__link"
-            aria-label={link.label}
-            title={link.label}
+            {...tip(link.label)}
             onClick={link.onOpen}
           >
             <Icon name="arrow-up-right" size={14} />
           </button>
         )}
       </header>
-      <div className="ds-vcard__body">{children}</div>
+      {children ? <div className="ds-vcard__body">{children}</div> : null}
     </section>
   );
 }
 
 /**
- * Todo controle é um select. Nas telas ele não tem rótulo visível: o cartão é
- * de um componente da tela e as opções dizem o que são; o rótulo fica para o
- * leitor de tela, para a dica e para o filtro do painel. No cartão de um
- * componente do catálogo os selects são as propriedades dele, uma embaixo da
- * outra, e opções como "padrão" ou "md" não dizem de qual: ali o rótulo é
- * visível (`visibleLabel`), sobre o select.
+ * Todo controle é um select, com o rótulo visível em cima dele: no Contexto, no
+ * cartão de um componente do catálogo e nos cartões de grupo de uma tela. O
+ * valor sozinho não diz de que é — "Sucesso", "md", "Todas" —, e dois selects
+ * de um mesmo grupo podem ter opções parecidas. O rótulo também é o nome do
+ * select para o leitor de tela, entra na dica com a `description` e é
+ * alcançado pelo filtro do painel.
+ *
+ * A seta é o chevron do chrome, por cima do select sem a seta do navegador.
  */
 function Select({
   label,
@@ -421,29 +498,26 @@ function Select({
   value,
   options,
   onChange,
-  visibleLabel = false,
 }: {
   label: string;
   hint?: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
-  visibleLabel?: boolean;
 }) {
   return (
-    <label
-      className={visibleLabel ? "ds-vcard__field ds-vcard__field--labeled" : "ds-vcard__field"}
-      data-ds-filter
-      title={hint ? `${label} — ${hint}` : label}
-    >
-      <span className={visibleLabel ? "ds-field__label" : "ds-visually-hidden"}>{label}</span>
-      <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
+    <label className="ds-vcard__field" data-ds-filter title={hint ? `${label} — ${hint}` : label}>
+      <span className="ds-field__label">{label}</span>
+      <span className="ds-select-wrap">
+        <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <Icon name="chevron" size={14} />
+      </span>
     </label>
   );
 }
@@ -476,6 +550,7 @@ function Info({
   if (component) {
     const usages = registry.usagesOf(component.id, { handoff: controls.handoff });
     const own = componentControlsOf(component);
+    const groupTags = groupTagsOf(component);
     return (
       <div className="ds-info">
         <Section title={i.component}>
@@ -483,7 +558,18 @@ function Info({
           <Definition term={i.id}>
             <code>{component.id}</code>
           </Definition>
-          {component.group && <Definition term={i.group}>{component.group}</Definition>}
+          {(component.group || groupTags.length > 0) && (
+            <Definition term={i.group}>
+              <span className="ds-tagged">
+                {component.group}
+                {groupTags.map((tag) => (
+                  <span key={tag} className="ds-tag">
+                    {tag}
+                  </span>
+                ))}
+              </span>
+            </Definition>
+          )}
           {component.description && <Definition term={i.description}>{component.description}</Definition>}
           {component.source && (
             <Definition term={i.source}>

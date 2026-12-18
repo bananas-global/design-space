@@ -18,25 +18,38 @@
  * dois. Se a árvore não estiver disponível ou mudar de forma, fica só a
  * marcação manual, com um aviso no console.
  *
+ * Com o ponteiro sobre um contorno, uma dica lista as propriedades com que
+ * aquela instância foi renderizada (`../fiber/props.ts`). Vale o contorno mais
+ * de dentro sob o ponteiro; a marcação manual não tem instância e fica sem
+ * dica. O ponteiro é lido no documento, sem tirar o clique do produto.
+ *
+ * O chrome recebe a contagem — quantos contornos há e quantos não têm nenhum
+ * pedaço dentro da janela do quadro, como o fim de uma tabela que rola — e a
+ * mostra no botão do destaque. Sem ela, ligar o destaque numa tela em que nada
+ * foi achado, ou em que tudo ficou fora da vista, não mostra nada.
+ *
  * Nada aqui toca nos elementos do produto. Os contornos são uma camada fixa por
  * cima da UI, sem receber ponteiro, montada no `body` do quadro: um `transform`
  * no wrapper do produto não desloca a camada. Vale o mesmo preto e branco do
  * chrome — traço escuro com halo claro, legível sobre qualquer fundo.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Registry } from "../registry/index.js";
-import { COMPONENT_ATTRIBUTE } from "../frame/index.js";
+import { COMPONENT_ATTRIBUTE, postFrameMessage, type HighlightCounts } from "../frame/index.js";
 import { installDevtoolsHook, subscribeCommits } from "../fiber/hook.js";
 import { indexImplementations, type CataloguedNode, type ImplementationIndex } from "../fiber/tree.js";
 import { readCatalogued } from "../fiber/read.js";
+import { pinnedProps, type PinnedProp } from "../fiber/props.js";
 import { useLabels } from "./labels.js";
 
 type Box = {
   key: string;
   /** Ids do catálogo, o de fora antes do de dentro; a marcação manual por último. */
   ids: string[];
+  /** Propriedades por id, só de quem veio da árvore do React. */
+  props: Record<string, PinnedProp[]>;
   top: number;
   left: number;
   width: number;
@@ -53,7 +66,7 @@ export function measureComponents(doc: Document, index: ImplementationIndex = ne
 
   // Mesmo conjunto de nós, um contorno só.
   const numbers = new Map<Element, number>();
-  const byNodes = new Map<string, { ids: string[]; elements: Element[] }>();
+  const byNodes = new Map<string, { ids: string[]; elements: Element[]; props: Record<string, PinnedProp[]> }>();
   for (const target of targets) {
     const elements = target.elements.filter((element) => element.isConnected && !element.closest(".ds-highlight"));
     if (elements.length === 0) continue;
@@ -63,13 +76,16 @@ export function measureComponents(doc: Document, index: ImplementationIndex = ne
         return numbers.get(element);
       })
       .join(",");
-    const entry = byNodes.get(key) ?? { ids: [], elements };
-    for (const id of target.ids) if (!entry.ids.includes(id)) entry.ids.push(id);
+    const entry = byNodes.get(key) ?? { ids: [], elements, props: {} };
+    for (const id of target.ids) {
+      if (!entry.ids.includes(id)) entry.ids.push(id);
+      if ("props" in target) entry.props[id] ??= pinnedProps(target.props);
+    }
     byNodes.set(key, entry);
   }
 
   const boxes: Box[] = [];
-  for (const [key, { ids, elements }] of byNodes) {
+  for (const [key, { ids, elements, props }] of byNodes) {
     let top = Infinity;
     let left = Infinity;
     let right = -Infinity;
@@ -83,9 +99,30 @@ export function measureComponents(doc: Document, index: ImplementationIndex = ne
       bottom = Math.max(bottom, rect.bottom);
     }
     if (top === Infinity) continue;
-    boxes.push({ key, ids, top, left, width: right - left, height: bottom - top });
+    boxes.push({ key, ids, props, top, left, width: right - left, height: bottom - top });
   }
   return boxes;
+}
+
+/**
+ * O contorno com propriedades para mostrar sob um ponto: o de menor área, que
+ * é o mais de dentro; no empate, o que veio depois na árvore.
+ */
+export function boxAt(boxes: readonly Box[], x: number, y: number): Box | undefined {
+  let found: Box | undefined;
+  for (const box of boxes) {
+    if (Object.keys(box.props).length === 0) continue;
+    if (x < box.left || x > box.left + box.width || y < box.top || y > box.top + box.height) continue;
+    if (!found || box.width * box.height <= found.width * found.height) found = box;
+  }
+  return found;
+}
+
+/** Quantos contornos não têm nenhum pedaço dentro de uma janela `width` × `height`. */
+export function countOutside(boxes: readonly Box[], width: number, height: number): number {
+  return boxes.filter(
+    (box) => box.left >= width || box.top >= height || box.left + box.width <= 0 || box.top + box.height <= 0,
+  ).length;
 }
 
 function sameBoxes(a: Box[], b: Box[]): boolean {
@@ -99,7 +136,8 @@ function sameBoxes(a: Box[], b: Box[]): boolean {
         box.left === other.left &&
         box.width === other.width &&
         box.height === other.height &&
-        box.ids.join("\n") === other.ids.join("\n")
+        box.ids.join("\n") === other.ids.join("\n") &&
+        JSON.stringify(box.props) === JSON.stringify(other.props)
       );
     })
   );
@@ -107,6 +145,9 @@ function sameBoxes(a: Box[], b: Box[]): boolean {
 
 /** Altura do rótulo, em px; igual à de `.ds-highlight__label`. */
 const LABEL_HEIGHT = 16;
+/** Distância da dica ao contorno e à borda da janela, em px. */
+const TIP_GAP = 6;
+const TIP_MARGIN = 8;
 
 export function Highlight({ registry }: { registry: Registry }) {
   const labels = useLabels();
@@ -114,6 +155,12 @@ export function Highlight({ registry }: { registry: Registry }) {
   // A primeira medida espera o efeito: no render inicial do quadro, a raiz do
   // React ainda não fez o commit que a registra no gancho.
   const [boxes, setBoxes] = useState<Box[]>([]);
+  const [hoverKey, setHoverKey] = useState<string>();
+  const measured = useRef<Box[]>([]);
+  const pointer = useRef<{ x: number; y: number } | undefined>(undefined);
+  const tipRef = useRef<HTMLDivElement>(null);
+  /** A última contagem que o chrome recebeu; `null` é "sem destaque". */
+  const reported = useRef<HighlightCounts | null>(null);
 
   // Remede no próximo quadro de animação a cada coisa que pode mover um
   // componente: commit do React, rolagem em qualquer contêiner, janela
@@ -123,6 +170,16 @@ export function Highlight({ registry }: { registry: Registry }) {
     // encadear no DevTools real, se houver.
     installDevtoolsHook(window);
     let frame = 0;
+    // Só quando muda, e só com um pai para ouvir: aberto sozinho numa janela, o
+    // quadro não tem botão de destaque a quem avisar.
+    const report = (counts: HighlightCounts | null) => {
+      const last = reported.current;
+      if (last === counts || (last && counts && last.total === counts.total && last.outside === counts.outside)) return;
+      reported.current = counts;
+      if (window.parent !== window) {
+        postFrameMessage(window.parent, { ds: 1, type: "highlight", counts }, window.location.origin);
+      }
+    };
     const schedule = () => {
       if (frame) return;
       frame = window.requestAnimationFrame(() => {
@@ -131,7 +188,21 @@ export function Highlight({ registry }: { registry: Registry }) {
         // O próprio `setBoxes` faz commit; sem esta checagem, cada commit
         // agendaria outra medida.
         setBoxes((previous) => (sameBoxes(previous, next) ? previous : next));
+        // A rolagem move os contornos sem mover o ponteiro: o que está sob ele muda.
+        measured.current = next;
+        setHoverKey(pointer.current && boxAt(next, pointer.current.x, pointer.current.y)?.key);
+        report({ total: next.length, outside: countOutside(next, window.innerWidth, window.innerHeight) });
       });
+    };
+    // O ponteiro é lido no documento: a camada não o recebe, e o produto segue
+    // clicável. `pointerdown` cobre o toque, que não tem ponteiro parado.
+    const track = (event: MouseEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY };
+      setHoverKey(boxAt(measured.current, event.clientX, event.clientY)?.key);
+    };
+    const leave = () => {
+      pointer.current = undefined;
+      setHoverKey(undefined);
     };
     // A própria camada muda a cada medida; reagir a ela seria remedir à toa.
     const observer = new MutationObserver((records) => {
@@ -146,6 +217,9 @@ export function Highlight({ registry }: { registry: Registry }) {
     window.addEventListener("resize", schedule);
     document.addEventListener("transitionend", schedule, true);
     document.addEventListener("animationend", schedule, true);
+    document.addEventListener("pointermove", track, { capture: true, passive: true });
+    document.addEventListener("pointerdown", track, { capture: true, passive: true });
+    document.documentElement.addEventListener("pointerleave", leave);
     const unsubscribe = subscribeCommits(schedule, window);
     schedule();
     return () => {
@@ -155,9 +229,33 @@ export function Highlight({ registry }: { registry: Registry }) {
       window.removeEventListener("resize", schedule);
       document.removeEventListener("transitionend", schedule, true);
       document.removeEventListener("animationend", schedule, true);
+      document.removeEventListener("pointermove", track, true);
+      document.removeEventListener("pointerdown", track, true);
+      document.documentElement.removeEventListener("pointerleave", leave);
       unsubscribe();
+      report(null);
     };
   }, [index]);
+
+  const hovered = boxes.find((box) => box.key === hoverKey);
+
+  // Abaixo do contorno, alinhada à esquerda dele e presa à janela; sem espaço
+  // embaixo vai para cima, depois do rótulo, e num contorno mais alto que a
+  // janela fica no pé dela. Sem estado: a posição não é motivo para outro commit.
+  useLayoutEffect(() => {
+    const tip = tipRef.current;
+    if (!tip || !hovered) return;
+    const { width, height } = tip.getBoundingClientRect();
+    const floor = window.innerHeight - TIP_MARGIN - height;
+    let top = hovered.top + hovered.height + TIP_GAP;
+    if (top > floor) {
+      const above = hovered.top - (hovered.top < LABEL_HEIGHT ? 0 : LABEL_HEIGHT) - TIP_GAP - height;
+      top = above >= TIP_MARGIN ? above : Math.max(TIP_MARGIN, floor);
+    }
+    const left = Math.max(TIP_MARGIN, Math.min(hovered.left, window.innerWidth - TIP_MARGIN - width));
+    tip.style.top = `${top}px`;
+    tip.style.left = `${left}px`;
+  });
 
   return createPortal(
     <div className="ds-highlight" aria-hidden="true">
@@ -171,6 +269,7 @@ export function Highlight({ registry }: { registry: Registry }) {
             // Rótulo acima do contorno, para não cobrir o componente; dentro
             // dele só quando não há espaço no alto da janela.
             data-label={box.top < LABEL_HEIGHT ? "inside" : "above"}
+            data-hover={box === hovered ? "true" : undefined}
             style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
           >
             <span className="ds-highlight__label">
@@ -181,6 +280,30 @@ export function Highlight({ registry }: { registry: Registry }) {
           </div>
         );
       })}
+      {hovered && (
+        <div ref={tipRef} className="ds-highlight__tip">
+          {hovered.ids
+            .filter((id) => hovered.props[id])
+            .map((id) => {
+              const props = hovered.props[id]!;
+              return (
+                <div key={id} className="ds-highlight__tip-group">
+                  <span className="ds-highlight__tip-name">{registry.component(id)?.name ?? id}</span>
+                  {props.length === 0 ? (
+                    <span className="ds-highlight__tip-empty">{labels.highlight.noProps}</span>
+                  ) : (
+                    props.map((prop) => (
+                      <span key={prop.name} className="ds-highlight__tip-row">
+                        <span className="ds-highlight__tip-key">{prop.name}</span>
+                        <span className="ds-highlight__tip-value">{prop.value}</span>
+                      </span>
+                    ))
+                  )}
+                </div>
+              );
+            })}
+        </div>
+      )}
     </div>,
     document.body,
   );

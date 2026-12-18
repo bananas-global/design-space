@@ -42,9 +42,15 @@ export type Labels = {
     zoomValue: (percent: number) => string;
     copyLink: string;
     copied: string;
+    /** Nem o clipboard nem o prompt estavam disponíveis: nada foi copiado. */
+    copyFailed: string;
     copyPrompt: string;
     cleanReview: string;
     highlight: string;
+    /** O mesmo botão, com contornos do destaque fora da área visível do quadro. */
+    highlightOutside: (count: number) => string;
+    /** O mesmo botão, quando o destaque não achou nenhum componente no quadro. */
+    highlightNone: string;
     /** Abre o quadro sozinho, sem o chrome, numa janela própria. */
     openFrame: string;
     lightMode: string;
@@ -58,6 +64,8 @@ export type Labels = {
   highlight: {
     /** Rótulo do contorno quando o id marcado não está no catálogo. */
     notInCatalog: (id: string) => string;
+    /** Na dica do contorno, quando a instância não recebeu nenhuma propriedade. */
+    noProps: string;
   };
   sidebar: {
     region: string;
@@ -67,6 +75,7 @@ export type Labels = {
     searchPlaceholder: string;
     searchLabel: string;
     searchShortcut: string;
+    searchClear: string;
     noMatch: (query: string) => string;
     emptyScreens: string;
     emptyComponents: string;
@@ -79,6 +88,7 @@ export type Labels = {
     searchPlaceholder: string;
     searchLabel: string;
     searchShortcut: string;
+    searchClear: string;
     noMatch: (query: string) => string;
     tabs: string;
     variationsTab: string;
@@ -198,6 +208,8 @@ export type Labels = {
   shell: {
     restoreChrome: string;
     frameTitle: (product: string) => string;
+    /** Largura e altura, em px, que o produto enxerga num viewport de tamanho fixo. */
+    frameSize: (width: number, height: number) => string;
     noRoute: string;
     noRouteHint: string;
     outsideHandoff: string;
@@ -235,9 +247,12 @@ export const DEFAULT_LABELS: Labels = {
     zoomValue: (percent) => `${percent}%`,
     copyLink: "Copiar link",
     copied: "Link copiado",
+    copyFailed: "Não foi possível copiar o link",
     copyPrompt: "Copie o link:",
     cleanReview: "Revisão limpa (Shift+C)",
     highlight: "Destacar componentes",
+    highlightOutside: (count) => `Destacar componentes: ${count} fora da área visível`,
+    highlightNone: "Destacar componentes: nenhum encontrado",
     openFrame: "Abrir em nova janela",
     lightMode: "Tema claro",
     darkMode: "Tema escuro",
@@ -253,6 +268,7 @@ export const DEFAULT_LABELS: Labels = {
 
   highlight: {
     notInCatalog: (id) => `${id} · fora do catálogo`,
+    noProps: "Nenhuma propriedade definida",
   },
 
   sidebar: {
@@ -263,6 +279,7 @@ export const DEFAULT_LABELS: Labels = {
     searchPlaceholder: "Buscar",
     searchLabel: "Buscar telas e componentes",
     searchShortcut: "⌘K",
+    searchClear: "Limpar a busca",
     noMatch: (query) => `Nada encontrado para "${query}".`,
     emptyScreens: "Nenhuma tela neste branch. Telas de feature entram por PR, enquanto estão em desenho.",
     emptyComponents: "O produto ainda não registrou componentes.",
@@ -276,6 +293,7 @@ export const DEFAULT_LABELS: Labels = {
     searchPlaceholder: "Filtrar",
     searchLabel: "Filtrar variações e informações",
     searchShortcut: "⌘F",
+    searchClear: "Limpar o filtro",
     noMatch: (query) => `Nada neste painel para "${query}".`,
     tabs: "Variações e informações",
     variationsTab: "Variações",
@@ -380,6 +398,7 @@ export const DEFAULT_LABELS: Labels = {
   shell: {
     restoreChrome: "Mostrar o chrome (Shift+C)",
     frameTitle: (product) => `Pré-visualização de ${product}`,
+    frameSize: (width, height) => `${width} × ${height}`,
     noRoute: "Nenhuma rota para este endereço",
     noRouteHint: "não casa com nenhuma rota declarada. Escolha uma tela na navegação.",
     outsideHandoff: "Fora do escopo deste handoff",
@@ -418,9 +437,12 @@ export const EN_US_LABELS: Labels = {
     zoomValue: (percent) => `${percent}%`,
     copyLink: "Copy link",
     copied: "Link copied",
+    copyFailed: "Could not copy the link",
     copyPrompt: "Copy the link:",
     cleanReview: "Clean review (Shift+C)",
     highlight: "Highlight components",
+    highlightOutside: (count) => `Highlight components: ${count} outside the visible area`,
+    highlightNone: "Highlight components: none found",
     openFrame: "Open in new window",
     lightMode: "Light theme",
     darkMode: "Dark theme",
@@ -436,6 +458,7 @@ export const EN_US_LABELS: Labels = {
 
   highlight: {
     notInCatalog: (id) => `${id} · not in catalog`,
+    noProps: "No properties set",
   },
 
   sidebar: {
@@ -446,6 +469,7 @@ export const EN_US_LABELS: Labels = {
     searchPlaceholder: "Search",
     searchLabel: "Search screens and components",
     searchShortcut: "⌘K",
+    searchClear: "Clear search",
     noMatch: (query) => `Nothing found for "${query}".`,
     emptyScreens: "No screens on this branch. Feature screens come in through a pull request while they are being designed.",
     emptyComponents: "The product has not registered any components yet.",
@@ -459,6 +483,7 @@ export const EN_US_LABELS: Labels = {
     searchPlaceholder: "Filter",
     searchLabel: "Filter variations and details",
     searchShortcut: "⌘F",
+    searchClear: "Clear filter",
     noMatch: (query) => `Nothing in this panel for "${query}".`,
     tabs: "Variations and information",
     variationsTab: "Variations",
@@ -563,6 +588,7 @@ export const EN_US_LABELS: Labels = {
   shell: {
     restoreChrome: "Show chrome (Shift+C)",
     frameTitle: (product) => `${product} preview`,
+    frameSize: (width, height) => `${width} × ${height}`,
     noRoute: "No route for this address",
     noRouteHint: "does not match any declared route. Choose a screen from the navigation.",
     outsideHandoff: "Outside this handoff scope",

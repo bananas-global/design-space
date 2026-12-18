@@ -49,6 +49,12 @@ export const CHROME_ONLY_PARAMS: readonly string[] = [
  */
 export type FrameShortcut = "C" | "K" | "F";
 
+/**
+ * O que o destaque de componentes achou no quadro: quantos contornos há e
+ * quantos deles estão inteiros fora da área visível.
+ */
+export type HighlightCounts = { total: number; outside: number };
+
 export type FrameMessage =
   /** Quadro → pai: montou, neste endereço. */
   | { ds: 1; type: "ready"; url: string }
@@ -56,6 +62,11 @@ export type FrameMessage =
   | { ds: 1; type: "navigate"; url: string; replace: boolean }
   /** Quadro → pai: atalho do chrome pressionado com o foco dentro do quadro. */
   | { ds: 1; type: "shortcut"; key: FrameShortcut }
+  /**
+   * Quadro → pai: o que o destaque achou, a cada mudança. `null` quando o
+   * destaque sai do quadro — sem contagem, que é diferente de total zero.
+   */
+  | { ds: 1; type: "highlight"; counts: HighlightCounts | null }
   /** Pai → quadro: novo estado, sem recarregar. */
   | { ds: 1; type: "location"; url: string };
 
@@ -154,6 +165,18 @@ function isFrameMessage(data: unknown): data is FrameMessage {
       return typeof (message as { url?: unknown }).url === "string";
     case "shortcut":
       return ["C", "K", "F"].includes((message as { key?: unknown }).key as string);
+    case "highlight": {
+      const counts = (message as { counts?: unknown }).counts;
+      if (counts === null) return true;
+      if (!counts || typeof counts !== "object") return false;
+      const { total, outside } = counts as Partial<Record<keyof HighlightCounts, unknown>>;
+      return (
+        Number.isInteger(total) &&
+        Number.isInteger(outside) &&
+        (outside as number) >= 0 &&
+        (outside as number) <= (total as number)
+      );
+    }
     default:
       return false;
   }

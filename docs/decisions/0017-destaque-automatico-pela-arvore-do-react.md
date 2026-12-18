@@ -98,3 +98,26 @@ campo de distância.
 - **Plugin de build que injeta o atributo.** Resolveria a fidelidade só no
   build de revisão, mas obriga o motor a ter plugin de bundler e o HTML do
   Design Space voltaria a divergir do que vai para produção.
+
+## Adendo (proposta): propriedades da instância na dica
+
+Com o ponteiro sobre um contorno, o destaque mostra as propriedades com que
+aquela instância foi renderizada. A pergunta que a avaliação faz diante de um
+contorno é "qual variação é esta?", e a resposta já está na árvore que o
+destaque percorre.
+
+- **De onde vem.** De `memoizedProps` do mesmo fiber que casou com o catálogo.
+  É um campo a mais lido da árvore, concentrado em `src/fiber/tree.ts`, e fica
+  fora da checagem de forma: sem ele, o contorno aparece igual, sem dica.
+- **O que entra.** Texto, número e booleano, na ordem em que foram passados
+  (`src/fiber/props.ts`). Conteúdo, função, elemento e objeto ficam de fora:
+  não cabem numa linha e não são o que distingue uma variação. Valor padrão
+  aplicado dentro do componente não aparece, porque não está nas props.
+- **Sem tradução.** A dica mostra o nome e o valor como o código os escreve.
+  Casar propriedade com os `controls` do catálogo exigiria um contrato que não
+  existe — o id de um controle não é o nome de uma prop.
+- **Sem tirar o ponteiro do produto.** A camada continua sem receber ponteiro;
+  a posição dele é lida no documento do quadro. Vale o contorno mais de dentro.
+- **Marcação manual.** Não tem instância, então não tem dica.
+
+Quem mantém o motor decide se o adendo fica.

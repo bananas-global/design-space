@@ -34,8 +34,8 @@ export const BOARD_SPACING = {
   row: 120,
   /** Entre o título do grupo e a primeira linha dele. */
   title: 72,
-  /** Entre o fim de um grupo e o título do próximo. */
-  group: 200,
+  /** Entre o fim de um grupo e a primeira linha do próximo: cabe o título dele. */
+  group: 320,
 } as const;
 
 /** Proporção que o arranjo dos componentes procura, parecida com a da área. */

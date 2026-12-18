@@ -1381,6 +1381,12 @@
   outline: calc(1px / var(--ds-board-zoom, 1)) solid var(--ds-border);
 }
 
+/* Quadro sem o documento montado — longe da vista, ou além do teto de quadros
+   montados: fica no lugar, com o nome e o tamanho, num tom que diz que falta. */
+.ds-board__frame:empty {
+  background: var(--ds-tint);
+}
+
 .ds-board__item:hover .ds-board__frame {
   outline-color: var(--ds-muted);
 }
@@ -1411,12 +1417,13 @@
 }
 
 /* Nome do quadro: em cima dele, do mesmo tamanho em qualquer zoom, cortado na
-   largura que o quadro tem na tela. */
+   largura que o quadro tem na tela. Abaixo de 20% de zoom ele passa a encolher
+   com o plano: é onde a distância entre as linhas deixa de comportá-lo. */
 .ds-board__name {
   position: absolute;
   bottom: 100%;
   left: 0;
-  max-width: calc(var(--ds-board-w) * var(--ds-board-zoom, 1) * 1px);
+  max-width: calc(var(--ds-board-w) * max(var(--ds-board-zoom, 1), 0.2) * 1px);
   padding-bottom: 6px;
   overflow: hidden;
   color: var(--ds-muted);
@@ -1424,7 +1431,7 @@
   line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transform: scale(calc(1 / var(--ds-board-zoom, 1)));
+  transform: scale(calc(1 / max(var(--ds-board-zoom, 1), 0.2)));
   transform-origin: 0 100%;
 }
 
@@ -1435,19 +1442,20 @@
 
 /* Título do grupo: apoiado na primeira linha de quadros dele, acima dos nomes.
    Também de tamanho fixo: o elemento fica com a base na linha e o respiro de
-   baixo é em px de tela, para o título nunca cair em cima de um nome. */
+   baixo é em px de tela, para o título nunca cair em cima de um nome. Abaixo
+   de 15% de zoom ele encolhe com o plano, pelo mesmo motivo do nome. */
 .ds-board__title {
   position: absolute;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 30px;
+  padding-bottom: 26px;
   color: var(--ds-fg);
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
   white-space: nowrap;
-  transform: translateY(-100%) scale(calc(1 / var(--ds-board-zoom, 1)));
+  transform: translateY(-100%) scale(calc(1 / max(var(--ds-board-zoom, 1), 0.15)));
   transform-origin: 0 100%;
 }
 

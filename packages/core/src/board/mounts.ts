@@ -73,11 +73,20 @@ export function planMounts(input: MountPlanInput): string[] {
     next.push(id);
   };
 
+  // Enquanto houver quadro sem medida, algumas vagas ficam para eles: sem isso,
+  // um catálogo maior que o teto encheria as vagas com o que está à vista e
+  // nunca mediria o resto.
+  const reserve = Math.min(MOUNT_CONCURRENCY, unmeasured.length);
+
   for (const id of keep) add(id, true);
-  for (const id of wanted) add(id, false);
+  for (const id of wanted) {
+    if (next.length >= MOUNT_LIMIT - reserve) break;
+    add(id, false);
+  }
   // A medida de quem ainda não tem tamanho: é o que deixa o arranjo parar de
   // mudar depois da primeira visita.
   for (const id of unmeasured) add(id, false);
+  for (const id of wanted) add(id, false);
   // O que já estava montado fica enquanto couber: voltar a um lugar não
   // recarrega o que acabou de sair da vista.
   for (const id of mounted) {

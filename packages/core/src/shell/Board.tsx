@@ -267,12 +267,14 @@ export function Board(props: BoardProps) {
     [boxes, frameHeight, frameWidth, kind, store],
   );
 
+  /** Quadros que carregaram e não disseram o tamanho: não voltam à fila de medida. */
+  const [silent, setSilent] = useState<ReadonlySet<string>>(() => new Set());
   const unmeasured = useMemo(
     () =>
       kind === "components"
-        ? order.filter((id) => !boxes[id] && !store.sizes[sizeKey(frameWidth, id)])
+        ? order.filter((id) => !boxes[id] && !silent.has(id) && !store.sizes[sizeKey(frameWidth, id)])
         : [],
-    [boxes, frameWidth, kind, order, store],
+    [boxes, frameWidth, kind, order, silent, store],
   );
 
   // A largura em que as linhas quebram só é refeita enquanto falta medir algum
@@ -308,7 +310,6 @@ export function Board(props: BoardProps) {
   const [viewTick, setViewTick] = useState(0);
   const viewTimer = useRef<number | undefined>(undefined);
   const settleTimer = useRef<number | undefined>(undefined);
-  const movingTimer = useRef<number | undefined>(undefined);
   const animation = useRef<number | undefined>(undefined);
   /** A última câmera que este canvas escreveu na URL. */
   const writtenCamera = useRef<string | undefined>(props.camera);
@@ -321,11 +322,6 @@ export function Board(props: BoardProps) {
     // Posição em px inteiros: a 100%, o texto dos quadros não fica entre dois pixels.
     world.style.transform = `translate(${Math.round(camera.x)}px, ${Math.round(camera.y)}px) scale(${camera.z})`;
     root.style.setProperty("--ds-board-zoom", String(camera.z));
-    root.dataset.moving = "true";
-    window.clearTimeout(movingTimer.current);
-    movingTimer.current = window.setTimeout(() => {
-      delete root.dataset.moving;
-    }, 160);
 
     if (viewTimer.current === undefined) {
       viewTimer.current = window.setTimeout(() => {
@@ -440,7 +436,6 @@ export function Board(props: BoardProps) {
     () => () => {
       window.clearTimeout(viewTimer.current);
       window.clearTimeout(settleTimer.current);
-      window.clearTimeout(movingTimer.current);
       stopAnimation();
     },
     [stopAnimation],
@@ -558,7 +553,12 @@ export function Board(props: BoardProps) {
       if (previous.has(id) || loading.current.has(id)) continue;
       loading.current.set(
         id,
-        window.setTimeout(() => loaded(id), LOAD_TIMEOUT),
+        window.setTimeout(() => {
+          // Não montou a tempo: sai da conta dos que carregam e da fila de
+          // medida, para não segurar a vaga de quem ainda falta.
+          setSilent((current) => new Set(current).add(id));
+          loaded(id);
+        }, LOAD_TIMEOUT),
       );
     }
     for (const id of before) {

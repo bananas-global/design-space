@@ -243,11 +243,6 @@ export function postFrameMessage(
 }
 
 /**
- * `true` quando este documento é o quadro: pedido pela URL ou carregado dentro
- * do `<iframe>` do chrome. O segundo caso cobre uma navegação completa dentro do
- * quadro que perdeu o parâmetro — sem ele, o chrome renderizaria dentro de si.
- */
-/**
  * O que este quadro mostra no canvas, lido do `<iframe>` que o contém;
  * `undefined` fora do canvas, na janela própria e em outra origem.
  */
@@ -262,6 +257,11 @@ export function boardFrameKind(
   }
 }
 
+/**
+ * `true` quando este documento é o quadro: pedido pela URL ou carregado dentro
+ * do `<iframe>` do chrome. O segundo caso cobre uma navegação completa dentro do
+ * quadro que perdeu o parâmetro — sem ele, o chrome renderizaria dentro de si.
+ */
 export function isFrameMode(win: Window | undefined = typeof window === "undefined" ? undefined : window): boolean {
   if (!win) return false;
   if (new URLSearchParams(win.location.search).get(FRAME_PARAM) === "1") return true;

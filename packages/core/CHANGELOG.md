@@ -6,11 +6,24 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — ajustes visuais do chrome e etiquetas no grupo
+## Não lançada — chrome revisto, destaque e etiquetas no grupo
 
-**Minor**, por um campo opcional novo (`ComponentPreview.groupTags`). O resto é
-só aparência do chrome: nenhum outro contrato, rótulo ou parâmetro de URL muda.
-Continua preto e branco, claro e escuro.
+**Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
+URL muda de sentido, e produto que não declara nada novo continua igual. O
+chrome continua preto e branco, claro e escuro. O que é novo para o produto:
+
+- um campo opcional, `ComponentPreview.groupTags`;
+- rótulos novos, todos com padrão e sobrescrevíveis por `theme.labels`:
+  `topbar.copyFailed`, `topbar.highlightOutside`, `topbar.highlightNone`,
+  `sidebar.searchClear`, `panel.searchClear`, `shell.frameSize` e
+  `highlight.noProps`. Só quem monta um objeto `Labels` inteiro, em vez de
+  `LabelsOverride`, precisa incluí-los;
+- classes do chrome que deixaram de existir — `ds-vcards__action`,
+  `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
+  Não são contrato, mas um teste de produto que as procure precisa mudar.
+
+O resto é comportamento e aparência do chrome, e uma mensagem interna nova no
+protocolo do quadro (`highlight`).
 
 ### Adicionado
 

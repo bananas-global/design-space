@@ -33,7 +33,7 @@ import {
   type PanelTab,
   type Scenario,
 } from "../types/index.js";
-import { Icon } from "./icons.js";
+import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
 
@@ -240,6 +240,7 @@ function Variations({
             action={
               own.length > 0
                 ? {
+                    icon: "grid",
                     label: p.matrix,
                     disabled: fullMatrix,
                     onClick: () =>
@@ -394,7 +395,7 @@ function Card({
   title: string;
   hint?: string;
   link?: { label: string; onOpen: () => void };
-  action?: { label: string; disabled?: boolean; onClick: () => void };
+  action?: { icon?: IconName; label: string; disabled?: boolean; onClick: () => void };
   children: ReactNode;
 }) {
   return (
@@ -411,6 +412,7 @@ function Card({
             disabled={action.disabled}
             onClick={action.onClick}
           >
+            {action.icon && <Icon name={action.icon} size={14} />}
             {action.label}
           </button>
         )}

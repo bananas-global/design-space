@@ -1932,6 +1932,9 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
     const head = full(container).closest(".ds-vcard__head")!;
     expect(head.querySelector("[data-ds-filter-title]")!.textContent).toBe("Button");
     expect(full(container).classList.contains("ds-vcard__action")).toBe(true);
+    // Com ícone, como as abas; o texto do botão continua sendo só o rótulo.
+    expect(full(container).querySelector("svg.ds-icon")).not.toBeNull();
+    expect(full(container).textContent).toBe(DEFAULT_LABELS.panel.matrix);
     const body = container.querySelector(".ds-panel .ds-panel__body .ds-vcards")!;
     expect([...body.children].every((child) => child.classList.contains("ds-vcard"))).toBe(true);
     expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context, "Button"]);

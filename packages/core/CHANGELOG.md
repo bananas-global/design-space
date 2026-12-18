@@ -75,8 +75,8 @@ Continua preto e branco, claro e escuro.
   e a moldura em volta dava caixa dentro de caixa. Quem separa uma seção da
   outra é o espaço e o título, como nas Informações. Os campos alinham com a
   busca e as abas do painel. As classes `ds-vcard*` continuam as mesmas.
-- **"Ver matriz completa" é a ação da seção do componente**: um botão pequeno
-  no cabeçalho dela, ao lado do nome, no lugar do botão de largura total no
+- **"Ver matriz completa" é a ação da seção do componente**: um botão pequeno,
+  com ícone, no cabeçalho dela, ao lado do nome, no lugar do botão de largura total no
   topo do painel. Ele só age sobre os controles do componente, que estão nessa
   seção. O rótulo, o comportamento e a URL não mudam. A classe
   `ds-vcards__action` deixa de existir; a nova é `ds-vcard__action`.

@@ -42,9 +42,11 @@
   --ds-fs: 13px;
   --ds-fs-sm: 12px;
   --ds-radius: 8px;
-  /* Botões, campos, abas e itens: tudo com 36px; os quadrados, 36×36. */
+  /* Botões, campos e abas: tudo com 36px; os quadrados, 36×36. */
   --ds-control-h: 36px;
-  --ds-row-h: var(--ds-control-h);
+  /* Linha de lista — item e cabeçalho de grupo: mais baixa que um controle,
+     para a lista longa caber sem apertar o alvo do clique. */
+  --ds-row-h: 32px;
   /* Cabe um grupo de 36px com 2px de respiro e borda (42px), com folga. */
   --ds-topbar-h: 56px;
 
@@ -420,7 +422,6 @@
 }
 
 .ds-input.ds-search__input {
-  height: var(--ds-row-h);
   padding-left: 34px;
   padding-right: 44px;
 }
@@ -535,7 +536,7 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: var(--ds-row-h);
+  height: var(--ds-control-h);
   padding: 0 12px;
   border: 0;
   border-radius: var(--ds-radius);
@@ -568,8 +569,7 @@
   gap: 1px;
 }
 
-/* Item de lista: 36px, raio 8, um traço de 8px à esquerda e texto a 60% —
-   cheio quando selecionado. */
+/* Item de lista: 32px, raio 8 e texto a 60% — cheio quando selecionado. */
 .ds-item {
   position: relative;
   display: flex;
@@ -578,7 +578,7 @@
   gap: 8px;
   width: 100%;
   min-height: var(--ds-row-h);
-  padding: 8px 8px 8px 26px;
+  padding: 6px 8px;
   border: 0;
   border-radius: var(--ds-radius);
   background: none;
@@ -589,15 +589,24 @@
   cursor: pointer;
 }
 
-.ds-item::before {
+/* Linha-guia: os itens de um grupo ficam recuados, à direita de uma linha
+   vertical que desce da seta do cabeçalho — é ela que diz a que grupo cada item
+   pertence. O realce do item começa depois da linha. No item aberto, o trecho
+   da linha ao lado dele fica na cor do texto. */
+.ds-group-section__head + .ds-items {
+  margin-left: 11px;
+  padding-left: 8px;
+  border-left: 1px solid var(--ds-tint);
+}
+
+.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before {
   content: "";
   position: absolute;
-  top: calc(var(--ds-row-h) / 2);
-  left: 10px;
-  width: 8px;
-  height: 1px;
+  top: 0;
+  bottom: 0;
+  left: -9px;
+  width: 1px;
   background: var(--ds-fg);
-  opacity: 0.2;
 }
 
 .ds-item:hover {
@@ -615,10 +624,6 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1px;
-}
-
-.ds-item--stacked::before {
-  top: 17px;
 }
 
 .ds-item__title {
@@ -746,6 +751,23 @@
 
 .ds-group-section__head .ds-icon {
   transition: transform 120ms ease;
+}
+
+/* Realce e foco entram e saem em 120ms, em vez de piscar. Só cor, fundo, borda
+   e halo — nada que mude o layout — e só para quem não pediu menos movimento. */
+@media (prefers-reduced-motion: no-preference) {
+  .ds-btn,
+  .ds-tab,
+  .ds-item,
+  .ds-input,
+  .ds-select,
+  .ds-group-section__head::after {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      box-shadow 120ms ease,
+      color 120ms ease;
+  }
 }
 
 .ds-group-section__head[aria-expanded="true"] .ds-icon {
@@ -892,8 +914,9 @@
   min-width: 0;
 }
 
+/* O realce do item sangra para fora; o texto alinha com o título do cartão. */
 .ds-vcard .ds-items {
-  margin: 0 -4px;
+  margin: 0 -8px;
 }
 
 .ds-visually-hidden {

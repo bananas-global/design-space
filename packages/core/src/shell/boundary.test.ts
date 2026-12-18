@@ -179,6 +179,40 @@ describe("fronteira visual", () => {
     expect(tag).toContain("background: var(--ds-surface)");
   });
 
+  it("linha de lista tem 32px; controle continua com 36px", () => {
+    const root = ruleBody(".ds-root");
+    expect(root).toContain("--ds-control-h: 36px");
+    expect(root).toContain("--ds-row-h: 32px");
+    // Item e cabeçalho de grupo são linhas; aba e campo de busca são controles.
+    expect(ruleBody(".ds-item")).toContain("min-height: var(--ds-row-h)");
+    expect(ruleBody(".ds-group-section__head")).toContain("min-height: var(--ds-row-h)");
+    expect(ruleBody(".ds-tab")).toContain("height: var(--ds-control-h)");
+    expect(ruleBody(".ds-input.ds-search__input")).not.toContain("height");
+  });
+
+  it("os itens de um grupo ficam à direita de uma linha-guia, sem traço por item", () => {
+    const guide = ruleBody(".ds-group-section__head + .ds-items");
+    expect(guide).toContain("border-left: 1px solid var(--ds-tint)");
+    // A linha fica sob o centro da seta do cabeçalho: 6px de respiro + 6px.
+    expect(guide).toContain("margin-left: 11px");
+    // O único `::before` de item é o trecho da linha ao lado do item aberto.
+    expect(selectors().filter((selector) => /\.ds-item\b.*::before/.test(selector))).toEqual([
+      '.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before',
+    ]);
+    expect(ruleBody('.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before')).toContain(
+      "background: var(--ds-fg)",
+    );
+  });
+
+  it("transição de realce só existe para quem não pediu menos movimento, e não mexe em layout", () => {
+    const transitions = [...css.matchAll(/transition:\s*([^;]+);/g)].map((match) => match[1]!.replace(/\s+/g, " "));
+    expect(transitions).toEqual([
+      "transform 120ms ease",
+      "background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, color 120ms ease",
+    ]);
+    expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\) \{[^@]*background-color 120ms ease/);
+  });
+
   it("a barra de rolagem do chrome é estreita, sem trilho e no tom", () => {
     expect(ruleBody(".ds-scroll::-webkit-scrollbar")).toContain("width: 10px");
     expect(ruleBody(".ds-scroll::-webkit-scrollbar-track,\n.ds-scroll::-webkit-scrollbar-corner")).toContain(

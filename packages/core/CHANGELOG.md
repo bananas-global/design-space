@@ -60,6 +60,17 @@ Continua preto e branco, claro e escuro.
   janela do quadro no mesmo desenho a estiliza no próprio CSS global, com
   `scrollbar-width` e `scrollbar-color` em `html`. O chrome não herda essa cor
   (`.ds-root` volta `scrollbar-color` para `auto`).
+- **Linha-guia no lugar do traço de cada item.** Os itens de um grupo ficam
+  recuados, à direita de uma linha vertical que desce da seta do cabeçalho; o
+  realce do item começa depois dela, e o trecho ao lado do item aberto fica na
+  cor do texto. Lista sem cabeçalho de grupo — telas sem fluxo, atalhos do
+  painel — não tem linha nem traço, e o texto alinha com o título do cartão.
+- **Linha de lista com 32px.** Item e cabeçalho de grupo ficam mais baixos que
+  um controle; botões, campos, abas e a busca continuam com 36px. A variável
+  `--ds-row-h` deixa de acompanhar `--ds-control-h`.
+- **Realce e foco em transição de 120ms** (fundo, cor, borda e halo de botões,
+  abas, itens, campos e cabeçalhos de grupo), só com
+  `prefers-reduced-motion: no-preference`.
 - **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
   cápsula com borda, no lugar do texto solto.
 - **Os selects do cartão Contexto têm rótulo visível**, em tela e em componente:

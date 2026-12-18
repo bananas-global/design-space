@@ -424,6 +424,18 @@ describe("organizar", () => {
     expect(item(container, "feedback.notice").style.left).toBe(left);
   });
 
+  it("recarregar logo depois de mover não perde a posição: o que falta guardar vai na saída da página", async () => {
+    const container = await mount("/?canvas=components");
+    await drag(item(container, "actions.link"), 60, 30);
+    const left = parseFloat(item(container, "actions.link").style.left);
+    // Ainda dentro do intervalo em que o canvas junta as gravações.
+    window.dispatchEvent(new Event("pagehide"));
+    const stored = JSON.parse(window.localStorage.getItem("ds:board:reference:components")!);
+    expect(stored.positions["actions.link"][0]).toBe(left);
+    // A câmera do momento vai junto: a página volta na mesma vista.
+    expect(stored.camera).toMatch(/^-?\d+_-?\d+_\d+$/);
+  });
+
   it("arrastar um quadro de uma seleção de vários leva todos; Shift prende o eixo", async () => {
     const container = await mount("/?canvas=components&component=actions.button");
     await press(item(container, "actions.link"), { shiftKey: true });

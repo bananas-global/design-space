@@ -92,6 +92,9 @@ test.describe("canvas de componentes", () => {
     // A câmera do enquadramento automático também vai para a URL: espera ela assentar.
     await expect(ui(page, "feedback.status").getByText("Aprovada")).toBeVisible();
     await expect(page).toHaveURL(/cam=-?\d+_-?\d+_\d+/);
+    // Em 100%, a câmera da URL é exata; noutro zoom ela arredonda para 1%.
+    await page.keyboard.press("Shift+Digit0");
+    await expect(page).toHaveURL(/cam=-?\d+_-?\d+_100/);
     const fitted = new URL(page.url()).searchParams.get("cam");
 
     const area = await box(board(page));
@@ -184,7 +187,7 @@ test.describe("canvas de componentes", () => {
     // O vizinho não saiu do lugar.
     expect((await box(item(page, "actions.buttons"))).x).toBeCloseTo(other.x, 0);
 
-    await page.waitForTimeout(500); // o canvas guarda depois de parar
+    // Sem esperar: o que o canvas ainda não guardou vai na saída da página.
     await page.reload();
     await expect(board(page)).toHaveAttribute("data-ready", "true");
     const again = await box(frame);

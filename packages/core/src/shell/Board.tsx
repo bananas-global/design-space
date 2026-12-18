@@ -226,18 +226,26 @@ export function Board(props: BoardProps) {
   const storeKey = boardStoreKey(props.productId, kind);
   const [store] = useState(() => parseBoardStore(readStored(storeKey)));
   const saveTimer = useRef<number | undefined>(undefined);
+  /** Na saída, o que ainda não assentou entra na gravação: a câmera do momento. */
+  const beforeSave = useRef<(() => void) | undefined>(undefined);
   const saveStore = useCallback(() => {
     window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => writeStored(storeKey, serializeBoardStore(store)), 300);
   }, [store, storeKey]);
-  useEffect(
-    () => () => {
-      // O que estava para ser guardado não se perde ao sair do canvas.
+  useEffect(() => {
+    // O que estava para ser guardado não se perde ao sair do canvas, nem ao
+    // recarregar ou fechar a página logo depois de mover um quadro.
+    const flush = () => {
       window.clearTimeout(saveTimer.current);
+      beforeSave.current?.();
       writeStored(storeKey, serializeBoardStore(store));
-    },
-    [store, storeKey],
-  );
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [store, storeKey]);
 
   const [positions, setPositions] = useState<Record<string, Point>>(() => store.positions);
   const positionsRef = useRef(positions);
@@ -308,6 +316,9 @@ export function Board(props: BoardProps) {
 
   const cameraRef = useRef<Camera>({ x: 0, y: 0, z: 1 });
   const [ready, setReady] = useState(false);
+  beforeSave.current = () => {
+    if (ready && areaRef.current.width > 0) store.camera = cameraToParam(cameraRef.current, areaRef.current);
+  };
   /** Enquanto ninguém mexeu, a câmera continua enquadrando tudo: os quadros ainda estão chegando. */
   const autoFit = useRef(false);
   const [zoomPercent, setZoomPercent] = useState(100);

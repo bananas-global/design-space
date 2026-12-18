@@ -333,6 +333,9 @@ carrega. Com o React DevTools aberto, o gancho dele é respeitado.
   valendo como marcação manual, para o que a árvore não resolve. No mesmo nó
   que a árvore já achou, não duplica: o id se junta ao contorno existente. Id
   fora do catálogo aparece tracejado.
+- Com o ponteiro sobre um contorno, uma dica lista as propriedades daquela
+  instância — texto, número e booleano que a tela passou, sem o conteúdo. A
+  marcação manual não tem instância, então não tem dica.
 - Sem o import, ou se uma versão do React mudar a forma da árvore, o destaque
   fica só com a marcação manual e avisa uma vez no console.
 

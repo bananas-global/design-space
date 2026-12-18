@@ -60,6 +60,8 @@ export type Labels = {
   highlight: {
     /** Rótulo do contorno quando o id marcado não está no catálogo. */
     notInCatalog: (id: string) => string;
+    /** Na dica do contorno, quando a instância não recebeu nenhuma propriedade. */
+    noProps: string;
   };
   sidebar: {
     region: string;
@@ -260,6 +262,7 @@ export const DEFAULT_LABELS: Labels = {
 
   highlight: {
     notInCatalog: (id) => `${id} · fora do catálogo`,
+    noProps: "Nenhuma propriedade definida",
   },
 
   sidebar: {
@@ -447,6 +450,7 @@ export const EN_US_LABELS: Labels = {
 
   highlight: {
     notInCatalog: (id) => `${id} · not in catalog`,
+    noProps: "No properties set",
   },
 
   sidebar: {

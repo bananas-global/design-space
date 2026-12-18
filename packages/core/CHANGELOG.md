@@ -14,6 +14,17 @@ Continua preto e branco, claro e escuro.
 
 ### Adicionado
 
+- **Propriedades do componente destacado.** Com "Destacar componentes" ligado,
+  o ponteiro sobre um contorno abre uma dica com as propriedades com que aquela
+  instância foi renderizada: nome e valor do que é texto, número ou booleano,
+  na ordem em que foram passados. Conteúdo (`children`), função, elemento e
+  objeto ficam de fora, e valor padrão aplicado dentro do componente não
+  aparece — só o que a tela escreveu. Em contornos aninhados vale o mais de
+  dentro sob o ponteiro; componentes no mesmo nó entram os dois, cada um com as
+  suas. A marcação manual `data-ds-component` não tem instância e fica sem
+  dica. A camada continua sem receber ponteiro: a UI do produto segue clicável.
+  Rótulo novo, sobrescrevível: `highlight.noProps`.
+
 - **`ComponentPreview.groupTags`** (`string[]`, opcional): etiquetas do grupo.
   Cada texto aparece numa etiqueta sem cor ao lado do nome do grupo, no
   cabeçalho da aba Componentes e em Informações, e a busca o encontra. Serve

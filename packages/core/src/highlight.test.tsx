@@ -25,7 +25,16 @@ beforeAll(() => {
 function Card({ children }: { children: ReactNode }) {
   return <section data-box="card">{children}</section>;
 }
-function Button({ children, box = "button" }: { children: ReactNode; box?: string }) {
+function Button({
+  children,
+  box = "button",
+}: {
+  children: ReactNode;
+  box?: string;
+  tone?: string;
+  disabled?: boolean;
+  onPress?: () => void;
+}) {
   return <button type="button" data-box={box}>{children}</button>;
 }
 /** Wrapper que só repassa: cai no mesmo nó do `Button`. */
@@ -42,7 +51,9 @@ function Screen() {
     <main>
       <Card>
         <PrimaryButton>Continue</PrimaryButton>
-        <Button>Back</Button>
+        <Button tone="quiet" disabled={false} onPress={() => {}}>
+          Back
+        </Button>
         <Badge />
         <em data-ds-component="legacy.badge" data-box="legacy">Draft</em>
         <p data-box="loose">Loose markup</p>
@@ -78,13 +89,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** Cada elemento com `data-box` ocupa uma faixa própria; o resto não aparece. */
-function mockRects() {
+/**
+ * Cada elemento com `data-box` ocupa uma faixa própria; o resto não aparece.
+ * Com `nested`, o cartão passa a envolver as faixas dos outros.
+ */
+function mockRects({ nested = false } = {}) {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     const order = ["card", "primary", "button", "badge", "legacy", "loose"].indexOf(this.dataset.box ?? "");
     if (order === -1) return DOMRect.fromRect({ width: 0, height: 0 });
+    if (nested && order === 0) return DOMRect.fromRect({ x: 0, y: 30, width: 400, height: 400 });
     return DOMRect.fromRect({ x: 10, y: 40 + order * 40, width: 200, height: 30 });
   });
+}
+
+/** Ponteiro sobre um ponto do quadro; `pointerleave` é a saída do quadro. */
+function point(x: number, y: number) {
+  act(() => {
+    document.dispatchEvent(new MouseEvent("pointermove", { clientX: x, clientY: y, bubbles: true }));
+  });
+}
+
+/** A dica como `[nome do componente, [propriedade, valor][]]`, uma entrada por componente. */
+function tip() {
+  const element = document.querySelector(".ds-highlight__tip");
+  if (!element) return undefined;
+  return [...element.querySelectorAll(".ds-highlight__tip-group")].map((group) => [
+    group.querySelector(".ds-highlight__tip-name")?.textContent,
+    [...group.querySelectorAll(".ds-highlight__tip-row")].map((row) => [
+      row.querySelector(".ds-highlight__tip-key")?.textContent,
+      row.querySelector(".ds-highlight__tip-value")?.textContent,
+    ]),
+  ]);
 }
 
 async function mount(url: string) {
@@ -115,6 +150,69 @@ describe("destaque automático", () => {
       [DEFAULT_LABELS.highlight.notInCatalog("legacy.badge"), "false", "200px"],
     ]);
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe("propriedades do componente destacado", () => {
+  it("o ponteiro sobre o contorno mostra as propriedades da instância", async () => {
+    mockRects();
+    await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+    expect(tip()).toBeUndefined();
+
+    point(20, 130);
+    expect(tip()).toEqual([
+      [
+        "Button",
+        [
+          ["tone", "quiet"],
+          ["disabled", "false"],
+        ],
+      ],
+    ]);
+    const hovered = [...document.querySelectorAll<HTMLElement>(".ds-highlight__box")].filter(
+      (box) => box.dataset.hover === "true",
+    );
+    expect(hovered.map((box) => box.textContent)).toEqual(["Button"]);
+
+    // A dica não recebe ponteiro: a UI do produto continua clicável por baixo.
+    expect(document.querySelector(".ds-highlight__tip")!.closest(".ds-highlight")).not.toBeNull();
+  });
+
+  it("componentes no mesmo nó entram os dois, cada um com as suas", async () => {
+    mockRects();
+    await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+    point(20, 90);
+    const groups = tip()!;
+    expect(groups.map((group) => group[0])).toEqual(["Primary", "Button"]);
+    // O wrapper não recebeu nada além do conteúdo; o de dentro recebeu `box`.
+    expect(groups[0]![1]).toEqual([]);
+    expect(document.querySelector(".ds-highlight__tip-group")!.textContent).toContain(
+      DEFAULT_LABELS.highlight.noProps,
+    );
+    expect(groups[1]![1]).toEqual([["box", "primary"]]);
+  });
+
+  it("aninhados: vale o contorno mais de dentro sob o ponteiro", async () => {
+    mockRects({ nested: true });
+    await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+    point(20, 130);
+    expect(tip()!.map((group) => group[0])).toEqual(["Button"]);
+    point(300, 300);
+    expect(tip()!.map((group) => group[0])).toEqual(["Card"]);
+  });
+
+  it("marcação manual não tem instância para ler, e sair do quadro fecha a dica", async () => {
+    mockRects();
+    await mount(`/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1`);
+    point(20, 210);
+    expect(tip()).toBeUndefined();
+
+    point(20, 130);
+    expect(tip()).toBeDefined();
+    act(() => {
+      document.documentElement.dispatchEvent(new MouseEvent("pointerleave"));
+    });
+    expect(tip()).toBeUndefined();
   });
 });
 

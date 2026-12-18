@@ -128,7 +128,8 @@ documento diz qual decisão ele abre e por quê, em vez de reescrevê-la.
 | `src/adapters/` | Fontes de dados e resolução do cenário ativo. |
 | `src/deploy/` | Contexto de deployment e montagem de deep links. |
 | `src/frame/` | Protocolo entre o chrome e o quadro (`ds-frame=1`, `postMessage`). |
-| `src/shell/` | Chrome neutro: barra, Telas/Componentes, Variações/Informações, quadro. |
+| `src/board/` | Geometria do canvas, sem DOM: câmera, arranjo, quais quadros montar, o que o navegador lembra. |
+| `src/shell/` | Chrome neutro: barra, Telas/Componentes, Variações/Informações, quadro e canvas. |
 | `src/testing/` | Entrypoint separado, fora do bundle do preview. |
 | `src/pr/` | A descrição do PR gerada do registro: funções puras (`/pr`). |
 | `bin/` | `design-space-pr`, o comando que carrega o produto e escreve a descrição do PR. |

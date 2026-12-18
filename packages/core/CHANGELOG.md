@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — chrome revisto, destaque, etiquetas e grupos de controles
+## Não lançada — chrome revisto, destaque, etiquetas, grupos de controles e canvas
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
 URL muda de sentido, e produto que não declara nada novo continua igual. O
@@ -20,16 +20,67 @@ chrome continua preto e branco, claro e escuro. O que é novo para o produto:
 - rótulos novos, todos com padrão e sobrescrevíveis por `theme.labels`:
   `topbar.copyFailed`, `topbar.highlightOutside`, `topbar.highlightNone`,
   `sidebar.searchClear`, `panel.searchClear`, `shell.frameSize` e
-  `highlight.noProps`. Só quem monta um objeto `Labels` inteiro, em vez de
-  `LabelsOverride`, precisa incluí-los;
+  `highlight.noProps`, e o grupo `board` inteiro (o canvas). Só quem monta um
+  objeto `Labels` inteiro, em vez de `LabelsOverride`, precisa incluí-los;
+- dois parâmetros de URL, só do chrome: `canvas` e `cam`. `ControlsState`
+  ganha os campos opcionais `canvas` e `camera`;
 - classes do chrome que deixaram de existir — `ds-vcards__action`,
   `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
   Não são contrato, mas um teste de produto que as procure precisa mudar.
 
-O resto é comportamento e aparência do chrome, e uma mensagem interna nova no
-protocolo do quadro (`highlight`).
+O resto é comportamento e aparência do chrome, e mensagens internas novas no
+protocolo do quadro (`highlight`; `size`, `zoom` e `exit`, só de um quadro que
+está num canvas).
 
 ### Adicionado
+
+- **Canvas: uma segunda visão do centro.** A barra superior ganha a troca
+  entre "Um item por vez" (o padrão, como sempre foi) e "Canvas": um plano com
+  zoom e pan onde cada componente — ou cada tela, conforme a aba da navegação —
+  é um quadro com a UI viva do produto, num `<iframe>` próprio no mesmo
+  endereço da visão de um item. Componentes ficam do tamanho do conteúdo,
+  agrupados pelo `group`; telas, do tamanho do viewport escolhido, uma linha
+  por fluxo. Nenhum campo novo no contrato: produto existente não muda uma
+  linha, e nenhum preview precisa declarar tamanho.
+
+  - **Câmera.** Rolar move a vista nos dois eixos; espaço + arrastar e o botão
+    do meio também. Pinça e Cmd/Ctrl + rolar dão zoom no ponto do cursor, de
+    2% a 800%, e o navegador não dá zoom na página. `+`/`-`, `Shift+0` (100%),
+    `Shift+1` (enquadrar tudo) e `Shift+2` (enquadrar a seleção), também por
+    botões na barra do canvas. A câmera vai para a URL (`cam`) sem criar
+    entrada no histórico, e o navegador lembra a última.
+  - **Seleção.** Clicar num quadro abre o item — URL, lista e painel
+    acompanham —, e clicar na lista leva a câmera ao quadro. `Shift` + clique,
+    laço, `Cmd/Ctrl+A`, `N`/`Shift+N` e `Esc`. Contorno e nome com espessura e
+    tamanho constantes na tela. Canvas sem nada aberto é um estado válido: a
+    raiz não redireciona.
+  - **Variações.** O painel continua igual e vale para o quadro aberto; os
+    outros ficam no estado inicial. A matriz faz o quadro do componente
+    crescer, e os vizinhos andam.
+  - **Organizar.** Arrastar um quadro ou vários (`Shift` prende a um eixo;
+    setas movem 1 px, 10 com `Shift`). A posição fica no navegador, por
+    produto; "Voltar ao arranjo automático" apaga.
+  - **Entrar no quadro.** Fora de uso o quadro é inerte: não recebe ponteiro,
+    foco nem leitor de tela. Duplo clique ou `Enter` entra, e a UI do produto
+    responde; `Esc` — mesmo com o foco dentro do quadro — ou um clique fora
+    sai. Um componente em uso abre até o viewport. Numa tela em uso, navegar
+    pela UI do produto leva a seleção e a câmera ao quadro da outra tela, e
+    voltar e avançar do navegador desfazem.
+  - **Catálogo grande.** Só são montados os quadros perto da vista e legíveis
+    no zoom atual, até 64 por vez e 4 carregando ao mesmo tempo; o tamanho
+    medido é lembrado. Com 55 componentes, tudo montado em ~1,2 s e 60 fps em
+    pan e zoom; com 201, nunca mais de 64 documentos vivos.
+  - **Acesso.** Tudo o que o ponteiro faz tem teclado; entrar, sair e o
+    tamanho da seleção são anunciados; `prefers-reduced-motion` tira a
+    animação da câmera; a lista de gestos abre por um botão.
+
+  Sem dependência nova. Ficaram de fora, e registrados: ligações entre telas
+  (setas e ordem de fluxo), guias e encaixe, ferramenta de mão fixa, toque e
+  arranjo num arquivo versionado. Não verificado: pinça física de trackpad,
+  Safari e leitor de tela. Ver a
+  [0022](../../docs/decisions/0022-canvas-no-centro.md), que ainda é proposta:
+  traz a tabela de gestos estudados, as alternativas ao `<iframe>` por quadro,
+  os números e o que pede decisão de quem mantém o motor.
 
 - **Grupos de controles num componente do catálogo.** Um item de
   `ComponentPreview.controls` pode ser um grupo — `{ id, title, controls,

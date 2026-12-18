@@ -237,7 +237,7 @@ painel continuam vencendo. Id inexistente é erro de validação. Sem
 | --- | --- |
 | Barra superior | Nome do produto; viewport (Celular 375, Tablet 768, Desktop 1280, Ajustar), girar, zoom 25–150%, revisão limpa, abrir em nova janela, copiar link, tema, painel e — quando a validação tem algo a dizer — o indicador de diagnóstico. |
 | Esquerda | **Telas** e **Componentes**, com contagem e busca sem acento nem caixa (nome, descrição, fluxo ou grupo, id e `source`). Telas agrupadas por fluxo (`route.group`), componentes por `group`. Redimensionável. |
-| Centro | O quadro do produto no tamanho do viewport, com zoom só de visualização. |
+| Centro | O quadro do produto no tamanho do viewport, com zoom só de visualização — ou o [canvas](#o-canvas), com todos os componentes ou todas as telas. |
 | Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um select por controle) e **Informações** (rota, fluxo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
 
 Sem Home: a raiz abre a primeira tela na primeira variação ou, sem telas, o
@@ -311,6 +311,59 @@ tema, idioma e handoff vão junto; os parâmetros só do chrome (`appearance`,
 então `context.viewport` e `@media` concordam. Para capturar a tela de celular,
 estreite a janela. Sem janela pai, o quadro funciona sozinho; só os atalhos do
 chrome deixam de existir.
+
+### O canvas
+
+A segunda visão do centro: em vez de um item por vez, todos — num plano com
+zoom e pan, cada um num quadro que se pode mover. A troca fica na barra
+superior ("Um item por vez" / "Canvas"); a visão de um item continua sendo o
+padrão, e nada muda para quem não abre o canvas.
+
+A aba da navegação diz o que ele mostra. Em **Componentes**, um quadro por
+componente do catálogo, do tamanho do conteúdo, agrupados pelo `group`. Em
+**Telas**, um quadro por rota, do tamanho do viewport escolhido na barra, uma
+linha por fluxo (`route.group`). Cada quadro é a UI de verdade do produto, num
+`<iframe>` próprio, no mesmo endereço da visão de um item.
+
+- **Selecionar é abrir.** Clicar num quadro abre o item: a URL, a lista e o
+  painel acompanham. Clicar na lista leva a câmera ao quadro. Variações valem
+  para o quadro aberto; os outros ficam no estado inicial deles.
+- **Um clique seleciona, dois entram.** Fora de uso, o quadro não recebe
+  ponteiro nem foco: todo gesto é do canvas. Duplo clique ou `Enter` entra, e a
+  UI do produto responde; `Esc` ou um clique fora sai. Um componente em uso
+  abre até o viewport, para um menu ou diálogo dele ter onde aparecer.
+- **Organizar.** Arrastar move o quadro, ou todos os selecionados. A posição
+  fica no navegador, por produto; "Voltar ao arranjo automático", na barra do
+  canvas, apaga.
+- **Leve com catálogo grande.** Só são montados os quadros perto da vista e
+  legíveis no zoom atual, no máximo 64 de uma vez; os outros ficam como um
+  retângulo com o nome. O tamanho medido de cada componente é lembrado.
+
+| Gesto | Efeito |
+| --- | --- |
+| Rolar | Move a vista |
+| `Espaço` + arrastar, ou botão do meio | Move a vista |
+| Pinça, ou `Command/Ctrl` + rolar | Zoom no ponto sob o cursor, de 2% a 800% |
+| `+` e `-` | Aproxima e afasta |
+| `Shift` + `0` | Zoom em 100% |
+| `Shift` + `1` | Enquadra tudo |
+| `Shift` + `2` | Enquadra a seleção |
+| Clique | Seleciona um quadro e abre o item |
+| `Shift` + clique | Soma à seleção ou tira dela |
+| Arrastar no vazio | Seleciona o que o laço tocar |
+| Arrastar um quadro | Move; `Shift` prende a um eixo |
+| Setas | Movem a seleção 1 px; com `Shift`, 10 px |
+| `N` e `Shift` + `N` | Próximo quadro e anterior |
+| `Command/Ctrl` + `A` | Seleciona todos |
+| Duplo clique, ou `Enter` | Interage dentro do quadro |
+| `Esc` | Sai do quadro; depois, limpa a seleção |
+
+A mesma lista abre pelo botão de ajuda da barra do canvas. Os atalhos de zoom
+valem com o foco em qualquer lugar do chrome, fora de campos de texto; os de
+seleção, com o foco no canvas. Com `prefers-reduced-motion`, a câmera chega sem
+animar. O que ficou de fora — guias e encaixe, ferramenta de mão fixa, toque,
+ligações entre telas — e os números de desempenho estão na
+[0022](../../docs/decisions/0022-canvas-no-centro.md).
 
 ### Destacar componentes
 
@@ -392,6 +445,8 @@ rede declarados no cenário.
 | `zoom` | Zoom da visualização, 25–150. Omitido em 100. |
 | `theme`, `locale`, `source` | Variações declaradas pelo produto. `theme` e `locale` valem também com um componente aberto. |
 | `appearance` | Tema do chrome, `light` ou `dark`. Omitido: última escolha ou o sistema. |
+| `canvas` | `components` ou `screens`: abre o [canvas](#o-canvas) no lugar da visão de um item. Só do chrome: não chega ao quadro. |
+| `cam` | Câmera do canvas, `<x>_<y>_<zoom%>`: o ponto do plano no centro da vista e o zoom. Escrita sem criar entrada no histórico. Omitida: a última do navegador, ou tudo enquadrado. |
 | `chrome=0` | Revisão limpa: oculta o chrome do ambiente. |
 | `highlight=1` | Destaca os componentes do catálogo na tela. |
 | `panel=0` | Oculta o painel direito. |
@@ -928,7 +983,7 @@ await expect(page).toHaveURL(/scenario=/); // o chrome fica em `page`
 | `Command/Ctrl` + `F` | Foco no filtro do painel direito |
 
 Os três funcionam também com o foco dentro do quadro; `Shift` + `C`, fora de
-campos de texto.
+campos de texto. Os gestos e atalhos do canvas estão em [O canvas](#o-canvas).
 
 ## Créditos
 

@@ -25,10 +25,11 @@ import type {
   PanelTab,
   ViewportSetting,
 } from "../types/index.js";
-import type { Registry, ScreenNode } from "../registry/index.js";
+import { componentControlsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { Scenario } from "../types/index.js";
 import { NETWORK_STATES } from "../types/index.js";
 import {
+  ANY_CONTROL_VALUE,
   CONTROL_PARAM_PREFIX,
   PARAM,
   deleteControlParams,
@@ -122,6 +123,12 @@ export function parseControls(search: string, registry: Registry, path?: string)
           requested: readControlParams(params),
         }).values
       : undefined;
+  // Controles do componente aberto: os mesmos `c.<id>`, resolvidos contra o que
+  // o componente declara. Sem cenário no meio — só padrão e URL.
+  const componentControls =
+    component && componentControlsOf(component).length > 0
+      ? registry.resolveComponentControls(component.id, readControlParams(params)).values
+      : undefined;
 
   return {
     scenario: scenario?.id,
@@ -153,6 +160,7 @@ export function parseControls(search: string, registry: Registry, path?: string)
     rotated: params.get(PARAM.rotated) === "1",
     highlight: params.get(PARAM.highlight) === "1",
     screenControls,
+    componentControls,
   };
 }
 
@@ -202,6 +210,23 @@ export function serializeControls(
       if (value !== undefined && value !== base[id]) {
         params.set(`${CONTROL_PARAM_PREFIX}${id}`, value);
       }
+    }
+  }
+
+  // Controles do componente: só o que difere do valor inicial, na ordem
+  // declarada. `c.<id>=*` é "todos os valores". O que não é controle dele, ou
+  // não é opção do controle, não entra — é o que impede um `c.*` de atravessar
+  // a troca de componente.
+  if (state.component && state.componentControls) {
+    const component = registry.component(state.component);
+    const base = registry.resolveComponentControls(component?.id).values;
+    for (const control of componentControlsOf(component)) {
+      const value = state.componentControls[control.id];
+      if (value === undefined || value === base[control.id]) continue;
+      const known =
+        value === ANY_CONTROL_VALUE || (control.options ?? []).some((option) => option.value === value);
+      if (!known) continue;
+      params.set(`${CONTROL_PARAM_PREFIX}${control.id}`, value);
     }
   }
 
@@ -484,6 +509,7 @@ export function useDesignSpaceState(
         network: scenario.network ?? "success",
         // Os controles voltam ao que o cenário fixa, sobre os padrões da tela.
         screenControls: undefined,
+        componentControls: undefined,
       };
       push(scenario.route, serializeControls(next, registry, scenario.route), false);
     },
@@ -503,6 +529,7 @@ export function useDesignSpaceState(
         fixture: undefined,
         network: "success",
         screenControls: undefined,
+        componentControls: undefined,
       };
       next.fixture =
         registry.componentFixture(component.id, component.defaultFixture)?.id ??
@@ -526,6 +553,7 @@ export function useDesignSpaceState(
           fixture: first.fixture,
           network: first.network ?? "success",
           screenControls: undefined,
+          componentControls: undefined,
         };
         push(first.route, serializeControls(next, registry, first.route), openOptions?.replace ?? false);
         return;
@@ -538,6 +566,7 @@ export function useDesignSpaceState(
         fixture: undefined,
         network: "success",
         screenControls: undefined,
+        componentControls: undefined,
       };
       push(screen.href, serializeControls(next, registry, screen.href), openOptions?.replace ?? false);
     },

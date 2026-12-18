@@ -14,7 +14,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ControlsState, PanelTab, ProductDefinition } from "../types/index.js";
-import { createRegistry, type Registry } from "../registry/index.js";
+import { componentControlsOf, createRegistry, type Registry } from "../registry/index.js";
 import { useDesignSpaceState } from "../controls/state.js";
 import { getDeployContext } from "../deploy/index.js";
 import { CONTROL_PARAM_PREFIX, PARAM, readControlParams } from "../controls/params.js";
@@ -110,25 +110,32 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     [component, controls.fixture, registry],
   );
 
-  // Controle pedido na URL com valor que a tela não tem: cai no padrão e vira
-  // aviso no diagnóstico, junto dos problemas do contrato.
+  // Controle pedido na URL com valor que a tela — ou o componente aberto — não
+  // tem: cai no padrão e vira aviso no diagnóstico, junto dos problemas do
+  // contrato. Quem não declara controles não ganha aviso: os `c.*` não são dele.
   const issues = useMemo(() => {
-    if (!screen || screen.controls.length === 0) return registry.issues;
-    const { invalid } = registry.resolveControls(screen, {
-      scenario: variation,
-      requested: readControlParams(location.search),
-    });
+    const requested = readControlParams(location.search);
+    const invalid = component
+      ? componentControlsOf(component).length > 0
+        ? registry.resolveComponentControls(component.id, requested).invalid
+        : []
+      : screen && screen.controls.length > 0
+        ? registry.resolveControls(screen, { scenario: variation, requested }).invalid
+        : [];
     if (invalid.length === 0) return registry.issues;
+    const unknown = component
+      ? labels.diagnostics.unknownComponentControl
+      : labels.diagnostics.unknownControl;
     const fromUrl: ValidationIssue[] = invalid.map((item) => ({
       level: "warning",
       where: `url:${CONTROL_PARAM_PREFIX}${item.id}`,
       message:
         item.reason === "invalid-value"
           ? labels.diagnostics.invalidControl(item.id, item.value, item.fallback ?? "")
-          : labels.diagnostics.unknownControl(item.id, item.value),
+          : unknown(item.id, item.value),
     }));
     return [...fromUrl, ...registry.issues];
-  }, [labels, location.search, registry, screen, variation]);
+  }, [component, labels, location.search, registry, screen, variation]);
 
   const firstScreen = registry.screensFor({ handoff })[0];
   const firstComponent = registry.componentsFor(handoff)[0];

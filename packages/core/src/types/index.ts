@@ -156,13 +156,23 @@ export type Scenario = {
 /** Uma opção de um controle. */
 export type ControlOption = { value: string; label: string };
 
-/** Um controle: uma dimensão de variação de um componente da tela. */
+/**
+ * Um controle: uma dimensão de variação de um componente — de um componente da
+ * tela (`ControlGroup.controls`) ou de um componente do catálogo
+ * (`ComponentPreview.controls`).
+ */
 export type Control = {
-  /** Id estável, único dentro da tela; vira parâmetro de URL `c.<id>`. */
+  /**
+   * Id estável, único dentro da tela (ou do componente do catálogo); vira
+   * parâmetro de URL `c.<id>`.
+   */
   id: string;
   label: string;
   options: ControlOption[];
-  /** Valor inicial; padrão = primeira opção. */
+  /**
+   * Valor inicial; padrão = primeira opção. Num controle de componente do
+   * catálogo também pode ser `"*"`: o controle abre em "todos os valores".
+   */
   default?: string;
   description?: string;
 };
@@ -256,6 +266,23 @@ export type ComponentPreviewProps<T = unknown> = {
   themeMode: string;
   /** `default` quando o produto não declara idiomas. */
   locale: string;
+  /**
+   * Um valor para cada controle do componente (id → value), sempre uma das
+   * opções declaradas. Vazio quando o componente não declara `controls`.
+   *
+   * Para um controle em "todos os valores" (ver `freeControls`) o valor aqui é
+   * o padrão dele, só para o mapa continuar completo: um preview que ignora
+   * `freeControls` mostra uma combinação válida em vez de receber `undefined`.
+   */
+  controls: Record<string, string>;
+  /**
+   * Ids dos controles que o painel deixou em "todos os valores", na ordem
+   * declarada. Vazio quando todo controle tem um valor escolhido — o preview
+   * mostra uma combinação só. Com algum id aqui, o preview deve desenhar todas
+   * as combinações das opções desses controles, mantendo os demais no valor de
+   * `controls`. Como a grade aparece é decisão do produto.
+   */
+  freeControls: string[];
 };
 
 /** Referência a um componente React do produto: função, classe, `memo`, `forwardRef` ou `lazy`. */
@@ -288,6 +315,13 @@ export type ComponentPreview<T = unknown> = {
   fixtures?: ComponentPreviewFixture<T>[];
   /** Id da fixture selecionada quando o deep link não informa outra. */
   defaultFixture?: string;
+  /**
+   * Controles do componente: uma dimensão de variação por controle (variante,
+   * tamanho, estado…), que se combinam. O painel Variações mostra um select para
+   * cada um, e o preview recebe os valores em `ComponentPreviewProps.controls`.
+   * Na URL, `c.<id>` só quando difere do padrão. Ver a decisão 0019.
+   */
+  controls?: Control[];
 };
 
 /* ------------------------------------------------------------------ *
@@ -572,6 +606,14 @@ export type ControlsState = {
    * cenário aplicados. Na URL, só o que difere vai como `c.<id>=<value>`.
    */
   screenControls?: Record<string, string>;
+  /**
+   * Valores dos controles do componente aberto (id → value), já com os valores
+   * iniciais aplicados. Um valor pode ser `"*"`: o controle está em "todos os
+   * valores". Na URL, só o que difere do valor inicial vai como
+   * `c.<id>=<value>` (`c.<id>=*` para "todos"). Ausente quando não há
+   * componente aberto ou ele não declara controles.
+   */
+  componentControls?: Record<string, string>;
 };
 
 /** Abas do painel direito do chrome. */

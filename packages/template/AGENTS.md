@@ -76,7 +76,10 @@ um Design Space que roda só local é caso suportado, não pendência.
    `name`.
 6. Liste em `components` os ids do catálogo que a tela usa, e dê `source` a cada
    componente novo em `src/components/catalog.tsx`. É o que a descrição do PR
-   leva para a engenharia.
+   leva para a engenharia. Se o componente tem propriedades que se combinam
+   (variante, tamanho, estado), declare cada uma em `controls` do item e leia os
+   valores em `controls` no preview, em vez de criar uma fixture para cada
+   combinação.
 7. Preencha `implementation` em cada entrada do catálogo com o componente real
    — a mesma função que as telas importam —, como `Button` e `StatusBadge` em
    `src/components/catalog.tsx`. É por ela que o botão "Destacar componentes"

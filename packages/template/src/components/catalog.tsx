@@ -1,9 +1,10 @@
 import type {
   ComponentPreview,
   ComponentPreviewProps,
+  Control,
 } from "@brucesantos/design-space";
 
-import { Button, Card, StatusBadge } from "./primitives.js";
+import { Button, Card, StatusBadge, type ButtonSize, type ButtonVariant } from "./primitives.js";
 
 type ButtonPreviewData = {
   state: "default" | "filled" | "empty" | "loading" | "error" | "disabled" | "long-content";
@@ -13,7 +14,74 @@ type ButtonPreviewData = {
   secondaryLabel?: string;
 };
 
-function ButtonPreview({ data }: ComponentPreviewProps<ButtonPreviewData>) {
+/**
+ * Uma dimensão de variação por controle. No painel, cada uma vira um select no
+ * cartão do componente, e as escolhas se combinam: "Perigo" + "Grande" é
+ * `?component=actions.buttons&c.variant=danger&c.size=lg`. O que é propriedade
+ * do componente fica aqui; o que é conteúdo fica nas fixtures.
+ */
+const buttonControls: Control[] = [
+  {
+    id: "variant",
+    label: "Variante",
+    description: "Peso visual da ação principal.",
+    options: [
+      { value: "primary", label: "Primária" },
+      { value: "secondary", label: "Secundária" },
+      { value: "ghost", label: "Fantasma" },
+      { value: "danger", label: "Perigo" },
+    ],
+  },
+  {
+    id: "size",
+    label: "Tamanho",
+    default: "md",
+    options: [
+      { value: "sm", label: "Pequeno" },
+      { value: "md", label: "Médio" },
+      { value: "lg", label: "Grande" },
+    ],
+  },
+];
+
+/**
+ * Todas as combinações dos controles soltos, com os demais no valor fixado. O
+ * motor só diz quais estão soltos (`freeControls`); as opções são as que este
+ * arquivo declarou, e a ordem das combinações é a dos controles.
+ */
+function casesOf(
+  controls: Record<string, string>,
+  freeControls: string[],
+): { values: Record<string, string>; caption: string }[] {
+  let cases = [{ values: controls, caption: "" }];
+  for (const control of buttonControls.filter((item) => freeControls.includes(item.id))) {
+    cases = cases.flatMap((entry) =>
+      control.options.map((option) => ({
+        values: { ...entry.values, [control.id]: option.value },
+        caption: entry.caption ? `${entry.caption} · ${option.label}` : option.label,
+      })),
+    );
+  }
+  return cases;
+}
+
+/**
+ * O preview combina duas coisas que o painel Variações oferece para o mesmo
+ * componente: a **fixture** traz o conteúdo (títulos, rótulos, estado dos
+ * dados) e os **controles** trazem as propriedades do componente — aqui,
+ * variante e tamanho. Os valores chegam em `controls` já com os padrões
+ * aplicados, e sempre são uma das opções declaradas.
+ *
+ * No painel, todo controle tem também "todos os valores", e o botão "Ver matriz
+ * completa" põe todos nisso de uma vez. Os controles que estão assim chegam em
+ * `freeControls`, e o preview desenha uma combinação por célula: eles variam, e
+ * os que o painel fixou ficam no valor de `controls`. Com `freeControls` vazio
+ * sobra uma combinação só. Como a grade aparece é decisão deste arquivo; o
+ * motor só entrega o estado.
+ */
+function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<ButtonPreviewData>) {
+  const variant = controls.variant as ButtonVariant;
+  const size = controls.size as ButtonSize;
   const content = data ?? {
     state: "default",
     title: "Botões",
@@ -28,21 +96,37 @@ function ButtonPreview({ data }: ComponentPreviewProps<ButtonPreviewData>) {
       <p className="mt-2 text-sm text-ink-500">{content.description}</p>
       <Card className="mt-6 flex flex-wrap items-start gap-4">
         {content.state === "loading" ? (
-          <Button unavailableReason="Aguarde o carregamento">Carregando…</Button>
+          <Button size={size} unavailableReason="Aguarde o carregamento">Carregando…</Button>
         ) : content.state === "error" ? (
-          <Button variant="secondary">Tentar novamente</Button>
+          <Button variant="secondary" size={size}>Tentar novamente</Button>
         ) : content.state === "empty" ? (
           <span className="text-sm text-ink-500">Nenhuma ação disponível.</span>
+        ) : freeControls.length > 0 ? (
+          <ul className="m-0 flex list-none flex-wrap items-end gap-x-6 gap-y-5 p-0" aria-label="Matriz de combinações">
+            {casesOf(controls, freeControls).map((entry) => (
+              <li key={`${entry.values.variant}/${entry.values.size}`} className="flex flex-col items-start gap-2">
+                <Button
+                  variant={entry.values.variant as ButtonVariant}
+                  size={entry.values.size as ButtonSize}
+                  unavailableReason={content.state === "disabled" ? "Ação indisponível neste estado" : undefined}
+                >
+                  {content.primaryLabel ?? "Confirmar"}
+                </Button>
+                {entry.caption && <span className="text-xs text-ink-500">{entry.caption}</span>}
+              </li>
+            ))}
+          </ul>
         ) : (
           <>
             <Button
-              variant="primary"
+              variant={variant}
+              size={size}
               unavailableReason={content.state === "disabled" ? "Ação indisponível neste estado" : undefined}
             >
               {content.primaryLabel ?? "Confirmar"}
             </Button>
             {content.secondaryLabel && (
-              <Button variant="secondary">{content.secondaryLabel}</Button>
+              <Button variant="secondary" size={size}>{content.secondaryLabel}</Button>
             )}
           </>
         )}
@@ -78,6 +162,7 @@ const buttons: ComponentPreview<ButtonPreviewData> = {
     // componentes" acha cada botão na tela, sem marcação no JSX.
     implementation: Button,
     preview: ButtonPreview,
+    controls: buttonControls,
     defaultFixture: "default",
     fixtures: [
       {

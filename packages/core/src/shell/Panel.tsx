@@ -4,13 +4,18 @@
  * Variações responde "em que situação esta tela está?" — no topo o contexto
  * (persona, rede, tema, idioma, fonte de dados), depois um bloco por grupo de
  * controles da tela e, por último, os cenários como atalhos para combinações.
- * Informações responde "o que eu preciso saber
- * para implementar?" — rota, intenção, comportamento esperado, regras e de onde
- * vem cada componente no sistema real, com o texto pronto para o PR.
+ * Com um componente do catálogo aberto, o contexto é só tema e idioma, e o bloco
+ * dele traz as fixtures e um select por controle. Informações responde "o que eu
+ * preciso saber para implementar?" — rota, intenção, comportamento esperado,
+ * regras e de onde vem cada componente no sistema real, com o texto pronto para
+ * o PR.
  */
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import {
+  componentControlInitial,
+  componentControlsOf,
   controlDefault,
   normalizeSearch,
   scenarioMatchesControls,
@@ -170,23 +175,106 @@ function Variations({
   const labels = useLabels();
   const p = labels.panel;
 
+  const product = registry.product;
+  const modes = product.theme?.modes ?? [];
+  const locales = product.theme?.locales ?? [];
+  // Tema e idioma valem para tela e para componente; persona, rede e fonte de
+  // dados são da situação de uma tela.
+  const appearance = (
+    <>
+      {modes.length > 1 && (
+        <Select
+          label={p.theme}
+          value={controls.themeMode ?? modes[0]!}
+          options={modes.map((mode) => ({ value: mode, label: mode }))}
+          onChange={(value) => onChange({ themeMode: value })}
+        />
+      )}
+      {locales.length > 1 && (
+        <Select
+          label={p.locale}
+          value={controls.locale ?? locales[0]!}
+          options={locales.map((locale) => ({ value: locale, label: locale }))}
+          onChange={(value) => onChange({ locale: value })}
+        />
+      )}
+    </>
+  );
+
   if (component) {
     const fixtures = component.fixtures ?? [];
-    if (fixtures.length === 0) return <p className="ds-empty">{p.noComponentVariations}</p>;
+    const own = componentControlsOf(component);
+    const hasContext = modes.length > 1 || locales.length > 1;
+    const hasVariations = fixtures.length > 0 || own.length > 0;
+    if (!hasVariations && !hasContext) return <p className="ds-empty">{p.noComponentVariations}</p>;
     const current = componentFixture.fixture;
+    // Todo controle de componente tem, além das opções dele, "todos os
+    // valores". O que o preview mostra sai só dos selects: tudo em "todos" é a
+    // matriz completa, alguns fixados é a matriz filtrada, todos fixados é uma
+    // combinação só. O botão do topo põe todos em "todos" e fica desabilitado
+    // quando já estão.
+    const componentValues = Object.fromEntries(
+      own.map((control) => [
+        control.id,
+        controls.componentControls?.[control.id] ?? componentControlInitial(control),
+      ]),
+    );
+    const fullMatrix = own.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
     return (
       <div className="ds-vcards">
+        {own.length > 0 && (
+          <div data-ds-filter>
+            <button
+              type="button"
+              className="ds-btn ds-vcards__action"
+              disabled={fullMatrix}
+              onClick={() =>
+                onChange({
+                  componentControls: Object.fromEntries(
+                    own.map((control) => [control.id, ANY_CONTROL_VALUE]),
+                  ),
+                })
+              }
+            >
+              {p.matrix}
+            </button>
+          </div>
+        )}
         {componentFixture.didFallback && componentFixture.requestedId && current && (
           <p className="ds-notice">{p.fixtureFallback(componentFixture.requestedId, current.id)}</p>
         )}
-        <Card title={component.name} hint={current?.description}>
-          <Select
-            label={p.componentVariations}
-            value={current?.id ?? ""}
-            options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
-            onChange={(value) => onChange({ fixture: value })}
-          />
-        </Card>
+        {hasContext && <Card title={p.context}>{appearance}</Card>}
+        {hasVariations ? (
+          <Card title={component.name} hint={current?.description}>
+            {fixtures.length > 0 && (
+              <Select
+                visibleLabel
+                label={p.componentVariations}
+                value={current?.id ?? ""}
+                options={fixtures.map((fixture) => ({ value: fixture.id, label: fixture.label }))}
+                onChange={(value) => onChange({ fixture: value })}
+              />
+            )}
+            {own.map((control) => (
+              <Select
+                key={control.id}
+                visibleLabel
+                label={control.label}
+                hint={control.description}
+                value={componentValues[control.id]!}
+                options={[
+                  { value: ANY_CONTROL_VALUE, label: p.matrixAny },
+                  ...(control.options ?? []),
+                ]}
+                onChange={(value) =>
+                  onChange({ componentControls: { ...componentValues, [control.id]: value } })
+                }
+              />
+            ))}
+          </Card>
+        ) : (
+          <p className="ds-empty">{p.noComponentVariations}</p>
+        )}
       </div>
     );
   }
@@ -194,9 +282,6 @@ function Variations({
   if (!screen) return <p className="ds-empty">{p.nothingSelected}</p>;
 
   const variations = screen.variations;
-  const product = registry.product;
-  const modes = product.theme?.modes ?? [];
-  const locales = product.theme?.locales ?? [];
   const adapters = product.dataSources?.adapters ?? [];
   const values = controls.screenControls ?? {};
   // O atalho fica destacado enquanto a combinação atual ainda é a dele.
@@ -223,22 +308,7 @@ function Variations({
           options={NETWORK_STATES.map((state) => ({ value: state, label: labels.network[state] }))}
           onChange={(value) => onChange({ network: value as NetworkState })}
         />
-        {modes.length > 1 && (
-          <Select
-            label={p.theme}
-            value={controls.themeMode ?? modes[0]!}
-            options={modes.map((mode) => ({ value: mode, label: mode }))}
-            onChange={(value) => onChange({ themeMode: value })}
-          />
-        )}
-        {locales.length > 1 && (
-          <Select
-            label={p.locale}
-            value={controls.locale ?? locales[0]!}
-            options={locales.map((locale) => ({ value: locale, label: locale }))}
-            onChange={(value) => onChange({ locale: value })}
-          />
-        )}
+        {appearance}
         {adapters.length > 0 && (
           <Select
             label={p.dataSource}
@@ -338,8 +408,12 @@ function Card({
 }
 
 /**
- * Todo controle é um select, sem rótulo visível: as opções dizem o que são. O
- * rótulo fica para o leitor de tela, para a dica e para o filtro do painel.
+ * Todo controle é um select. Nas telas ele não tem rótulo visível: o cartão é
+ * de um componente da tela e as opções dizem o que são; o rótulo fica para o
+ * leitor de tela, para a dica e para o filtro do painel. No cartão de um
+ * componente do catálogo os selects são as propriedades dele, uma embaixo da
+ * outra, e opções como "padrão" ou "md" não dizem de qual: ali o rótulo é
+ * visível (`visibleLabel`), sobre o select.
  */
 function Select({
   label,
@@ -347,16 +421,22 @@ function Select({
   value,
   options,
   onChange,
+  visibleLabel = false,
 }: {
   label: string;
   hint?: string;
   value: string;
   options: { value: string; label: string }[];
   onChange: (value: string) => void;
+  visibleLabel?: boolean;
 }) {
   return (
-    <label className="ds-vcard__field" data-ds-filter title={hint ? `${label} — ${hint}` : label}>
-      <span className="ds-visually-hidden">{label}</span>
+    <label
+      className={visibleLabel ? "ds-vcard__field ds-vcard__field--labeled" : "ds-vcard__field"}
+      data-ds-filter
+      title={hint ? `${label} — ${hint}` : label}
+    >
+      <span className={visibleLabel ? "ds-field__label" : "ds-visually-hidden"}>{label}</span>
       <select className="ds-select" value={value} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -395,6 +475,7 @@ function Info({
 
   if (component) {
     const usages = registry.usagesOf(component.id, { handoff: controls.handoff });
+    const own = componentControlsOf(component);
     return (
       <div className="ds-info">
         <Section title={i.component}>
@@ -410,6 +491,16 @@ function Info({
             </Definition>
           )}
         </Section>
+        {own.length > 0 && (
+          <Section title={i.controls}>
+            <ControlValues
+              controls={own}
+              values={controls.componentControls ?? {}}
+              initial={componentControlInitial}
+              any={labels.panel.matrixAny}
+            />
+          </Section>
+        )}
         <Section title={i.usedIn}>
           {usages.length === 0 ? (
             <p className="ds-muted">{i.notUsed}</p>
@@ -463,17 +554,9 @@ function Info({
 
       {screen.controls.length > 0 && (
         <Section title={i.controls}>
-          {screen.controls.flatMap((group) =>
-            group.controls.map((control) => {
-              const value = values[control.id] ?? controlDefault(control);
-              const option = control.options.find((item) => item.value === value);
-              return (
-                <Definition key={`${group.id}/${control.id}`} term={control.label}>
-                  {option?.label ?? value} <code>{`c.${control.id}=${value}`}</code>
-                </Definition>
-              );
-            }),
-          )}
+          {screen.controls.map((group) => (
+            <ControlValues key={group.id} controls={group.controls} values={values} />
+          ))}
         </Section>
       )}
 
@@ -511,6 +594,36 @@ function Info({
         </Section>
       )}
     </div>
+  );
+}
+
+/** Cada controle com o valor atual e o parâmetro de URL que o reproduz. */
+function ControlValues({
+  controls,
+  values,
+  initial = controlDefault,
+  any,
+}: {
+  controls: Control[];
+  values: Record<string, string>;
+  /** Valor de um controle sem valor no estado. */
+  initial?: (control: Control) => string;
+  /** Texto de "todos os valores"; só os controles de componente têm. */
+  any?: string;
+}) {
+  return (
+    <>
+      {controls.map((control) => {
+        const value = values[control.id] ?? initial(control);
+        const option = (control.options ?? []).find((item) => item.value === value);
+        const text = any && value === ANY_CONTROL_VALUE ? any : (option?.label ?? value);
+        return (
+          <Definition key={control.id} term={control.label}>
+            {text} <code>{`c.${control.id}=${value}`}</code>
+          </Definition>
+        );
+      })}
+    </>
   );
 }
 

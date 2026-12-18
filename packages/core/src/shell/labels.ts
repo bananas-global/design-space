@@ -105,6 +105,10 @@ export type Labels = {
     shortcuts: string;
     toggleGroup: (group: string) => string;
     openComponent: (component: string) => string;
+    /** Botão que põe todos os controles do componente em "todos os valores". */
+    matrix: string;
+    /** Opção de todo select de controle de componente: "todos os valores". */
+    matrixAny: string;
   };
   info: {
     screen: string;
@@ -144,6 +148,8 @@ export type Labels = {
     close: string;
     invalidControl: (id: string, value: string, fallback: string) => string;
     unknownControl: (id: string, value: string) => string;
+    /** O mesmo aviso de `unknownControl`, com um componente do catálogo aberto. */
+    unknownComponentControl: (id: string, value: string) => string;
   };
   /**
    * Texto da descrição do PR que `design-space-pr` escreve: o bloco gerado do
@@ -295,6 +301,8 @@ export const DEFAULT_LABELS: Labels = {
     shortcuts: "Atalhos",
     toggleGroup: (group) => `Mostrar ou ocultar ${group}`,
     openComponent: (component) => `Abrir ${component} no catálogo`,
+    matrix: "Ver matriz completa",
+    matrixAny: "Todos os valores",
   },
 
   info: {
@@ -332,6 +340,8 @@ export const DEFAULT_LABELS: Labels = {
       `O controle \`${id}\` não tem a opção \`${value}\`. Exibindo \`${fallback}\`.`,
     unknownControl: (id, value) =>
       `A tela não tem o controle \`${id}\` (pedido \`${value}\` na URL). O parâmetro foi ignorado.`,
+    unknownComponentControl: (id, value) =>
+      `O componente não tem o controle \`${id}\` (pedido \`${value}\` na URL). O parâmetro foi ignorado.`,
   },
 
   pr: {
@@ -474,6 +484,8 @@ export const EN_US_LABELS: Labels = {
     shortcuts: "Shortcuts",
     toggleGroup: (group) => `Show or hide ${group}`,
     openComponent: (component) => `Open ${component} in the catalog`,
+    matrix: "View full matrix",
+    matrixAny: "All values",
   },
 
   info: {
@@ -511,6 +523,8 @@ export const EN_US_LABELS: Labels = {
       `Control \`${id}\` has no option \`${value}\`. Showing \`${fallback}\`.`,
     unknownControl: (id, value) =>
       `This screen has no control \`${id}\` (\`${value}\` requested in the URL). The parameter was ignored.`,
+    unknownComponentControl: (id, value) =>
+      `This component has no control \`${id}\` (\`${value}\` requested in the URL). The parameter was ignored.`,
   },
 
   pr: {

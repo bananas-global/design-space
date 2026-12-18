@@ -155,6 +155,20 @@ cobre padrão, preenchido, vazio, carregando, erro, desabilitado e conteúdo lon
 `feedback.status` demonstra que um componente antigo sem fixture continua válido.
 Estado interativo efêmero, como foco ou modal aberto, permanece local ao preview.
 
+As **propriedades** de um componente — variante, tamanho, estado — ficam em
+`controls` do item, uma por controle, e se combinam: o painel Variações mostra um
+select para cada uma, o preview lê os valores em `controls`, e a URL leva só o
+que difere do padrão (`?component=actions.buttons&c.variant=danger&c.size=lg`).
+`actions.buttons` declara Variante e Tamanho ao lado das fixtures: a fixture
+traz o conteúdo, o controle traz a propriedade.
+
+Cada select tem também a opção "todos os valores" (`c.<id>=*` na URL), e o botão
+**Ver matriz completa**, no topo do painel, põe todos os controles nela de uma
+vez. O preview recebe em `freeControls` os ids dos controles que estão assim e
+desenha as combinações — veja `casesOf` em `src/components/catalog.tsx`, que
+combina as opções deles e mantém os demais no valor de `controls`. Para um
+controle abrir já em "todos os valores", declare `default: "*"` nele.
+
 Para entrega à engenharia, `HandoffScope` limita por URL os cenários, padrões de
 rota e componentes autorizados. O motor aplica a allowlist a telas, variações,
 busca e catálogo visual e bloqueia tentativas fora do recorte. O modelo está em [`docs/handoff.md`](docs/handoff.md). Esse mecanismo é

@@ -184,14 +184,23 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
           controls.flowStep === undefined ? undefined : controls.flowStep - 1,
         )
       : undefined;
-  /** O rascunho que grava: cada tela aberta vira um passo dele. */
-  const [recording, setRecording] = useState<string>();
-  const recordingAlive = recording !== undefined && drafts.some((flow) => flow.id === recording);
+  /** O rascunho aberto no editor da aba Fluxos. */
+  const [editing, setEditing] = useState<string>();
+  /** Se o editor grava: cada tela aberta vira um passo do rascunho. */
+  const [recordingOn, setRecordingOn] = useState(false);
+  const editingAlive = editing !== undefined && drafts.some((flow) => flow.id === editing);
   useEffect(() => {
-    if (recording !== undefined && !recordingAlive) setRecording(undefined);
-  }, [recording, recordingAlive]);
+    if (editing !== undefined && !editingAlive) setEditing(undefined);
+  }, [editing, editingAlive]);
+  const recording = editingAlive && recordingOn ? editing : undefined;
+  /**
+   * No canvas a aba da lateral é a do canvas. Com um rascunho no editor, a aba
+   * Fluxos fica presa nele enquanto o centro mostra as telas por onde se grava;
+   * escolher outra aba a solta, e "Ver o fluxo" prende de novo.
+   */
+  const [flowsPinned, setFlowsPinned] = useState(false);
   // No canvas de fluxos, abrir um passo é rever o fluxo, não andar por ele.
-  const recordable = recordingAlive && board !== "flows" && !rootWithNothing;
+  const recordable = recording !== undefined && board !== "flows" && !rootWithNothing;
   useEffect(() => {
     if (!recordable || !recording) return;
     const step = stepFromLocation(registry, {
@@ -370,26 +379,74 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     if (options?.focus !== false) requestFocus(flowItemId(flowId, index));
   };
 
+  // Gravar é andar pelas telas: do canvas de fluxos, vai para o de telas.
+  const toScreensCanvas = () => {
+    if (board === "flows") {
+      setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+    }
+  };
+  /** Um rascunho novo, aberto no editor e gravando: a tela aberta é o passo 1. */
   const newFlow = () => {
-    const id = newDraftId(flows.map((flow) => flow.id));
-    const count = drafts.length + 1;
+    const ids = flows.map((flow) => flow.id);
+    const titles = new Set(flows.map((flow) => flow.title));
+    let count = drafts.length + 1;
+    while (titles.has(labels.flows.untitled(count))) count += 1;
+    const id = newDraftId(ids);
     setDrafts((current) => [...current, { id, title: labels.flows.untitled(count), steps: [] }]);
-    setRecording(id);
-    // Gravar é andar pelas telas: do canvas de fluxos, vai para o de telas.
-    if (board === "flows") setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+    setEditing(id);
+    setRecordingOn(true);
+    setFlowsPinned(true);
+    toScreensCanvas();
+  };
+  /** Abrir um rascunho no editor não grava: quem quer gravar liga. */
+  const editFlow = (id: string) => {
+    setEditing(id);
+    setRecordingOn(false);
+    setFlowsPinned(true);
+  };
+  /** Sair do editor. Rascunho sem passo nenhum não tem o que guardar. */
+  const finishFlow = () => {
+    const flow = drafts.find((item) => item.id === editing);
+    if (flow && flow.steps.length === 0) removeDraft(flow.id);
+    setEditing(undefined);
+    setRecordingOn(false);
+    setFlowsPinned(false);
+    // No canvas, concluir mostra o fluxo desenhado: o canvas de fluxos, com a
+    // câmera no primeiro passo dele.
+    if (!board) return;
+    const first = flow?.steps[0];
+    const target =
+      flow && first
+        ? flowStepLocation(registry, { ...controls, canvas: "flows", camera: undefined }, flow.id, 0, first)
+        : undefined;
+    if (flow && target) {
+      go(target.path, target.search);
+      requestFocus(flowItemId(flow.id, 0));
+    } else if (board !== "flows") {
+      showBoard("flows");
+    }
+  };
+  const recordFlow = (on: boolean) => {
+    setRecordingOn(on);
+    if (on) toScreensCanvas();
   };
   const changeDraft = (next: FlowDefinition) =>
     setDrafts((current) => current.map((flow) => (flow.id === next.id ? next : flow)));
   const removeDraft = (id: string) => setDrafts((current) => current.filter((flow) => flow.id !== id));
+  const restoreDraft = (flow: FlowDefinition) =>
+    setDrafts((current) => (current.some((item) => item.id === flow.id) ? current : [...current, flow]));
+  /** A cópia de um fluxo — declarado ou rascunho — abre no editor. */
   const duplicateFlow = (id: string) => {
     const source = flows.find((flow) => flow.id === id);
     if (!source) return;
-    const copy = { ...source, id: newDraftId(flows.map((flow) => flow.id)), steps: source.steps.map((step) => ({ ...step })) };
+    const copy = {
+      ...source,
+      id: newDraftId(flows.map((flow) => flow.id)),
+      title: labels.flows.copyOf(source.title),
+      steps: source.steps.map((step) => ({ ...step })),
+    };
     setDrafts((current) => [...current, copy]);
-  };
-  const recordFlow = (id: string) => {
-    setRecording(id);
-    if (board === "flows") setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+    editFlow(copy.id);
   };
 
   // Trocar de visão entra no histórico; mudar a seleção dentro do canvas, não.
@@ -507,8 +564,14 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             handoff={handoff}
             activeScreen={screen?.id}
             activeComponent={component?.id}
-            tab={board}
-            onTab={showBoard}
+            tab={board && editingAlive && flowsPinned ? "flows" : board}
+            onTab={(kind) => {
+              if (editingAlive) {
+                setFlowsPinned(kind === "flows");
+                if (kind === "flows") return;
+              }
+              showBoard(kind);
+            }}
             onOpenScreen={(id) => {
               openScreen(id);
               requestFocus(id);
@@ -524,16 +587,20 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               flows,
               activeFlow: activeFlow?.id,
               activeStep,
-              recording: recordingAlive ? recording : undefined,
+              editing: editingAlive ? editing : undefined,
+              // No canvas de fluxos nada grava: abrir um passo é rever o fluxo.
+              recording: recording !== undefined && board !== "flows",
               onNew: newFlow,
+              onEdit: editFlow,
+              onFinish: finishFlow,
               onRecord: recordFlow,
-              onStop: () => setRecording(undefined),
               onOpenStep: (flowId, index) => {
                 openFlowStep(flowId, index);
                 if (leftOpen) closeSide();
               },
               onChange: changeDraft,
               onRemove: removeDraft,
+              onRestore: restoreDraft,
               onDuplicate: duplicateFlow,
             }}
             floating={sides.floatLeft}

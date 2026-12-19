@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { FRAME_SELECTOR } from "@brucesantos/design-space/testing";
 
 /**
  * Fluxos desenhados contra o preview: a aba Fluxos, o canvas de fluxos com as
@@ -42,37 +43,38 @@ test.describe("fluxos desenhados", () => {
     await expect(item(page, "aprovar-uma-solicitacao:2")).toHaveAttribute("data-entered", "true");
   });
 
-  test("Novo fluxo grava as telas abertas, e o rascunho vira código para colar no produto", async ({ page, context }) => {
+  test("Novo fluxo abre o editor gravando, e o rascunho vira código para colar no produto", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.goto("/requests?scenario=requests.queue");
     await flowsTab(page).click();
     await sidebar(page).getByRole("button", { name: "New flow" }).click();
-    await expect(sidebar(page).locator(".ds-flow-recording")).toContainText('Recording "Untitled flow 1"');
 
-    await sidebar(page).getByRole("tab", { name: "Screens" }).click();
-    await sidebar(page).getByRole("button", { name: "Detalhe da solicitação" }).click();
-    await sidebar(page).getByRole("button", { name: "Stop recording" }).click();
-    await expect(sidebar(page).locator(".ds-flow-recording")).toHaveCount(0);
+    // O editor: nome em foco, gravando, e a tela aberta já é o passo 1.
+    const editor = sidebar(page).locator(".ds-flow-editor");
+    await expect(editor.getByLabel("Flow name")).toBeFocused();
+    await expect(editor.locator(".ds-flow-rec")).toHaveAttribute("data-on", "true");
+    await editor.getByLabel("Flow name").fill("Revisar a fila");
 
-    await flowsTab(page).click();
-    // O rascunho é o último: depois dos declarados. O nome muda no meio do teste.
-    const draft = sidebar(page).locator(".ds-flow").last();
-    await expect(draft.locator(".ds-group-section__title")).toHaveText("Untitled flow 1");
-    await expect(draft.locator(".ds-flow__steps .ds-item__title")).toHaveText([
-      "1. Fila de solicitações",
-      "2. Detalhe da solicitação",
+    // Andar dentro da UI do produto grava, sem tirar o editor da vista.
+    await page.frameLocator(FRAME_SELECTOR).locator("a[href^=\"/requests/\"]").first().click();
+    await expect(editor.locator(".ds-flow-step__name")).toHaveText([
+      "Fila de solicitações",
+      "Detalhe da solicitação",
     ]);
+    await editor.getByRole("button", { name: "Pause" }).click();
+    await editor.getByLabel("What leads to step 2").fill("Abrir a primeira");
 
-    await draft.getByRole("button", { name: "Edit" }).click();
-    await draft.getByLabel("Flow name").fill("Revisar a fila");
-    await draft.getByLabel("What leads to step 2").fill("Abrir a primeira");
-    await draft.getByRole("button", { name: "Done" }).click();
-    await draft.getByRole("button", { name: "Copy code" }).click();
-    await expect(draft.getByRole("status")).toHaveText(/Code copied/);
+    await editor.getByRole("button", { name: "Copy code" }).click();
+    await expect(editor.locator(".ds-flow__notice")).toHaveText(/Code copied/);
     const code = await page.evaluate(() => navigator.clipboard.readText());
     expect(code).toContain('id: "revisar-a-fila"');
     expect(code).toContain('{ route: "/requests", scenario: "requests.queue" }');
     expect(code).toContain('via: "Abrir a primeira"');
+
+    await editor.getByRole("button", { name: "Done" }).click();
+    const draft = sidebar(page).locator(".ds-flow").last();
+    await expect(draft.locator(".ds-group-section__title")).toHaveText("Revisar a fila");
+    await expect(draft.getByRole("button", { name: "Revisar a fila actions" })).toBeVisible();
 
     // O rascunho sobrevive à recarga: fica no navegador.
     await page.reload();

@@ -92,9 +92,15 @@ export function Sidebar({
   // A aba segue o item aberto: um link de componente abre em Componentes. As
   // duas abas aparecem sempre, mesmo vazias — a aba vazia diz onde as telas
   // entram.
-  // Um passo de fluxo aberto fica na aba Fluxos.
+  // Um passo de fluxo aberto fica na aba Fluxos. Com um rascunho no editor, a
+  // aba não muda sozinha: gravar é abrir telas, e cada uma tiraria o editor da
+  // vista.
+  // Lido por ref: abrir e fechar o editor não é motivo para trocar de aba.
   const activeFlow = flowsTab?.activeFlow;
+  const editingFlow = useRef(flowsTab?.editing);
+  editingFlow.current = flowsTab?.editing;
   useEffect(() => {
+    if (editingFlow.current) return;
     if (activeComponent && hasComponents) setTab("components");
     else if (activeFlow && activeScreen) setTab("flows");
     else if (activeScreen && hasScreens) setTab("screens");
@@ -107,9 +113,11 @@ export function Sidebar({
   };
 
   const hidden = floating && !open;
-  const recordingFlow = flowsTab?.recording
-    ? flowsTab.flows.find((flow) => flow.id === flowsTab.recording)
-    : undefined;
+  // Gravando com a aba Fluxos fora da vista: a faixa diz e leva de volta.
+  const recordingFlow =
+    flowsTab?.recording && currentTab !== "flows"
+      ? flowsTab.flows.find((flow) => flow.id === flowsTab.editing)
+      : undefined;
   const onRevealRef = useRef(onReveal);
   onRevealRef.current = onReveal;
 
@@ -201,7 +209,13 @@ export function Sidebar({
         onEnter={openCandidate}
       />
 
-      {recordingFlow && flowsTab && <RecordingBar flow={recordingFlow} onStop={flowsTab.onStop} />}
+      {recordingFlow && flowsTab && (
+        <RecordingBar
+          flow={recordingFlow}
+          onBack={() => selectTab("flows")}
+          onPause={() => flowsTab.onRecord(false)}
+        />
+      )}
 
       <div className="ds-tabs" role="tablist" aria-label={s.tabs} onKeyDown={onTabListKeyDown}>
         <TabButton

@@ -99,10 +99,13 @@ está num canvas).
   no meio, de traço e texto constantes na tela; navegar dentro de um passo em
   uso leva ao passo seguinte que é aquela tela.
 
-  **Novo fluxo** grava: cada tela aberta depois dele — pela lista, pelo canvas
-  ou dentro da UI do produto — vira um passo, até parar. O rascunho fica no
-  navegador, por produto, edita-se à mão (nome, setas, ordem, tirar e pôr
-  telas) e **Copiar código** escreve a declaração para colar em `flows`.
+  **Novo fluxo** abre o editor de um rascunho, gravando: cada tela aberta
+  depois dele — pela lista, pelo canvas ou dentro da UI do produto — vira um
+  passo, até pausar. No editor também se dá nome, escreve o que leva a cada
+  passo, reordena, tira e põe telas; "Concluir" volta à lista. O rascunho fica
+  no navegador, por produto; as ações de um fluxo ficam num menu "⋯" com texto
+  (editar, copiar código, duplicar, apagar com "Desfazer"), e **Copiar
+  código** escreve a declaração para colar em `flows`.
   Validação nova: fluxo sem id, id repetido, sem título, passo com rota ou
   cenário que não existe, ou cenário de outra tela (erros); fluxo sem passos
   (aviso). O template declara dois fluxos. Ver a

@@ -389,10 +389,13 @@ flows: [
 A aba **Fluxos** (com a etiqueta "beta" enquanto a proposta não é aceita), ao
 lado de Telas e Componentes, lista os fluxos e os passos;
 clicar num passo abre a tela nele. No canvas, a aba mostra um fluxo por linha,
-um quadro por passo, com setas. **Novo fluxo** grava: cada tela aberta depois
-dele — pela lista, pelo canvas ou dentro da UI do produto — vira um passo, até
-parar. O rascunho fica no navegador, edita-se à mão (nome, setas, ordem, tirar
-e pôr telas) e **Copiar código** escreve a declaração para colar aqui. Com
+um quadro por passo, com setas. **Novo fluxo** abre o editor do rascunho,
+gravando: cada tela aberta depois dele — pela lista, pelo canvas ou dentro da
+UI do produto — vira um passo, até pausar. No editor também se dá nome,
+escreve o que leva a cada passo, reordena, tira e põe telas; **Concluir** volta
+à lista. O rascunho fica no navegador, e as ações dele (editar, copiar código,
+duplicar, apagar) ficam no menu "⋯" do fluxo; **Copiar código** escreve a
+declaração para colar aqui. Com
 acesso ao repositório do produto real, o caminho mais fiel é outro: um agente
 lê as navegações de lá e escreve `flows` direto. Ver a
 [0023](../../docs/decisions/0023-fluxos-desenhados.md), que ainda é proposta.

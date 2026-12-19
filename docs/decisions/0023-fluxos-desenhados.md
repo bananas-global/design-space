@@ -45,26 +45,39 @@ botão de criar.
 2. **A aba Fluxos, com a etiqueta "beta".** A etiqueta diz que a
    funcionalidade ainda está em teste e pode mudar; aparece ao lado do rótulo
    na aba aberta e vai no nome acessível ("Fluxos (beta)") e na dica da aba
-   fechada. Sai quando a proposta for aceita. A aba lista os declarados e,
-   depois, os rascunhos (com a etiqueta "rascunho"), cada um com os passos
-   numerados e o rótulo da seta.
-   Clicar num passo abre a tela dele; o passo aberto fica marcado.
-3. **Criar gravando.** "Novo fluxo" cria um rascunho e começa a gravar: a tela
-   aberta vira o passo 1, e cada tela aberta depois disso — pela lista, pelo
-   canvas ou navegando dentro da UI do produto — vira o passo seguinte, até
-   "Parar de gravar". Abrir de novo o mesmo passo não repete. Uma faixa entre a
-   busca e as abas diz que está gravando, em qualquer aba. Gravar no canvas de
-   fluxos levaria a rever o fluxo, não a andar por ele: "Novo fluxo" dali vai
-   para o canvas de telas.
-4. **Editar à mão.** Num rascunho: nome, o rótulo de cada seta, subir, descer,
-   tirar um passo e "Adicionar uma tela" (uma lista das telas). "Gravar mais
-   passos" retoma a gravação no fim.
+   fechada. Sai quando a proposta for aceita. A aba tem duas vistas, cada uma
+   com um trabalho só:
+   - **a lista**, para ler e abrir: os declarados e, depois, os rascunhos
+     (com a etiqueta "rascunho"), cada um com os passos numerados e o rótulo
+     da seta. Clicar num passo abre a tela dele; o passo aberto fica marcado.
+     As ações de um fluxo ficam num menu "⋯" no canto do cabeçalho, com
+     texto — num rascunho, editar, copiar código, duplicar e apagar (com
+     "Desfazer"); num declarado, duplicar e copiar código;
+   - **o editor**, para montar um rascunho, que toma o lugar da lista: voltar,
+     nome, a caixa da gravação, os passos e, embaixo, "Concluir" e "Copiar
+     código".
+3. **Criar gravando.** "Novo fluxo" abre o editor com um rascunho novo, o nome
+   em foco e a gravação ligada: a tela aberta vira o passo 1, e cada tela
+   aberta depois disso — pela lista, pelo canvas ou navegando dentro da UI do
+   produto — vira o passo seguinte. Abrir de novo o mesmo passo não repete.
+   "Pausar" e "Gravar" trocam a gravação na caixa dela, que diz o estado.
+   Enquanto o editor está aberto a aba Fluxos não muda sozinha; quem vai a
+   outra aba vê uma faixa no alto ("Gravando ...", quantos passos, "Ver o
+   fluxo"). No canvas, a aba Fluxos fica com o editor e o centro mostra o
+   canvas de telas, por onde se grava; gravar no canvas de fluxos seria rever
+   o fluxo, não andar por ele.
+4. **Editar à mão.** No editor: nome, o que leva a cada passo (um campo por
+   passo, a partir do segundo), subir, descer e tirar — ferramentas que
+   aparecem com o ponteiro ou o foco na linha — e "Adicionar uma tela".
+   Editar um rascunho que já existe abre com a gravação pausada. "Concluir"
+   volta à lista; rascunho sem nenhum passo é descartado; no canvas, concluir
+   leva ao canvas de fluxos, com a câmera no primeiro passo.
 5. **Guardar: navegador e código.** Rascunhos ficam no `localStorage`, por
    produto (`ds:flows:<produto>`), com id `draft-N`. "Copiar código" escreve a
    declaração — com id tirado do título — para colar em `flows`; sem acesso à
    área de transferência, o código aparece num campo para copiar à mão. Os
    declarados não se editam na aba: são do repositório; "Duplicar como
-   rascunho" faz uma cópia editável.
+   rascunho" faz uma cópia, com "(cópia)" no nome, e a abre no editor.
 6. **O canvas de fluxos** (`canvas=flows`). Cada fluxo é uma linha; cada passo,
    um quadro da tela no estado do passo, com o nome "2. Detalhe da
    solicitação"; setas ligam os passos na ordem, com o rótulo no meio. O traço
@@ -184,6 +197,10 @@ produto, como as outras.
 
 ## Limitações conhecidas do protótipo
 
+- Ligar a gravação com uma tela aberta que não é o último passo grava essa
+  tela como o próximo passo, como "Novo fluxo" faz com o passo 1.
+- O menu de ações do último fluxo de uma lista longa abre embaixo do botão e
+  pode pedir rolagem.
 - A busca da lateral não olha os fluxos.
 - Clicar numa variação no painel com um passo aberto leva ao canvas de telas.
 - Uma posição arrastada é do índice do passo: tirar um passo do meio desloca as

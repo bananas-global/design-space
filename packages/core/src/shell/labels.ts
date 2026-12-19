@@ -87,32 +87,48 @@ export type Labels = {
     /** Dica de uma aba fechada que tem etiqueta: o nome e a etiqueta. */
     tabTagged: (label: string, tag: string) => string;
   };
-  /** A aba Fluxos e o canvas de fluxos. */
+  /** A aba Fluxos, o editor de rascunho e o canvas de fluxos. */
   flows: {
     region: string;
     newFlow: string;
     /** Nome de um rascunho novo, antes de alguém dar outro. */
     untitled: (n: number) => string;
+    /** Nome da cópia de um fluxo. */
+    copyOf: (title: string) => string;
     empty: string;
     emptyCanvas: string;
     /** Etiqueta do fluxo que só existe neste navegador. */
     draft: string;
     /** Etiqueta da aba Fluxos: a funcionalidade ainda está em teste e pode mudar. */
     beta: string;
+    /** Faixa no alto da lateral, gravando com a aba Fluxos fora da vista. */
     recording: (title: string) => string;
+    stepsSoFar: (count: number) => string;
+    backToFlow: string;
+    pause: string;
+    record: string;
+    recordingOn: string;
+    recordingOff: string;
     recordingHint: string;
-    stop: string;
-    recordMore: string;
+    pausedHint: string;
     edit: string;
+    /** Sobre o editor: o que está aberto nele. */
+    editingDraft: string;
+    /** Voltar do editor para a lista (conclui). */
+    back: string;
     done: string;
     copyCode: string;
     copied: string;
     copyFailed: string;
     remove: string;
+    removed: (title: string) => string;
+    undo: string;
     duplicate: string;
-    /** Nome do grupo de ações de um fluxo. */
+    /** Nome do menu de ações de um fluxo. */
     actions: (title: string) => string;
     titleField: string;
+    steps: string;
+    stepActions: (step: number) => string;
     viaField: (step: number) => string;
     viaPlaceholder: string;
     moveUp: (step: number) => string;
@@ -122,6 +138,7 @@ export type Labels = {
     stepName: (step: number, screen: string) => string;
     missingScreen: (route: string) => string;
     noSteps: string;
+    noStepsRecording: string;
   };
   panel: {
     region: string;
@@ -365,25 +382,37 @@ export const DEFAULT_LABELS: Labels = {
     region: "Canvas de fluxos",
     newFlow: "Novo fluxo",
     untitled: (n) => `Fluxo sem nome ${n}`,
+    copyOf: (title) => `${title} (cópia)`,
     empty: "Nenhum fluxo ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
     emptyCanvas: "Nenhum fluxo com passos. Crie um na aba Fluxos.",
     draft: "rascunho",
     beta: "beta",
     recording: (title) => `Gravando "${title}"`,
-    recordingHint: "Abra as telas na ordem do fluxo: cada uma vira um passo.",
-    stop: "Parar de gravar",
-    recordMore: "Gravar mais passos",
+    stepsSoFar: (count) => (count === 1 ? "1 passo até agora" : `${count} passos até agora`),
+    backToFlow: "Ver o fluxo",
+    pause: "Pausar",
+    record: "Gravar",
+    recordingOn: "Gravando a navegação",
+    recordingOff: "Gravação pausada",
+    recordingHint: "Cada tela que você abrir, aqui ou dentro do centro, vira o próximo passo.",
+    pausedHint: "Navegue sem gravar, ou adicione telas abaixo.",
     edit: "Editar",
+    editingDraft: "Editando rascunho",
+    back: "Voltar aos fluxos",
     done: "Concluir",
     copyCode: "Copiar código",
     copied: "Código copiado. Cole em flows, na definição do produto.",
     copyFailed: "Não deu para copiar. Selecione o código e copie à mão.",
-    remove: "Apagar o rascunho",
+    remove: "Apagar rascunho",
+    removed: (title) => `"${title}" apagado.`,
+    undo: "Desfazer",
     duplicate: "Duplicar como rascunho",
     actions: (title) => `Ações de ${title}`,
     titleField: "Nome do fluxo",
+    steps: "Passos",
+    stepActions: (step) => `Ações do passo ${step}`,
     viaField: (step) => `O que leva ao passo ${step}`,
-    viaPlaceholder: "Ex.: abrir a solicitação",
+    viaPlaceholder: "O que leva até aqui?",
     moveUp: (step) => `Subir o passo ${step}`,
     moveDown: (step) => `Descer o passo ${step}`,
     removeStep: (step) => `Tirar o passo ${step}`,
@@ -391,6 +420,7 @@ export const DEFAULT_LABELS: Labels = {
     stepName: (step, screen) => `${step}. ${screen}`,
     missingScreen: (route) => `Tela fora deste branch: ${route}`,
     noSteps: "Sem passos ainda.",
+    noStepsRecording: "Abra uma tela para ela virar o passo 1.",
   },
 
   panel: {
@@ -628,25 +658,37 @@ export const EN_US_LABELS: Labels = {
     region: "Flows canvas",
     newFlow: "New flow",
     untitled: (n) => `Untitled flow ${n}`,
+    copyOf: (title) => `${title} (copy)`,
     empty: "No flows yet. Create one by recording a walk through the screens, or by building it by hand.",
     emptyCanvas: "No flow has steps. Create one in the Flows tab.",
     draft: "draft",
     beta: "beta",
     recording: (title) => `Recording "${title}"`,
-    recordingHint: "Open the screens in the order of the flow: each one becomes a step.",
-    stop: "Stop recording",
-    recordMore: "Record more steps",
+    stepsSoFar: (count) => (count === 1 ? "1 step so far" : `${count} steps so far`),
+    backToFlow: "View flow",
+    pause: "Pause",
+    record: "Record",
+    recordingOn: "Recording navigation",
+    recordingOff: "Recording paused",
+    recordingHint: "Every screen you open, here or inside the center, becomes the next step.",
+    pausedHint: "Browse without recording, or add screens below.",
     edit: "Edit",
+    editingDraft: "Editing draft",
+    back: "Back to flows",
     done: "Done",
     copyCode: "Copy code",
     copied: "Code copied. Paste it into flows, in the product definition.",
     copyFailed: "Could not copy. Select the code and copy it by hand.",
-    remove: "Delete the draft",
+    remove: "Delete draft",
+    removed: (title) => `"${title}" deleted.`,
+    undo: "Undo",
     duplicate: "Duplicate as a draft",
     actions: (title) => `${title} actions`,
     titleField: "Flow name",
+    steps: "Steps",
+    stepActions: (step) => `Step ${step} actions`,
     viaField: (step) => `What leads to step ${step}`,
-    viaPlaceholder: "E.g. open the request",
+    viaPlaceholder: "What leads here?",
     moveUp: (step) => `Move step ${step} up`,
     moveDown: (step) => `Move step ${step} down`,
     removeStep: (step) => `Remove step ${step}`,
@@ -654,6 +696,7 @@ export const EN_US_LABELS: Labels = {
     stepName: (step, screen) => `${step}. ${screen}`,
     missingScreen: (route) => `Screen not on this branch: ${route}`,
     noSteps: "No steps yet.",
+    noStepsRecording: "Open a screen to make it step 1.",
   },
 
   panel: {

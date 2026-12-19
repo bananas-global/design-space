@@ -472,21 +472,74 @@
   border-left: 1px solid var(--ds-border);
 }
 
-/* Aba Fluxos: o botão de criar no alto, e em cada fluxo as ações dele numa
-   linha, antes dos passos. */
+/* Botões menores e sem borda, para ações dentro de uma linha: o menu "⋯" de
+   um fluxo, as ferramentas de um passo, voltar do editor. */
+.ds-btn--small {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-btn--small.ds-btn--icon {
+  width: 28px;
+  padding: 0;
+}
+
+.ds-btn--quiet {
+  border-color: transparent;
+  color: var(--ds-muted);
+}
+
+.ds-btn--quiet:hover:not(:disabled) {
+  color: var(--ds-fg);
+}
+
+/* A ação principal de uma vista: cheio na cor do texto. */
+.ds-btn--primary,
+.ds-btn--primary:hover:not(:disabled) {
+  border-color: var(--ds-fg);
+  background: var(--ds-fg);
+  color: var(--ds-bg);
+}
+
+/* Aba Fluxos, lista: criar no alto; cada fluxo é um cabeçalho de grupo com o
+   menu de ações ao lado, e os passos embaixo, como os itens de um grupo. */
 .ds-flows__new.ds-btn {
   margin: 4px 0 10px;
 }
 
-.ds-flow__body {
-  display: grid;
-  gap: 8px;
-  padding: 4px 0 8px 22px;
+/* O menu fica no canto do cabeçalho, por cima dele: antes no documento, para
+   o cabeçalho continuar logo antes dos passos (a linha-guia do grupo). */
+.ds-flow {
+  position: relative;
 }
 
-.ds-flow__actions {
+.ds-flow > .ds-menu-anchor {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  z-index: 2;
+}
+
+.ds-group-section__head.ds-flow__toggle {
+  padding-right: 34px;
+}
+
+.ds-flow__notice {
+  padding: 2px 8px 6px 28px;
+}
+
+.ds-flow__undo {
   display: flex;
-  gap: 4px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
 }
 
 .ds-flow__code.ds-input {
@@ -502,18 +555,213 @@
   padding-left: 0;
 }
 
-.ds-flow__edit {
+/* Menu de ações: abre embaixo do botão, alinhado à direita, por cima da lista. */
+.ds-menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.ds-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+}
+
+.ds-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ds-row-h);
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--ds-radius) - 2px);
+  background: none;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-menu__item .ds-icon {
+  color: var(--ds-muted);
+}
+
+.ds-menu__item:hover:not(:disabled),
+.ds-menu__item:focus-visible {
+  background: var(--ds-tint-hover);
+  outline: 0;
+}
+
+.ds-menu__item:disabled {
+  color: var(--ds-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Editor de rascunho: uma coluna, de cima para baixo — voltar, nome,
+   gravação, passos, ações. */
+.ds-flow-editor {
+  display: grid;
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+
+.ds-flow-editor__top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+}
+
+.ds-flow-editor__kicker {
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-flow-editor__section {
+  display: grid;
+  gap: 8px;
+}
+
+.ds-flow-editor__empty.ds-empty {
+  padding: 10px;
+  border: 1px dashed var(--ds-tint);
+  border-radius: var(--ds-radius);
+}
+
+.ds-flow-editor__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Gravação: uma caixa com o estado e o botão que o troca. Ligada, borda e
+   ponto cheios; pausada, apagados. */
+.ds-flow-rec {
   display: grid;
   gap: 4px;
-  padding: 6px 0;
+  padding: 8px 8px 10px 10px;
+  border: 1px solid var(--ds-tint);
+  border-radius: var(--ds-radius);
 }
 
-.ds-flow__edit + .ds-flow__edit {
-  border-top: 1px solid var(--ds-border);
+.ds-flow-rec__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.ds-flow__edit > .ds-group {
-  justify-self: start;
+.ds-flow-rec__line > .ds-flow-recording__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-flow-rec[data-on="true"] {
+  border-color: var(--ds-fg);
+}
+
+.ds-flow-rec:not([data-on="true"]) .ds-flow-recording__dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ds-muted);
+}
+
+.ds-flow-rec__hint {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+  line-height: 1.4;
+}
+
+/* Passos no editor: número numa bolinha, ligada à do próximo por um traço;
+   ao lado, o nome, o cenário e o campo do que leva até ali. */
+.ds-flow-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-flow-step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.ds-flow-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 2px;
+  left: 10px;
+  width: 1px;
+  background: var(--ds-tint);
+}
+
+.ds-flow-step__n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-top: 4px;
+  border: 1px solid var(--ds-tint);
+  border-radius: 50%;
+  color: var(--ds-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-flow-step__main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ds-flow-step__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+}
+
+.ds-flow-step__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As ferramentas do passo aparecem com o ponteiro ou o foco na linha; sem
+   ponteiro que paire, ficam sempre à vista. */
+.ds-flow-step__tools {
+  display: flex;
+  flex: none;
+}
+
+@media (hover: hover) {
+  .ds-flow-step:not(:hover):not(:focus-within) .ds-flow-step__tools {
+    opacity: 0;
+  }
+}
+
+.ds-flow-step__via.ds-input {
+  height: 30px;
+  font-size: var(--ds-fs-sm);
 }
 
 /* Gravando: uma faixa entre a busca e as abas, à vista em qualquer aba. */

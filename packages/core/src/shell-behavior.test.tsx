@@ -2903,23 +2903,61 @@ describe("fluxos desenhados", () => {
     expect(flowsTab(container).getAttribute("aria-selected")).toBe("true");
   });
 
-  it("Novo fluxo grava as telas abertas até parar, e o rascunho fica no navegador", async () => {
+  /** No editor o número fica na bolinha; o nome vem sem ele. */
+  const editorSteps = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-flow-step")].map(
+      (item) => `${item.querySelector(".ds-flow-step__n")?.textContent}. ${item.querySelector(".ds-flow-step__name")?.textContent}`,
+    );
+  const menuOf = async (container: HTMLElement, title: string) => {
+    await click(button(container, f.actions(title)));
+    return container.querySelector<HTMLElement>(".ds-menu")!;
+  };
+  const menuItem = (menu: HTMLElement, name: string) =>
+    [...menu.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find((item) => item.textContent === name)!;
+
+  it("Novo fluxo abre o editor gravando: a tela aberta é o passo 1, e cada tela aberta depois vira o próximo", async () => {
     const container = await mount("/requests?scenario=queue");
     await click(flowsTab(container));
     expect(container.querySelector(".ds-flows .ds-empty")?.textContent).toBe(f.empty);
 
     await click(button(container, f.newFlow));
-    // A faixa de gravação fica à vista, com o nome do rascunho, e a tela aberta é o passo 1.
-    expect(container.querySelector(".ds-flow-recording")?.textContent).toContain(f.recording(f.untitled(1)));
-    expect(steps(container)).toEqual([f.stepName(1, "Request queue")]);
+    // O editor toma a aba: nome em foco e selecionado, gravação ligada.
+    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    expect(name.value).toBe(f.untitled(1));
+    expect(document.activeElement).toBe(name);
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBe("true");
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue")]);
 
+    // Gravando, abrir telas por outra aba: a aba não volta sozinha, e a faixa
+    // no alto diz que grava e leva de volta ao editor.
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
     await click(button(container, "Request detail"));
     // Abrir a mesma tela de novo não repete o passo.
     await click(button(container, "Request detail"));
-    await click(button(container, f.stop));
+    const bar = container.querySelector(".ds-flow-recording")!;
+    expect(bar.textContent).toContain(f.recording(f.untitled(1)));
+    expect(bar.textContent).toContain(f.stepsSoFar(2));
+    await click(button(container, f.backToFlow));
     expect(container.querySelector(".ds-flow-recording")).toBeNull();
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
 
+    // Pausado, abrir uma tela não grava.
+    await click(button(container, f.pause));
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
+    await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
+    // O item da fila leva a contagem de variações no texto.
+    await click(
+      [...container.querySelectorAll(".ds-sidebar .ds-item")].find(
+        (item) => item.querySelector(".ds-item__title")?.textContent === "Request queue",
+      )!,
+    );
+    expect(container.querySelector(".ds-flow-recording")).toBeNull();
+    await click(flowsTab(container));
+    expect(editorSteps(container)).toHaveLength(2);
+
+    await click(button(container, f.done));
+    expect(container.querySelector(".ds-flow-editor")).toBeNull();
+    expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
     const stored = JSON.parse(window.localStorage.getItem("ds:flows:reference") ?? "[]");
     expect(stored).toEqual([
       {
@@ -2933,6 +2971,18 @@ describe("fluxos desenhados", () => {
     ]);
   });
 
+  it("concluir um rascunho sem passos não deixa nada para trás", async () => {
+    const container = await mount("/?canvas=flows");
+    await click(flowsTab(container));
+    await click(button(container, f.newFlow));
+    // Do canvas de fluxos, gravar leva ao de telas; nada aberto, nada gravado.
+    expect(new URLSearchParams(window.location.search).get("canvas")).toBe("screens");
+    expect(container.querySelector(".ds-flow-editor__empty")?.textContent).toBe(f.noStepsRecording);
+    await click(button(container, f.back));
+    expect(container.querySelector(".ds-flow-editor")).toBeNull();
+    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
+  });
+
   it("um rascunho se edita à mão e vira código para colar no produto", async () => {
     window.localStorage.setItem(
       "ds:flows:reference",
@@ -2943,15 +2993,16 @@ describe("fluxos desenhados", () => {
     const container = await mount("/requests?scenario=queue");
     await click(flowsTab(container));
 
-    await click(button(container, f.edit));
-    const title = container.querySelector<HTMLInputElement>(".ds-flow__title-field input")!;
+    await click(menuItem(await menuOf(container, "Draft"), f.edit));
+    // Editar um rascunho que existe não liga a gravação.
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
+    const title = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
     await act(async () => setInputValue(title, "Decide a request"));
-    await choose(container.querySelector<HTMLSelectElement>(".ds-flow__add select")!, "/requests/:id");
+    await choose(container.querySelector<HTMLSelectElement>(`select[aria-label="${f.addStep}"]`)!, "/requests/:id");
     const via = container.querySelector<HTMLInputElement>(`input[aria-label="${f.viaField(2)}"]`)!;
     await act(async () => setInputValue(via, "Open it"));
     await click(button(container, f.moveUp(2)));
-    await click(button(container, f.done));
-    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
 
     await click(button(container, f.copyCode));
     expect(writeText).toHaveBeenCalledWith(
@@ -2966,9 +3017,57 @@ describe("fluxos desenhados", () => {
         "},",
       ].join("\n"),
     );
-    expect(container.querySelector(".ds-flow [role='status']")?.textContent).toBe(f.copied);
+    expect(container.querySelector(".ds-flow-editor .ds-flow__notice")?.textContent).toBe(f.copied);
 
-    await click(button(container, f.remove));
+    await click(button(container, f.done));
+    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+
+    // Apagar avisa e dá para desfazer.
+    await click(menuItem(await menuOf(container, "Decide a request"), f.remove));
     expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
+    expect(container.querySelector(".ds-flow__undo")?.textContent).toContain(f.removed("Decide a request"));
+    await click(button(container, f.undo));
+    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+  });
+
+  it("as ações de um fluxo ficam num menu com texto, que se usa pelo teclado", async () => {
+    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
+    await click(flowsTab(container));
+    // Nenhuma fileira de ícones na lista: só o botão do menu, no canto do cabeçalho.
+    expect(container.querySelectorAll(".ds-flows .ds-flow > .ds-menu-anchor .ds-btn")).toHaveLength(1);
+    expect(container.querySelectorAll(".ds-flows .ds-btn--icon")).toHaveLength(1);
+
+    const trigger = button(container, f.actions("Review a request"));
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    const menu = await menuOf(container, "Review a request");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    // Declarado: duplicar e copiar, sem editar nem apagar.
+    expect([...menu.querySelectorAll("[role='menuitem']")].map((item) => item.textContent)).toEqual([
+      f.duplicate,
+      f.copyCode,
+    ]);
+    expect(document.activeElement).toBe(menuItem(menu, f.duplicate));
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(menuItem(menu, f.copyCode));
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector(".ds-menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    // Clique fora fecha.
+    await menuOf(container, "Review a request");
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(container.querySelector(".ds-menu")).toBeNull();
+
+    // Duplicar abre a cópia no editor, com outro nome.
+    await click(menuItem(await menuOf(container, "Review a request"), f.duplicate));
+    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    expect(name.value).toBe(f.copyOf("Review a request"));
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
   });
 });

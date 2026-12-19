@@ -31,6 +31,14 @@ export const FRAME_ATTRIBUTE = "data-ds-frame";
 export const COMPONENT_ATTRIBUTE = "data-ds-component";
 
 /**
+ * Atributo do `<iframe>` de um quadro do canvas, com o que ele mostra:
+ * `component` ou `screen`. O quadro lê do próprio elemento, e não da URL, para
+ * o endereço dele ser o mesmo da visão de um item — é isso que deixa abrir e
+ * fechar um item no canvas sem recarregar o quadro.
+ */
+export const BOARD_ATTRIBUTE = "data-ds-board";
+
+/**
  * Parâmetros que só o chrome lê. Ficam fora do endereço do quadro: trocar zoom
  * ou tema do chrome não é assunto da UI do produto.
  */
@@ -41,6 +49,10 @@ export const CHROME_ONLY_PARAMS: readonly string[] = [
   PARAM.panelTab,
   PARAM.zoom,
   PARAM.rotated,
+  PARAM.canvas,
+  PARAM.camera,
+  PARAM.flow,
+  PARAM.flowStep,
 ];
 
 /**
@@ -67,6 +79,19 @@ export type FrameMessage =
    * destaque sai do quadro — sem contagem, que é diferente de total zero.
    */
   | { ds: 1; type: "highlight"; counts: HighlightCounts | null }
+  /**
+   * Quadro do canvas → pai: a caixa do conteúdo no documento do quadro, em px.
+   * É como o quadro de um componente toma o tamanho do que o preview desenha.
+   */
+  | { ds: 1; type: "size"; x: number; y: number; width: number; height: number }
+  /**
+   * Quadro do canvas → pai: pinça ou Cmd/Ctrl + rolagem com o ponteiro dentro
+   * do quadro. O quadro cancela o zoom da página e entrega o gesto ao canvas,
+   * com o ponto em px do documento do quadro.
+   */
+  | { ds: 1; type: "zoom"; deltaY: number; x: number; y: number }
+  /** Quadro do canvas → pai: Esc com o foco dentro do quadro. */
+  | { ds: 1; type: "exit" }
   /** Pai → quadro: novo estado, sem recarregar. */
   | { ds: 1; type: "location"; url: string };
 
@@ -165,6 +190,16 @@ function isFrameMessage(data: unknown): data is FrameMessage {
       return typeof (message as { url?: unknown }).url === "string";
     case "shortcut":
       return ["C", "K", "F"].includes((message as { key?: unknown }).key as string);
+    case "size": {
+      const { x, y, width, height } = message as Partial<Record<"x" | "y" | "width" | "height", unknown>>;
+      return [x, y, width, height].every((value) => typeof value === "number" && Number.isFinite(value) && value >= 0);
+    }
+    case "zoom": {
+      const { deltaY, x, y } = message as Partial<Record<"deltaY" | "x" | "y", unknown>>;
+      return [deltaY, x, y].every((value) => typeof value === "number" && Number.isFinite(value));
+    }
+    case "exit":
+      return true;
     case "highlight": {
       const counts = (message as { counts?: unknown }).counts;
       if (counts === null) return true;
@@ -206,6 +241,21 @@ export function postFrameMessage(
     target?.postMessage(message, origin);
   } catch {
     // Janela fechada ou em outra origem: nada a sincronizar.
+  }
+}
+
+/**
+ * O que este quadro mostra no canvas, lido do `<iframe>` que o contém;
+ * `undefined` fora do canvas, na janela própria e em outra origem.
+ */
+export function boardFrameKind(
+  win: Window | undefined = typeof window === "undefined" ? undefined : window,
+): "component" | "screen" | undefined {
+  try {
+    const value = win?.frameElement?.getAttribute(BOARD_ATTRIBUTE);
+    return value === "component" || value === "screen" ? value : undefined;
+  } catch {
+    return undefined;
   }
 }
 

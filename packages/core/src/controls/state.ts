@@ -18,8 +18,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type {
+  BoardKind,
   ChromeTheme,
   ControlsState,
+  FlowStep,
   NavigateOptions,
   NetworkState,
   PanelTab,
@@ -28,6 +30,7 @@ import type {
 import { componentControlsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { Scenario } from "../types/index.js";
 import { NETWORK_STATES } from "../types/index.js";
+import { matchPath, screenHref } from "../router/index.js";
 import {
   ANY_CONTROL_VALUE,
   CONTROL_PARAM_PREFIX,
@@ -114,6 +117,7 @@ export function parseControls(search: string, registry: Registry, path?: string)
     : undefined;
 
   const network = params.get(PARAM.network);
+  const canvas = parseBoardKind(params.get(PARAM.canvas), registry, Boolean(component));
 
   const target = component ? undefined : controlTarget(registry, scenario, path);
   const screenControls =
@@ -157,6 +161,10 @@ export function parseControls(search: string, registry: Registry, path?: string)
       ? (params.get(PARAM.panelTab) as PanelTab)
       : "variations",
     zoom: clampZoom(params.get(PARAM.zoom)),
+    canvas,
+    camera: canvas ? parseCameraParam(params.get(PARAM.camera)) : undefined,
+    flow: component ? undefined : params.get(PARAM.flow) || undefined,
+    flowStep: component || !params.get(PARAM.flow) ? undefined : parseFlowStep(params.get(PARAM.flowStep)),
     rotated: params.get(PARAM.rotated) === "1",
     highlight: params.get(PARAM.highlight) === "1",
     screenControls,
@@ -254,6 +262,15 @@ export function serializeControls(
   if (state.panelTab === "info") params.set(PARAM.panelTab, "info");
   const zoom = clampZoom(state.zoom === undefined ? null : String(state.zoom));
   if (zoom !== ZOOM_DEFAULT) params.set(PARAM.zoom, String(zoom));
+  if (state.canvas) {
+    params.set(PARAM.canvas, state.canvas);
+    const camera = parseCameraParam(state.camera ?? null);
+    if (camera) params.set(PARAM.camera, camera);
+  }
+  if (state.flow && !state.component) {
+    params.set(PARAM.flow, state.flow);
+    if (state.flowStep !== undefined) params.set(PARAM.flowStep, String(state.flowStep));
+  }
   if (state.rotated) params.set(PARAM.rotated, "1");
   if (state.highlight) params.set(PARAM.highlight, "1");
   applyHandoffScope(params, state.handoff);
@@ -271,7 +288,8 @@ export type DesignSpaceState = {
    * {@link keepScreenQuery}). Parte sempre do endereço mais recente: chamadas
    * seguidas no mesmo ciclo se acumulam.
    */
-  setControls: (patch: Partial<ControlsState>) => void;
+  /** Replace por padrão; `push` quando a mudança é de visão e deve entrar no histórico. */
+  setControls: (patch: Partial<ControlsState>, options?: { push?: boolean }) => void;
   /**
    * Muda controles da tela (id → value) sobre os valores mais recentes, numa só
    * atualização de URL. Sem mudança efetiva, não toca no histórico.
@@ -463,14 +481,15 @@ export function useDesignSpaceState(
   }, [controls, location, registry]);
 
   const setControls = useCallback(
-    (patch: Partial<ControlsState>) => {
+    (patch: Partial<ControlsState>, options?: { push?: boolean }) => {
       const latest = locationRef.current;
       const next = { ...latestControls(), ...patch };
       // Troca de controle é replace, não push: o histórico do navegador deve
-      // registrar navegação entre situações, não cada ajuste de viewport.
+      // registrar navegação entre situações, não cada ajuste de viewport. Quem
+      // muda de visão pede push.
       const search = keepScreenQuery(serializeControls(next, registry, latest.path), latest.search);
       if (search === latest.search) return;
-      push(latest.path, search, true);
+      push(latest.path, search, !options?.push);
     },
     [latestControls, push, registry],
   );
@@ -510,6 +529,10 @@ export function useDesignSpaceState(
         // Os controles voltam ao que o cenário fixa, sobre os padrões da tela.
         screenControls: undefined,
         componentControls: undefined,
+        canvas: controls.canvas ? "screens" : undefined,
+        camera: controls.canvas === "screens" ? controls.camera : undefined,
+        flow: undefined,
+        flowStep: undefined,
       };
       push(scenario.route, serializeControls(next, registry, scenario.route), false);
     },
@@ -518,57 +541,16 @@ export function useDesignSpaceState(
 
   const openComponent = useCallback(
     (componentId: string, openOptions?: { replace?: boolean }) => {
-      const component = registry.component(componentId);
-      if (!component || !handoffAllowsComponent(controls.handoff, componentId)) return;
-
-      const next: ControlsState = {
-        ...controls,
-        scenario: undefined,
-        component: component.id,
-        persona: undefined,
-        fixture: undefined,
-        network: "success",
-        screenControls: undefined,
-        componentControls: undefined,
-      };
-      next.fixture =
-        registry.componentFixture(component.id, component.defaultFixture)?.id ??
-        component.fixtures?.[0]?.id;
-      push("/", serializeControls(next, registry), openOptions?.replace ?? false);
+      const target = componentLocation(registry, controls, componentId);
+      if (target) push(target.path, target.search, openOptions?.replace ?? false);
     },
     [controls, push, registry],
   );
 
   const openScreen = useCallback(
     (screenId: string, openOptions?: { replace?: boolean }) => {
-      const screen = registry.screensFor({ handoff: controls.handoff }).find((s) => s.id === screenId);
-      if (!screen) return;
-      const first = screen.variations[0];
-      if (first) {
-        const next: ControlsState = {
-          ...controls,
-          scenario: first.id,
-          component: undefined,
-          persona: first.persona,
-          fixture: first.fixture,
-          network: first.network ?? "success",
-          screenControls: undefined,
-          componentControls: undefined,
-        };
-        push(first.route, serializeControls(next, registry, first.route), openOptions?.replace ?? false);
-        return;
-      }
-      const next: ControlsState = {
-        ...controls,
-        scenario: undefined,
-        component: undefined,
-        persona: undefined,
-        fixture: undefined,
-        network: "success",
-        screenControls: undefined,
-        componentControls: undefined,
-      };
-      push(screen.href, serializeControls(next, registry, screen.href), openOptions?.replace ?? false);
+      const target = screenLocation(registry, controls, screenId);
+      if (target) push(target.path, target.search, openOptions?.replace ?? false);
     },
     [controls, push, registry],
   );
@@ -593,6 +575,138 @@ export function useDesignSpaceState(
     openScreen,
     go,
   };
+}
+
+/**
+ * O endereço que abre um componente do catálogo a partir do estado atual: o
+ * componente com a fixture inicial e os controles no valor inicial, mantendo o
+ * ambiente (viewport, tema, idioma, chrome). É o que `openComponent` abre e o
+ * que um quadro do canvas mostra enquanto o componente não está aberto.
+ * `undefined` para componente que não existe ou está fora do handoff. Pura.
+ */
+export function componentLocation(
+  registry: Registry,
+  controls: ControlsState,
+  componentId: string,
+): DesignSpaceLocation | undefined {
+  const component = registry.component(componentId);
+  if (!component || !handoffAllowsComponent(controls.handoff, componentId)) return undefined;
+
+  const next: ControlsState = {
+    ...controls,
+    scenario: undefined,
+    component: component.id,
+    persona: undefined,
+    fixture:
+      registry.componentFixture(component.id, component.defaultFixture)?.id ??
+      component.fixtures?.[0]?.id,
+    network: "success",
+    screenControls: undefined,
+    componentControls: undefined,
+    canvas: controls.canvas ? "components" : undefined,
+    // A câmera é de cada canvas: vindo do de telas, ela não vale aqui.
+    camera: controls.canvas === "components" ? controls.camera : undefined,
+    flow: undefined,
+    flowStep: undefined,
+  };
+  return { path: "/", search: serializeControls(next, registry) };
+}
+
+/**
+ * O endereço que abre uma tela a partir do estado atual: a primeira variação
+ * visível ou, sem variação, a rota crua, sem cenário, persona nem fixture. É o
+ * que `openScreen` abre e o que um quadro do canvas mostra enquanto a tela não
+ * está aberta. `undefined` para tela que não existe ou está fora do handoff.
+ * Pura.
+ */
+export function screenLocation(
+  registry: Registry,
+  controls: ControlsState,
+  screenId: string,
+): DesignSpaceLocation | undefined {
+  const screen = registry.screensFor({ handoff: controls.handoff }).find((s) => s.id === screenId);
+  if (!screen) return undefined;
+  const first = screen.variations[0];
+  const next: ControlsState = {
+    ...controls,
+    scenario: first?.id,
+    component: undefined,
+    persona: first?.persona,
+    fixture: first?.fixture,
+    network: first?.network ?? "success",
+    screenControls: undefined,
+    componentControls: undefined,
+    canvas: controls.canvas ? "screens" : undefined,
+    camera: controls.canvas === "screens" ? controls.camera : undefined,
+    flow: undefined,
+    flowStep: undefined,
+  };
+  const path = first?.route ?? screen.href;
+  return { path, search: serializeControls(next, registry, path) };
+}
+
+/**
+ * O endereço do canvas sem nenhum item aberto: a raiz, com o ambiente e sem
+ * cenário, componente, controles nem a query da tela. Pura.
+ */
+export function boardLocation(
+  registry: Registry,
+  controls: ControlsState,
+  kind: BoardKind,
+): DesignSpaceLocation {
+  const next: ControlsState = {
+    ...controls,
+    scenario: undefined,
+    component: undefined,
+    persona: undefined,
+    fixture: undefined,
+    network: "success",
+    screenControls: undefined,
+    componentControls: undefined,
+    canvas: kind,
+    // A câmera é de cada canvas: trocar de um para o outro não a leva junto.
+    camera: controls.canvas === kind ? controls.camera : undefined,
+    flow: kind === "flows" ? controls.flow : undefined,
+    flowStep: undefined,
+  };
+  return { path: "/", search: serializeControls(next, registry, "/") };
+}
+
+/**
+ * O endereço que abre um passo de um fluxo desenhado: a tela do passo, no
+ * cenário, nos parâmetros e nos controles que ele pede, com o fluxo marcado.
+ * No canvas de telas ou de fluxos, continua no mesmo canvas. `undefined` para
+ * tela que não existe ou está fora do handoff. Pura.
+ */
+export function flowStepLocation(
+  registry: Registry,
+  controls: ControlsState,
+  flowId: string,
+  index: number,
+  step: FlowStep,
+): DesignSpaceLocation | undefined {
+  const screen = registry.screensFor({ handoff: controls.handoff }).find((s) => s.id === step.route);
+  if (!screen) return undefined;
+  const scenario = registry.scenario(step.scenario);
+  const own = scenario && registry.screenOf(scenario)?.id === screen.id ? scenario : undefined;
+  const base = own ? (matchPath(screen.id, own.route) ?? {}) : (screen.route.params ?? {});
+  const path = screenHref(screen.id, { ...base, ...step.params });
+  const canvas = controls.canvas === "components" ? "screens" : controls.canvas;
+  const next: ControlsState = {
+    ...controls,
+    scenario: own?.id,
+    component: undefined,
+    persona: own?.persona,
+    fixture: own?.fixture,
+    network: own?.network ?? "success",
+    screenControls: step.controls ? { ...step.controls } : undefined,
+    componentControls: undefined,
+    canvas,
+    camera: canvas === controls.canvas ? controls.camera : undefined,
+    flow: flowId,
+    flowStep: index + 1,
+  };
+  return { path, search: serializeControls(next, registry, path) };
 }
 
 /**
@@ -742,6 +856,33 @@ export function clampZoom(value: string | null): number {
   const parsed = Number.parseInt(value, 10);
   if (!Number.isFinite(parsed)) return ZOOM_DEFAULT;
   return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, parsed));
+}
+
+/**
+ * O que o canvas mostra, a partir do texto da URL. `components` e `screens`
+ * valem como estão; qualquer outro valor não vazio (`canvas=1`) fica com o que
+ * o endereço abre. Com um componente aberto, o canvas é sempre o do catálogo.
+ */
+function parseFlowStep(value: string | null): number | undefined {
+  const step = Number(value);
+  return value && Number.isInteger(step) && step >= 1 ? step : undefined;
+}
+
+function parseBoardKind(
+  value: string | null,
+  registry: Registry,
+  hasComponent: boolean,
+): BoardKind | undefined {
+  if (!value || value === "0") return undefined;
+  if (hasComponent) return "components";
+  if (value === "components" || value === "screens" || value === "flows") return value;
+  return registry.screens.length > 0 ? "screens" : "components";
+}
+
+/** Câmera válida a partir do texto da URL: três inteiros, o último positivo. */
+export function parseCameraParam(value: string | null): string | undefined {
+  if (!value || !/^-?\d+_-?\d+_[1-9]\d*$/.test(value)) return undefined;
+  return value;
 }
 
 function currentLocation(): DesignSpaceLocation {

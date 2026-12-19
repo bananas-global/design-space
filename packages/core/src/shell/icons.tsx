@@ -31,7 +31,23 @@ export type IconName =
   | "variations"
   | "info"
   | "grid"
-  | "close";
+  | "close"
+  | "frame"
+  | "board"
+  | "fit-all"
+  | "fit-selection"
+  | "tidy"
+  | "keyboard"
+  | "flows"
+  | "record"
+  | "trash"
+  | "edit"
+  | "up"
+  | "down"
+  | "code"
+  | "more"
+  | "back"
+  | "pause";
 
 const PATHS: Record<IconName, ReactNode> = {
   mobile: (
@@ -141,12 +157,73 @@ const PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  frame: (
+    <>
+      <rect x="4" y="7" width="16" height="13" rx="1.5" />
+      <path d="M4 3.5h7" />
+    </>
+  ),
+  board: (
+    <>
+      <rect x="3" y="4" width="8" height="6" rx="1" />
+      <rect x="14.5" y="4" width="6.5" height="9" rx="1" />
+      <rect x="3" y="13.5" width="8" height="6.5" rx="1" />
+      <rect x="14.5" y="16.5" width="6.5" height="3.5" rx="1" />
+    </>
+  ),
+  "fit-all": (
+    <>
+      <path d="M4 8.5V5a1 1 0 0 1 1-1h3.5M15.5 4H19a1 1 0 0 1 1 1v3.5M20 15.5V19a1 1 0 0 1-1 1h-3.5M8.5 20H5a1 1 0 0 1-1-1v-3.5" />
+      <rect x="8.5" y="9" width="7" height="6" rx="1" />
+    </>
+  ),
+  "fit-selection": (
+    <>
+      <path d="M4 8.5V5a1 1 0 0 1 1-1h3.5M15.5 4H19a1 1 0 0 1 1 1v3.5M20 15.5V19a1 1 0 0 1-1 1h-3.5M8.5 20H5a1 1 0 0 1-1-1v-3.5" />
+      <path d="M12 9.5v5M9.5 12h5" />
+    </>
+  ),
+  tidy: (
+    <>
+      <path d="M4 4v16" />
+      <rect x="7.5" y="5" width="12.5" height="5" rx="1" />
+      <rect x="7.5" y="14" width="8" height="5" rx="1" />
+    </>
+  ),
+  keyboard: (
+    <>
+      <rect x="2.5" y="6" width="19" height="12" rx="2" />
+      <path d="M6.5 10h.01M10.2 10h.01M13.8 10h.01M17.5 10h.01M7.5 14h9" />
+    </>
+  ),
   copy: (
     <>
       <rect x="8.5" y="8.5" width="12" height="12" rx="2" />
       <path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
     </>
   ),
+  flows: (
+    <>
+      <rect x="3" y="4" width="6" height="6" rx="1.5" />
+      <rect x="15" y="14" width="6" height="6" rx="1.5" />
+      <path d="M9 7h3a3 3 0 0 1 3 3v4" />
+    </>
+  ),
+  record: <circle cx="12" cy="12" r="5.5" />,
+  trash: <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  code: <path d="M9 7 4 12l5 5M15 7l5 5-5 5" />,
+  more: (
+    <>
+      <circle cx="6" cy="12" r="1" />
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="18" cy="12" r="1" />
+    </>
+  ),
+  back: <path d="M15 6l-6 6 6 6" />,
+  pause: <path d="M9 6v12M15 6v12" />,
 };
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {

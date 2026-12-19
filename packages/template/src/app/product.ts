@@ -59,6 +59,30 @@ export const productDefinition: ProductDefinition = {
     },
   ],
 
+  // Fluxos desenhados: o caminho de alguém pelas telas, na ordem, com o que
+  // leva de uma à outra. Aparecem na aba Fluxos e no canvas de fluxos, com
+  // setas. Um fluxo novo nasce na própria aba — gravando a navegação ou
+  // montando à mão — e "Copiar código" escreve a declaração para colar aqui.
+  flows: [
+    {
+      id: "aprovar-uma-solicitacao",
+      title: "Aprovar uma solicitação",
+      steps: [
+        { route: "/requests", scenario: "requests.queue" },
+        { route: "/requests/:id", scenario: "requests.approve-allowed", via: "Abrir a solicitação" },
+        { route: "/requests", scenario: "requests.queue", via: "Aprovar e voltar à fila" },
+      ],
+    },
+    {
+      id: "aprovacao-bloqueada",
+      title: "Aprovação bloqueada por documento",
+      steps: [
+        { route: "/requests", scenario: "requests.queue" },
+        { route: "/requests/:id", scenario: "requests.approve-blocked-by-rule", via: "Abrir a solicitação" },
+      ],
+    },
+  ],
+
   // O motor é uma biblioteca já compilada e não consegue ler o ambiente de build
   // deste repositório. Quem tem acesso ao próprio build é o produto, então o
   // contexto vem daqui — sem isso o cabeçalho da revisão fica sem branch nem

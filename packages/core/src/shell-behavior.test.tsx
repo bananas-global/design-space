@@ -229,12 +229,19 @@ describe("chrome", () => {
     expect(container.querySelector(".ds-panel")?.textContent).toContain(DEFAULT_LABELS.panel.noMatch("zzzz-nada"));
   });
 
-  it("mostra Telas e Componentes, sem contagem fora da busca, e destaca o item ativo", async () => {
+  it("mostra Telas, Componentes e Fluxos, sem contagem fora da busca, e destaca o item ativo", async () => {
     const container = await mount("/requests?scenario=queue");
-    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map((tab) =>
-      tab.textContent?.replace(/\s+/g, " ").trim(),
+    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map(
+      (tab) => tab.getAttribute("aria-label") ?? tab.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(tabs).toEqual([DEFAULT_LABELS.sidebar.screensTab, DEFAULT_LABELS.sidebar.componentsTab]);
+    expect(tabs).toEqual([
+      DEFAULT_LABELS.sidebar.screensTab,
+      DEFAULT_LABELS.sidebar.componentsTab,
+      // A aba Fluxos leva a etiqueta "beta", visível ao lado do rótulo e no nome.
+      DEFAULT_LABELS.sidebar.tabTagged(DEFAULT_LABELS.sidebar.flowsTab, DEFAULT_LABELS.flows.beta),
+    ]);
+    const tag = container.querySelector(".ds-sidebar .ds-tab__tag");
+    expect(tag?.textContent).toBe(DEFAULT_LABELS.flows.beta);
     const active = container.querySelector(".ds-sidebar [aria-current='true']");
     expect(active?.textContent).toContain("Request queue");
   });
@@ -242,18 +249,21 @@ describe("chrome", () => {
   it("toda aba tem ícone; o rótulo só é visível na aberta, e a outra o leva no nome e na dica", async () => {
     const container = await mount("/requests?scenario=queue");
     const tabs = [...container.querySelectorAll<HTMLButtonElement>(".ds-tab")];
-    // Navegação (Telas, Componentes) e painel (Variações, Informações).
-    expect(tabs).toHaveLength(4);
+    // Navegação (Telas, Componentes, Fluxos) e painel (Variações, Informações).
+    expect(tabs).toHaveLength(5);
     for (const tab of tabs) {
       expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
       const label = tab.querySelector(".ds-tab__label")!;
+      const tag = tab.querySelector(".ds-tab__tag")?.textContent;
       // O rótulo continua no DOM das duas: é o nome acessível da aba.
-      expect(label.textContent).toBe(tab.textContent);
+      expect(label.textContent! + (tag ?? "")).toBe(tab.textContent);
       const selected = tab.getAttribute("aria-selected") === "true";
-      expect(tab.getAttribute("data-ds-tip")).toBe(selected ? null : label.textContent);
+      expect(tab.getAttribute("data-ds-tip")).toBe(
+        selected ? null : tag ? DEFAULT_LABELS.sidebar.tabTagged(label.textContent!, tag) : label.textContent,
+      );
       expect(tab.hasAttribute("title")).toBe(false);
     }
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "true", "false"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "true", "false"]);
 
     // Trocar de aba troca qual das duas mostra o rótulo.
     await click(button(container, DEFAULT_LABELS.sidebar.componentsTab));
@@ -271,26 +281,30 @@ describe("chrome", () => {
 
     for (const region of [".ds-sidebar", ".ds-panel"]) {
       const tabs = () => [...container.querySelectorAll<HTMLButtonElement>(`${region} [role='tab']`)];
-      const panel = container.querySelector(`${region} [role='tabpanel']`)!;
-      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected"));
+      const panel = () => container.querySelector(`${region} [role='tabpanel']`)!;
+      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected") === "true");
+      const only = (index: number) => tabs().map((_, at) => at === index);
+      const last = tabs().length - 1;
       // Só a aberta entra na ordem de tabulação.
-      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
-      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
-      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel.id);
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual(only(0).map((open) => (open ? 0 : -1)));
+      expect(panel().getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
+      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel().id);
 
       tabs()[0]!.focus();
       await press(tabs()[0]!, "ArrowRight");
-      expect(selected()).toEqual(["false", "true"]);
+      expect(selected()).toEqual(only(1));
       expect(document.activeElement).toBe(tabs()[1]);
-      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
+      expect(panel().getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
 
-      // Dá a volta, e Home e End vão às pontas.
-      await press(tabs()[1]!, "ArrowRight");
-      expect(selected()).toEqual(["true", "false"]);
-      await press(tabs()[0]!, "End");
-      expect(selected()).toEqual(["false", "true"]);
-      await press(tabs()[1]!, "ArrowLeft");
-      expect(selected()).toEqual(["true", "false"]);
+      // Home e End vão às pontas, e as setas dão a volta.
+      await press(tabs()[1]!, "End");
+      expect(selected()).toEqual(only(last));
+      await press(tabs()[last]!, "ArrowRight");
+      expect(selected()).toEqual(only(0));
+      await press(tabs()[0]!, "ArrowLeft");
+      expect(selected()).toEqual(only(last));
+      await press(tabs()[last]!, "Home");
+      expect(selected()).toEqual(only(0));
       expect(document.activeElement).toBe(tabs()[0]);
     }
   });
@@ -347,7 +361,7 @@ describe("chrome", () => {
     await enter();
     expect(window.location.search).toContain("component=feedback.notice");
     const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")];
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
     expect(candidates()).toEqual(["Notice"]);
   });
 
@@ -2848,5 +2862,212 @@ describe("grupos de controles num componente do catálogo", () => {
     expect(container.querySelector(".ds-diagnostics__popover")!.textContent).toContain(
       DEFAULT_LABELS.diagnostics.unknownComponentControl("look", "x"),
     );
+  });
+});
+
+describe("fluxos desenhados", () => {
+  const f = DEFAULT_LABELS.flows;
+  const declared: ProductDefinition["flows"] = [
+    {
+      id: "review",
+      title: "Review a request",
+      steps: [
+        { route: "/requests", scenario: "queue" },
+        { route: "/requests/:id", scenario: "detail", via: "Open the request" },
+      ],
+    },
+  ];
+  const flowsTab = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar [role='tab']")].find(
+      (tab) => tab.querySelector(".ds-tab__label")?.textContent === DEFAULT_LABELS.sidebar.flowsTab,
+    )!;
+  const steps = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-flow__steps .ds-item__title")].map((item) => item.textContent);
+
+  afterEach(() => window.localStorage.removeItem("ds:flows:reference"));
+
+  it("a aba Fluxos lista os declarados, e abrir um passo abre a tela no cenário dele", async () => {
+    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
+    await click(flowsTab(container));
+    expect(container.querySelector(".ds-flow .ds-group-section__title")?.textContent).toBe("Review a request");
+    expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
+
+    await click(container.querySelectorAll(".ds-flow__steps .ds-item")[1]!);
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("scenario")).toBe("detail");
+    expect(params.get("flowId")).toBe("review");
+    expect(params.get("flowStep")).toBe("2");
+    // O passo aberto fica marcado, e a aba continua a de Fluxos.
+    expect(container.querySelector(".ds-flow__steps [aria-current='true']")?.textContent).toContain("Request detail");
+    expect(flowsTab(container).getAttribute("aria-selected")).toBe("true");
+  });
+
+  /** No editor o número fica na bolinha; o nome vem sem ele. */
+  const editorSteps = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-flow-step")].map(
+      (item) => `${item.querySelector(".ds-flow-step__n")?.textContent}. ${item.querySelector(".ds-flow-step__name")?.textContent}`,
+    );
+  const menuOf = async (container: HTMLElement, title: string) => {
+    await click(button(container, f.actions(title)));
+    return container.querySelector<HTMLElement>(".ds-menu")!;
+  };
+  const menuItem = (menu: HTMLElement, name: string) =>
+    [...menu.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find((item) => item.textContent === name)!;
+
+  it("Novo fluxo abre o editor gravando: a tela aberta é o passo 1, e cada tela aberta depois vira o próximo", async () => {
+    const container = await mount("/requests?scenario=queue");
+    await click(flowsTab(container));
+    expect(container.querySelector(".ds-flows .ds-empty")?.textContent).toBe(f.empty);
+
+    await click(button(container, f.newFlow));
+    // O editor toma a aba: nome em foco e selecionado, gravação ligada.
+    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    expect(name.value).toBe(f.untitled(1));
+    expect(document.activeElement).toBe(name);
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBe("true");
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue")]);
+
+    // Gravando, abrir telas por outra aba: a aba não volta sozinha, e a faixa
+    // no alto diz que grava e leva de volta ao editor.
+    await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
+    await click(button(container, "Request detail"));
+    // Abrir a mesma tela de novo não repete o passo.
+    await click(button(container, "Request detail"));
+    const bar = container.querySelector(".ds-flow-recording")!;
+    expect(bar.textContent).toContain(f.recording(f.untitled(1)));
+    expect(bar.textContent).toContain(f.stepsSoFar(2));
+    await click(button(container, f.backToFlow));
+    expect(container.querySelector(".ds-flow-recording")).toBeNull();
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
+
+    // Pausado, abrir uma tela não grava.
+    await click(button(container, f.pause));
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
+    await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
+    // O item da fila leva a contagem de variações no texto.
+    await click(
+      [...container.querySelectorAll(".ds-sidebar .ds-item")].find(
+        (item) => item.querySelector(".ds-item__title")?.textContent === "Request queue",
+      )!,
+    );
+    expect(container.querySelector(".ds-flow-recording")).toBeNull();
+    await click(flowsTab(container));
+    expect(editorSteps(container)).toHaveLength(2);
+
+    await click(button(container, f.done));
+    expect(container.querySelector(".ds-flow-editor")).toBeNull();
+    expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
+    const stored = JSON.parse(window.localStorage.getItem("ds:flows:reference") ?? "[]");
+    expect(stored).toEqual([
+      {
+        id: "draft-1",
+        title: f.untitled(1),
+        steps: [
+          { route: "/requests", scenario: "queue" },
+          { route: "/requests/:id", scenario: "detail" },
+        ],
+      },
+    ]);
+  });
+
+  it("concluir um rascunho sem passos não deixa nada para trás", async () => {
+    const container = await mount("/?canvas=flows");
+    await click(flowsTab(container));
+    await click(button(container, f.newFlow));
+    // Do canvas de fluxos, gravar leva ao de telas; nada aberto, nada gravado.
+    expect(new URLSearchParams(window.location.search).get("canvas")).toBe("screens");
+    expect(container.querySelector(".ds-flow-editor__empty")?.textContent).toBe(f.noStepsRecording);
+    await click(button(container, f.back));
+    expect(container.querySelector(".ds-flow-editor")).toBeNull();
+    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
+  });
+
+  it("um rascunho se edita à mão e vira código para colar no produto", async () => {
+    window.localStorage.setItem(
+      "ds:flows:reference",
+      JSON.stringify([{ id: "draft-1", title: "Draft", steps: [{ route: "/requests", scenario: "queue" }] }]),
+    );
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const container = await mount("/requests?scenario=queue");
+    await click(flowsTab(container));
+
+    await click(menuItem(await menuOf(container, "Draft"), f.edit));
+    // Editar um rascunho que existe não liga a gravação.
+    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
+    const title = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    await act(async () => setInputValue(title, "Decide a request"));
+    await choose(container.querySelector<HTMLSelectElement>(`select[aria-label="${f.addStep}"]`)!, "/requests/:id");
+    const via = container.querySelector<HTMLInputElement>(`input[aria-label="${f.viaField(2)}"]`)!;
+    await act(async () => setInputValue(via, "Open it"));
+    await click(button(container, f.moveUp(2)));
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+
+    await click(button(container, f.copyCode));
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        "{",
+        '  id: "decide-a-request",',
+        '  title: "Decide a request",',
+        "  steps: [",
+        '    { route: "/requests/:id", via: "Open it" },',
+        '    { route: "/requests", scenario: "queue" },',
+        "  ],",
+        "},",
+      ].join("\n"),
+    );
+    expect(container.querySelector(".ds-flow-editor .ds-flow__notice")?.textContent).toBe(f.copied);
+
+    await click(button(container, f.done));
+    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+
+    // Apagar avisa e dá para desfazer.
+    await click(menuItem(await menuOf(container, "Decide a request"), f.remove));
+    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
+    expect(container.querySelector(".ds-flow__undo")?.textContent).toContain(f.removed("Decide a request"));
+    await click(button(container, f.undo));
+    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+  });
+
+  it("as ações de um fluxo ficam num menu com texto, que se usa pelo teclado", async () => {
+    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
+    await click(flowsTab(container));
+    // Nenhuma fileira de ícones na lista: só o botão do menu, no canto do cabeçalho.
+    expect(container.querySelectorAll(".ds-flows .ds-flow > .ds-menu-anchor .ds-btn")).toHaveLength(1);
+    expect(container.querySelectorAll(".ds-flows .ds-btn--icon")).toHaveLength(1);
+
+    const trigger = button(container, f.actions("Review a request"));
+    expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
+    const menu = await menuOf(container, "Review a request");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+    // Declarado: duplicar e copiar, sem editar nem apagar.
+    expect([...menu.querySelectorAll("[role='menuitem']")].map((item) => item.textContent)).toEqual([
+      f.duplicate,
+      f.copyCode,
+    ]);
+    expect(document.activeElement).toBe(menuItem(menu, f.duplicate));
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+    });
+    expect(document.activeElement).toBe(menuItem(menu, f.copyCode));
+    await act(async () => {
+      menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(container.querySelector(".ds-menu")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+
+    // Clique fora fecha.
+    await menuOf(container, "Review a request");
+    await act(async () => {
+      document.body.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+    });
+    expect(container.querySelector(".ds-menu")).toBeNull();
+
+    // Duplicar abre a cópia no editor, com outro nome.
+    await click(menuItem(await menuOf(container, "Review a request"), f.duplicate));
+    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    expect(name.value).toBe(f.copyOf("Review a request"));
+    expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
   });
 });

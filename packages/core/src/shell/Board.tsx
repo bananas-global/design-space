@@ -84,7 +84,7 @@ import { Icon } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { groupComponents } from "./Sidebar.js";
 import { readStored, writeStored } from "./storage.js";
-import { tip } from "./Tip.js";
+import { TIP_ATTRIBUTE, tip } from "./Tip.js";
 
 export type BoardProps = {
   kind: BoardKind;
@@ -136,6 +136,12 @@ const VIEW_MS = 120;
 const LOAD_TIMEOUT = 6000;
 /** Um quadro que cresce a cada medida, mais vezes que isto em seguida, para de crescer. */
 const GROWTH_LIMIT = 8;
+/** Medidas com menos que isto entre uma e outra, em ms, contam como "em seguida". */
+const GROWTH_WINDOW = 1500;
+/** O que o navegador lembra é gravado depois de tanto tempo sem mudar, em ms. */
+const SAVE_MS = 300;
+/** Quanto as setas movem a seleção com Shift, em px do plano. */
+const NUDGE_LARGE = 10;
 /** Altura, em px, que a barra do canvas toma na base: o enquadramento não põe nada embaixo dela. */
 const BAR_INSET = 40;
 
@@ -143,6 +149,8 @@ const BAR_INSET = 40;
 const fitArea = (area: Size): Size => ({ width: area.width, height: Math.max(1, area.height - BAR_INSET) });
 
 type FrameBox = { x: number; y: number; width: number; height: number };
+/** A caixa medida e a largura de viewport em que foi medida. */
+type MeasuredBox = FrameBox & { at: number };
 
 type Gesture =
   | { type: "pan"; pointer: number; x: number; y: number }
@@ -205,19 +213,27 @@ export function Board(props: BoardProps) {
 
   // O endereço de cada quadro: o item aberto mostra o estado da URL; os outros,
   // o estado inicial deles, com o mesmo ambiente (viewport, tema, idioma).
+  // A câmera muda a URL a cada parada, mas não chega aos quadros: sem ela na
+  // conta, parar a câmera não reescreve o endereço de todos.
+  const environment = JSON.stringify({ ...controls, camera: undefined });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stableControls = useMemo(() => controls, [environment]);
+  const openUrl = toFrameUrl(location.path, location.search);
   const urls = useMemo(() => {
     const map = new Map<string, string>();
     for (const id of order) {
+      if (id === openId) {
+        map.set(id, openUrl);
+        continue;
+      }
       const target =
-        id === openId
-          ? location
-          : kind === "components"
-            ? componentLocation(registry, controls, id)
-            : screenLocation(registry, controls, id);
+        kind === "components"
+          ? componentLocation(registry, stableControls, id)
+          : screenLocation(registry, stableControls, id);
       if (target) map.set(id, toFrameUrl(target.path, target.search));
     }
     return map;
-  }, [controls, kind, location, openId, order, registry]);
+  }, [kind, openId, openUrl, order, registry, stableControls]);
   const urlsRef = useRef(urls);
   urlsRef.current = urls;
 
@@ -230,7 +246,7 @@ export function Board(props: BoardProps) {
   const beforeSave = useRef<(() => void) | undefined>(undefined);
   const saveStore = useCallback(() => {
     window.clearTimeout(saveTimer.current);
-    saveTimer.current = window.setTimeout(() => writeStored(storeKey, serializeBoardStore(store)), 300);
+    saveTimer.current = window.setTimeout(() => writeStored(storeKey, serializeBoardStore(store)), SAVE_MS);
   }, [store, storeKey]);
   useEffect(() => {
     // O que estava para ser guardado não se perde ao sair do canvas, nem ao
@@ -263,15 +279,22 @@ export function Board(props: BoardProps) {
   /* ---------------------------------------------------------- tamanhos */
 
   /** A caixa do conteúdo de cada componente, como o quadro dele mediu. */
-  const [boxes, setBoxes] = useState<Record<string, FrameBox>>({});
+  const [boxes, setBoxes] = useState<Record<string, MeasuredBox>>({});
   const boxesRef = useRef(boxes);
   boxesRef.current = boxes;
+  /** Medida da largura de viewport atual: a de outra largura só serve de palpite. */
+  const freshBox = (id: string): MeasuredBox | undefined => {
+    const box = boxes[id];
+    return box && box.at === frameWidth ? box : undefined;
+  };
+  const growth = useRef(new Map<string, { count: number; at: number }>());
 
   const sizeOf = useCallback(
     (id: string): Size => {
       if (kind === "screens") return { width: frameWidth, height: frameHeight };
       const box = boxes[id];
-      const known = box ?? store.sizes[sizeKey(frameWidth, id)] ?? UNMEASURED;
+      const fresh = box && box.at === frameWidth ? box : undefined;
+      const known = fresh ?? store.sizes[sizeKey(frameWidth, id)] ?? box ?? UNMEASURED;
       return {
         width: Math.max(MIN_FRAME.width, known.width),
         height: Math.max(MIN_FRAME.height, known.height),
@@ -285,7 +308,9 @@ export function Board(props: BoardProps) {
   const unmeasured = useMemo(
     () =>
       kind === "components"
-        ? order.filter((id) => !boxes[id] && !silent.has(id) && !store.sizes[sizeKey(frameWidth, id)])
+        ? order.filter(
+            (id) => boxes[id]?.at !== frameWidth && !silent.has(id) && !store.sizes[sizeKey(frameWidth, id)],
+          )
         : [],
     [boxes, frameWidth, kind, order, silent, store],
   );
@@ -329,6 +354,8 @@ export function Board(props: BoardProps) {
   const animation = useRef<number | undefined>(undefined);
   /** A última câmera que este canvas escreveu na URL. */
   const writtenCamera = useRef<string | undefined>(props.camera);
+  /** O zoom já escrito no estilo: mover sem ampliar não invalida o estilo dos nomes. */
+  const paintedZoom = useRef<number | undefined>(undefined);
 
   const paint = useCallback((camera: Camera) => {
     cameraRef.current = camera;
@@ -337,7 +364,10 @@ export function Board(props: BoardProps) {
     if (!root || !world) return;
     // Posição em px inteiros: a 100%, o texto dos quadros não fica entre dois pixels.
     world.style.transform = `translate(${Math.round(camera.x)}px, ${Math.round(camera.y)}px) scale(${camera.z})`;
-    root.style.setProperty("--ds-board-zoom", String(camera.z));
+    if (paintedZoom.current !== camera.z) {
+      paintedZoom.current = camera.z;
+      root.style.setProperty("--ds-board-zoom", String(camera.z));
+    }
 
     if (viewTimer.current === undefined) {
       viewTimer.current = window.setTimeout(() => {
@@ -533,13 +563,63 @@ export function Board(props: BoardProps) {
     rootRef.current?.focus({ preventScroll: true });
   }, []);
 
+  /** A caixa que um quadro mediu e o canvas passa a usar. */
+  const applySize = useCallback(
+    (id: string, box: FrameBox) => {
+      const at = frameWidthRef.current;
+      const previous = boxesRef.current[id];
+      if (
+        previous &&
+        previous.at === at &&
+        previous.x === box.x &&
+        previous.y === box.y &&
+        previous.width === box.width &&
+        previous.height === box.height
+      ) {
+        return;
+      }
+      // Conteúdo que depende da altura da janela cresce a cada vez que o
+      // quadro cresce para caber nele. Depois de algumas voltas, para.
+      if (previous && previous.at === at && box.height > previous.height) {
+        const now = performance.now();
+        const guard = growth.current.get(id) ?? { count: 0, at: 0 };
+        guard.count = now - guard.at < GROWTH_WINDOW ? guard.count + 1 : 1;
+        guard.at = now;
+        growth.current.set(id, guard);
+        if (guard.count > GROWTH_LIMIT) return;
+      }
+      const next = { ...boxesRef.current, [id]: { ...box, at } };
+      boxesRef.current = next;
+      setBoxes(next);
+      // Só o estado inicial é lembrado: é com ele que o arranjo é feito.
+      if (id !== openRef.current) {
+        store.sizes[sizeKey(at, id)] = { width: box.width, height: box.height };
+        saveStore();
+      }
+    },
+    [saveStore, store],
+  );
+
+  // Com o quadro em uso, ele tem a janela inteira e a medida fica guardada; ao
+  // sair, ela passa a valer. Sem isto, abrir um acordeão dentro do quadro e
+  // sair deixava o quadro na altura de antes, com o conteúdo cortado.
+  const heldSizes = useRef(new Map<string, FrameBox>());
+  const previousEntered = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const previous = previousEntered.current;
+    previousEntered.current = entered;
+    if (previous === undefined || previous === entered) return;
+    const held = heldSizes.current.get(previous);
+    heldSizes.current.delete(previous);
+    if (held) applySize(previous, held);
+  }, [applySize, entered]);
+
   /* ------------------------------------------------------- montagem */
 
   const [mounted, setMounted] = useState<string[]>([]);
   const mountedRef = useRef(mounted);
   const loading = useRef(new Map<string, number>());
   const [loadTick, setLoadTick] = useState(0);
-  const growth = useRef(new Map<string, { count: number; at: number }>());
 
   const loaded = useCallback((id: string) => {
     const timer = loading.current.get(id);
@@ -628,36 +708,9 @@ export function Board(props: BoardProps) {
         loaded(id);
       },
       size: (id, box) => {
-        // Com o quadro em uso, ele tem a janela inteira: a medida não vale.
-        if (id === enteredRef.current) return;
-        const previous = boxesRef.current[id];
-        if (
-          previous &&
-          previous.x === box.x &&
-          previous.y === box.y &&
-          previous.width === box.width &&
-          previous.height === box.height
-        ) {
-          return;
-        }
-        // Conteúdo que depende da altura da janela cresce a cada vez que o
-        // quadro cresce para caber nele. Depois de algumas voltas, para.
-        if (previous && box.height > previous.height) {
-          const now = performance.now();
-          const guard = growth.current.get(id) ?? { count: 0, at: 0 };
-          guard.count = now - guard.at < 1500 ? guard.count + 1 : 1;
-          guard.at = now;
-          growth.current.set(id, guard);
-          if (guard.count > GROWTH_LIMIT) return;
-        }
-        const next = { ...boxesRef.current, [id]: box };
-        boxesRef.current = next;
-        setBoxes(next);
-        // Só o estado inicial é lembrado: é com ele que o arranjo é feito.
-        if (id !== openRef.current) {
-          store.sizes[sizeKey(frameWidthRef.current, id)] = { width: box.width, height: box.height };
-          saveStore();
-        }
+        // Com o quadro em uso, ele tem a janela inteira: a medida fica para quando sair.
+        if (id === enteredRef.current) heldSizes.current.set(id, box);
+        else applySize(id, box);
       },
       zoom: (gesture, frame) => {
         const root = rootRef.current;
@@ -680,15 +733,18 @@ export function Board(props: BoardProps) {
       exit: () => leave(),
       shortcut: (key) => propsRef.current.onShortcut(key),
       highlight: (id, counts) => {
+        // Cada quadro conta o dele, e só manda quando muda: guardado, o painel
+        // tem a contagem de um quadro assim que ele passa a ser o aberto.
+        highlightCounts.current.set(id, counts);
         if (id === openRef.current) propsRef.current.onHighlightCounts(counts);
       },
     }),
-    [leave, loaded, paint, saveStore, store, takeCamera],
+    [applySize, leave, loaded, paint, takeCamera],
   );
-  // Sem item aberto, não há quadro de quem a contagem do destaque seja.
+  const highlightCounts = useRef(new Map<string, HighlightCounts | undefined>());
   const { onHighlightCounts } = props;
   useEffect(() => {
-    onHighlightCounts(undefined);
+    onHighlightCounts(openId === undefined ? undefined : highlightCounts.current.get(openId));
   }, [onHighlightCounts, openId]);
 
   /* ------------------------------------------------------------ gestos */
@@ -698,9 +754,40 @@ export function Board(props: BoardProps) {
   const [hand, setHand] = useState(false);
   const handRef = useRef(false);
   const [drag, setDrag] = useState<{ ids: string[]; dx: number; dy: number }>();
-  const dragRef = useRef(drag);
-  dragRef.current = drag;
   const [marquee, setMarquee] = useState<Rect>();
+  // O ponteiro manda mais eventos que quadros de tela: o arrasto e o laço
+  // guardam o último e desenham uma vez por quadro de animação.
+  const pendingDrag = useRef<{ ids: string[]; dx: number; dy: number } | undefined>(undefined);
+  const pendingMarquee = useRef<Rect | undefined>(undefined);
+  const drawRequest = useRef<number | undefined>(undefined);
+  const drawGesture = useCallback(() => {
+    drawRequest.current = undefined;
+    setDrag(pendingDrag.current);
+    setMarquee(pendingMarquee.current);
+  }, []);
+  /** O primeiro desenho de um gesto é já, para ele aparecer sem atraso; os outros esperam o quadro. */
+  const scheduleDraw = (immediate: boolean) => {
+    if (immediate) {
+      if (drawRequest.current !== undefined) cancelAnimationFrame(drawRequest.current);
+      drawGesture();
+    } else if (drawRequest.current === undefined) {
+      drawRequest.current = requestAnimationFrame(drawGesture);
+    }
+  };
+  const clearGestureDrawing = () => {
+    if (drawRequest.current !== undefined) cancelAnimationFrame(drawRequest.current);
+    drawRequest.current = undefined;
+    pendingDrag.current = undefined;
+    pendingMarquee.current = undefined;
+    setDrag(undefined);
+    setMarquee(undefined);
+  };
+  useEffect(
+    () => () => {
+      if (drawRequest.current !== undefined) cancelAnimationFrame(drawRequest.current);
+    },
+    [],
+  );
   const lastClick = useRef<{ id: string; at: number } | undefined>(undefined);
 
   const pointOf = (event: { clientX: number; clientY: number }): Point => {
@@ -710,6 +797,8 @@ export function Board(props: BoardProps) {
 
   const onPointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (isBoardControl(event.target)) return;
+    // Um gesto por vez: um segundo dedo ou a caneta não tomam o do primeiro.
+    if (gesture.current) return;
     const root = rootRef.current;
     if (!root) return;
     const id = itemIdOf(event.target);
@@ -785,7 +874,9 @@ export function Board(props: BoardProps) {
         if (Math.abs(dx) >= Math.abs(dy)) dy = 0;
         else dx = 0;
       }
-      setDrag({ ids: active.ids, dx: Math.round(dx), dy: Math.round(dy) });
+      const first = pendingDrag.current === undefined;
+      pendingDrag.current = { ids: active.ids, dx: Math.round(dx), dy: Math.round(dy) };
+      scheduleDraw(first);
       return;
     }
     if (active?.type === "marquee") {
@@ -795,8 +886,13 @@ export function Board(props: BoardProps) {
       const world: Rect = { x: from.x, y: from.y, width: rect.width / camera.z, height: rect.height / camera.z };
       const rects = layoutRef.current.rects;
       const hits = order.filter((id) => rects[id] && rectsIntersect(rects[id]!, world));
-      setMarquee(rect);
-      applySelection([...active.base.filter((id) => !hits.includes(id)), ...hits]);
+      const first = pendingMarquee.current === undefined;
+      pendingMarquee.current = rect;
+      scheduleDraw(first);
+      const hitSet = new Set(hits);
+      const next = [...active.base.filter((id) => !hitSet.has(id)), ...hits];
+      const current = selectionRef.current;
+      if (next.length !== current.length || next.some((id, index) => id !== current[index])) applySelection(next);
     }
   };
 
@@ -812,8 +908,8 @@ export function Board(props: BoardProps) {
     }
 
     if (current.type === "drag") {
-      const moved = dragRef.current;
-      setDrag(undefined);
+      const moved = pendingDrag.current;
+      clearGestureDrawing();
       if (cancelled || !moved || (moved.dx === 0 && moved.dy === 0)) return;
       const rects = layoutRef.current.rects;
       const next = { ...positionsRef.current };
@@ -826,7 +922,7 @@ export function Board(props: BoardProps) {
     }
 
     if (current.type === "marquee") {
-      setMarquee(undefined);
+      clearGestureDrawing();
       if (cancelled) {
         applySelection(openRef.current ? [openRef.current] : []);
         return;
@@ -985,15 +1081,21 @@ export function Board(props: BoardProps) {
         event.preventDefault();
         if (!event.repeat) setHandMode(true);
         return;
-      case "Escape":
-        if (gesture.current?.type === "drag") {
+      case "Escape": {
+        const active = gesture.current;
+        if (active?.type === "drag" || active?.type === "marquee") {
+          // Esc no meio do gesto desfaz o gesto: nada sai do lugar, e o laço
+          // devolve a seleção de antes.
           gesture.current = undefined;
-          setDrag(undefined);
+          releasePointer(rootRef.current, active.pointer);
+          clearGestureDrawing();
+          if (active.type === "marquee") applySelection(openRef.current ? [openRef.current] : []);
         } else if (selectionRef.current.length > 0) {
           event.preventDefault();
           select([]);
         }
         return;
+      }
       case "Enter":
         if (selectionRef.current.length === 1) {
           event.preventDefault();
@@ -1005,7 +1107,7 @@ export function Board(props: BoardProps) {
       case "ArrowUp":
       case "ArrowDown": {
         event.preventDefault();
-        const amount = event.shiftKey ? 10 : 1;
+        const amount = event.shiftKey ? NUDGE_LARGE : 1;
         nudge(
           event.key === "ArrowLeft" ? -amount : event.key === "ArrowRight" ? amount : 0,
           event.key === "ArrowUp" ? -amount : event.key === "ArrowDown" ? amount : 0,
@@ -1050,7 +1152,23 @@ export function Board(props: BoardProps) {
   /* ------------------------------------------------------------ desenho */
 
   const [help, setHelp] = useState(false);
+  const helpButton = useRef<HTMLButtonElement>(null);
+  const closeHelp = useCallback((refocus: boolean) => {
+    setHelp(false);
+    if (refocus) helpButton.current?.focus();
+  }, []);
+  // A lista de gestos fecha com um clique fora dela, como um menu.
+  useEffect(() => {
+    if (!help) return;
+    const onPointerDownOutside = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest(".ds-board__bar")) return;
+      closeHelp(false);
+    };
+    document.addEventListener("pointerdown", onPointerDownOutside, true);
+    return () => document.removeEventListener("pointerdown", onPointerDownOutside, true);
+  }, [closeHelp, help]);
   const mountedSet = useMemo(() => new Set(mounted), [mounted]);
+  const selectedSet = useMemo(() => new Set(selection), [selection]);
   const dragging = drag ? new Set(drag.ids) : undefined;
   const enteredName = entered ? names.get(entered) : undefined;
   const status = enteredName
@@ -1058,7 +1176,8 @@ export function Board(props: BoardProps) {
     : selection.length > 1
       ? b.selectedCount(selection.length)
       : "";
-  const hasPositions = Object.keys(positions).length > 0;
+  // Posição lembrada de um item que não está mais no canvas não conta.
+  const hasPositions = order.some((id) => positions[id] !== undefined);
   const anchors = new Map(layout.groups.map((group) => [group.key, group]));
   const frameKind = kind === "components" ? "component" : "screen";
 
@@ -1070,22 +1189,29 @@ export function Board(props: BoardProps) {
       aria-label={kind === "components" ? b.componentsRegion : b.screensRegion}
       aria-activedescendant={openId !== undefined && order.includes(openId) ? itemDomId(domId, order.indexOf(openId)) : undefined}
       tabIndex={0}
-      data-kind={kind}
       data-ready={ready ? "true" : undefined}
       data-hand={hand ? "true" : undefined}
       data-panning={panning ? "true" : undefined}
-      data-entered={entered !== undefined ? "true" : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={(event) => endGesture(event, false)}
       onPointerCancel={(event) => endGesture(event, true)}
+      onLostPointerCapture={(event) => endGesture(event, true)}
       onMouseDown={(event) => {
         // Botão do meio: sem isto o navegador entra na rolagem automática.
         if (event.button === 1) event.preventDefault();
       }}
       onKeyDown={onKeyDown}
       onKeyUp={onKeyUp}
-      onBlur={() => setHandMode(false)}
+      onBlur={(event) => {
+        setHandMode(false);
+        // O foco foi para fora do canvas — a lateral, o painel: o quadro deixa
+        // de estar em uso. Para dentro do quadro, ou para fora da janela, fica.
+        const next = event.relatedTarget;
+        if (enteredRef.current !== undefined && next instanceof Node && !rootRef.current?.contains(next)) {
+          setEntered(undefined);
+        }
+      }}
     >
       <div ref={worldRef} className="ds-board__world">
         {groups.map((group) => {
@@ -1112,18 +1238,21 @@ export function Board(props: BoardProps) {
           if (!rect || !url) return null;
           const name = names.get(id) ?? id;
           const isEntered = id === entered;
-          const box = kind === "components" ? boxes[id] : undefined;
+          // A medida da largura atual decide a largura do documento; a de outra
+          // largura, enquanto o quadro não mede de novo, só a altura.
+          const fresh = kind === "components" ? freshBox(id) : undefined;
+          const box = kind === "components" ? (fresh ?? boxes[id]) : undefined;
           // O `<iframe>` de um componente é maior que o quadro: ele tem a
           // largura do viewport, e o quadro recorta a caixa do conteúdo. Em
           // uso, o quadro abre até a janela inteira, para um menu ou um
           // diálogo do componente ter onde aparecer.
           const innerWidth =
-            kind === "screens" ? frameWidth : Math.min(MAX_FRAME, Math.max(frameWidth, box ? box.x + box.width : 0));
+            kind === "screens" ? frameWidth : Math.min(MAX_FRAME, Math.max(frameWidth, fresh ? fresh.x + fresh.width : 0));
           const innerHeight =
             kind === "screens"
               ? frameHeight
               : isEntered
-                ? Math.max(frameHeight, box ? box.y + box.height : 0)
+                ? Math.min(MAX_FRAME, Math.max(frameHeight, box ? box.y + box.height : 0))
                 : Math.min(MAX_FRAME, Math.max(1, box ? box.y + box.height : 0));
           const open = isEntered && kind === "components";
           const moving = dragging?.has(id) && drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined;
@@ -1134,9 +1263,9 @@ export function Board(props: BoardProps) {
               className="ds-board__item"
               role="group"
               aria-label={name}
-              aria-current={selection.includes(id) ? "true" : undefined}
+              aria-current={selectedSet.has(id) ? "true" : undefined}
               data-ds-board-item={id}
-              data-selected={selection.includes(id) ? "true" : undefined}
+              data-selected={selectedSet.has(id) ? "true" : undefined}
               data-entered={isEntered ? "true" : undefined}
               data-moving={moving ? "true" : undefined}
               style={{
@@ -1161,6 +1290,7 @@ export function Board(props: BoardProps) {
                     height={innerHeight}
                     offsetX={open || !box ? 0 : box.x}
                     offsetY={open || !box ? 0 : box.y}
+                    entered={isEntered}
                     interactive={isEntered && !resizing}
                     primary={id === openId}
                     openRef={frameRef}
@@ -1190,7 +1320,15 @@ export function Board(props: BoardProps) {
         {status}
       </output>
 
-      <div className="ds-board__bar">
+      <div
+        className="ds-board__bar"
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && help) {
+            event.preventDefault();
+            closeHelp(true);
+          }
+        }}
+      >
         <div className="ds-group" role="group" aria-label={b.zoomGroup}>
           <button
             type="button"
@@ -1201,7 +1339,14 @@ export function Board(props: BoardProps) {
           >
             <Icon name="minus" />
           </button>
-          <button type="button" className="ds-btn ds-btn--zoom" {...tip(b.zoomReset)} onClick={() => zoomTo(1)}>
+          {/* O nome acessível começa pelo valor que está escrito no botão. */}
+          <button
+            type="button"
+            className="ds-btn ds-btn--zoom"
+            aria-label={b.zoomResetAt(zoomPercent)}
+            {...{ [TIP_ATTRIBUTE]: b.zoomReset }}
+            onClick={() => zoomTo(1)}
+          >
             {labels.topbar.zoomValue(zoomPercent)}
           </button>
           <button
@@ -1214,7 +1359,7 @@ export function Board(props: BoardProps) {
             <Icon name="plus" />
           </button>
         </div>
-        <div className="ds-group" role="group">
+        <div className="ds-group" role="group" aria-label={b.arrangeGroup}>
           <button
             type="button"
             className="ds-btn ds-btn--icon"
@@ -1247,24 +1392,18 @@ export function Board(props: BoardProps) {
           </button>
         </div>
         <button
+          ref={helpButton}
           type="button"
           className="ds-btn ds-btn--icon"
           aria-expanded={help}
-          aria-pressed={help}
+          aria-controls={`${domId}-help`}
           {...tip(b.help)}
           onClick={() => setHelp((value) => !value)}
         >
           <Icon name="keyboard" />
         </button>
         {help && (
-          <div
-            className="ds-board__help ds-scroll"
-            role="dialog"
-            aria-label={b.help}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setHelp(false);
-            }}
-          >
+          <div id={`${domId}-help`} className="ds-board__help ds-scroll" role="dialog" aria-label={b.help}>
             <dl className="ds-board__gestures">
               {b.gestures.map((item) => (
                 <div key={`${item.keys}:${item.action}`} className="ds-board__gesture">
@@ -1293,7 +1432,9 @@ type BoardFrameProps = {
   /** Quanto do documento fica fora do quadro, à esquerda e em cima. */
   offsetX: number;
   offsetY: number;
-  /** Em uso: recebe ponteiro, teclado e foco. */
+  /** Alguém entrou neste quadro: o foco vai para ele. */
+  entered: boolean;
+  /** Recebe ponteiro, teclado e foco: em uso, e sem uma lateral sendo arrastada. */
   interactive: boolean;
   /** É o item aberto: o `<iframe>` dele é o que "Abrir em nova janela" lê. */
   primary: boolean;
@@ -1310,6 +1451,7 @@ const BoardFrame = memo(function BoardFrame({
   height,
   offsetX,
   offsetY,
+  entered,
   interactive,
   primary,
   openRef,
@@ -1337,10 +1479,12 @@ const BoardFrame = memo(function BoardFrame({
   // tela: para o resto da página ele é uma imagem do produto.
   useLayoutEffect(() => {
     const frame = ref.current;
-    if (!frame) return;
-    frame.inert = !interactive;
-    if (interactive) frame.focus({ preventScroll: true });
+    if (frame) frame.inert = !interactive;
   }, [interactive]);
+  // Só ao entrar: soltar uma lateral arrastada não toma o foco de volta.
+  useLayoutEffect(() => {
+    if (entered) ref.current?.focus({ preventScroll: true });
+  }, [entered]);
 
   useEffect(() => {
     if (!primary) return;

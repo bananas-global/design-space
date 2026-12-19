@@ -142,9 +142,11 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   const board = controls.canvas;
   const component = registry.component(controls.component);
   const scenario = registry.scenario(controls.scenario);
-  // No canvas de componentes só um componente pode estar aberto: o caminho da
-  // raiz não abre a tela que por acaso mora nela.
-  const screen = component || board === "components"
+  // No canvas, a raiz sem cenário é "nada aberto": não abre a tela que por acaso
+  // mora nela. No de componentes, só um componente pode estar aberto.
+  const rootWithNothing =
+    board !== undefined && location.path === "/" && !new URLSearchParams(location.search).has(PARAM.scenario);
+  const screen = component || board === "components" || rootWithNothing
     ? undefined
     : registry
         .screensFor({ handoff })
@@ -290,25 +292,26 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     setFocusRequest((current) => ({ id, nonce: (current?.nonce ?? 0) + 1 }));
   const openId = board === "components" ? component?.id : board === "screens" ? screen?.id : undefined;
 
+  // Trocar de visão entra no histórico; mudar a seleção dentro do canvas, não.
   const setCanvas = (active: boolean) => {
     if (active) {
       if (board) return;
-      setControls({ canvas: component || !firstScreen ? "components" : "screens" });
+      setControls({ canvas: component || !firstScreen ? "components" : "screens" }, { push: true });
       return;
     }
     if (!board) return;
-    const leaving = { ...controls, canvas: undefined, camera: undefined };
     if (openId !== undefined) {
-      setControls({ canvas: undefined, camera: undefined });
+      setControls({ canvas: undefined, camera: undefined }, { push: true });
       return;
     }
+    const leaving = { ...controls, canvas: undefined, camera: undefined };
     // Sem nada aberto, a visão de um item abre o primeiro do que o canvas mostrava.
     const target =
       board === "components"
         ? firstComponent && componentLocation(registry, leaving, firstComponent.id)
         : firstScreen && screenLocation(registry, leaving, firstScreen.id);
     if (target) go(target.path, target.search);
-    else setControls({ canvas: undefined, camera: undefined });
+    else setControls({ canvas: undefined, camera: undefined }, { push: true });
   };
 
   const showBoard = (kind: BoardKind) => {
@@ -321,7 +324,9 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     if (!board) return;
     const target = boardLocation(registry, controls, board);
     const current = locationRef.current;
-    if (target.path !== current.path || target.search !== current.search) go(target.path, target.search);
+    if (target.path !== current.path || target.search !== current.search) {
+      go(target.path, target.search, { replace: true });
+    }
   }, [board, controls, go, registry]);
 
   const setCamera = useCallback((camera: string) => setControls({ camera }), [setControls]);
@@ -347,7 +352,6 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       data-chrome={controls.chrome ? "visible" : "hidden"}
       data-resizing={resizing ? "true" : undefined}
       data-viewport={viewport.id}
-      data-view={board ? "canvas" : undefined}
       data-narrow={windowWidth < TOPBAR_MIN ? "true" : undefined}
       {...tips.handlers}
     >
@@ -445,7 +449,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               camera={controls.camera}
               focusRequest={focusRequest}
               resizing={resizing}
-              onOpen={board === "components" ? openComponent : openScreen}
+              onOpen={(id) => (board === "components" ? openComponent : openScreen)(id, { replace: true })}
               onClose={closeItem}
               onCamera={setCamera}
               onFrameNavigate={onFrameNavigate}

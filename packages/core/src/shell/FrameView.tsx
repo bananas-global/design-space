@@ -16,12 +16,8 @@
  * dentro dele.
  */
 
-/** Abaixo desta largura, em px, o conteúdo não tem largura própria. */
-const HUG_MIN_WIDTH = 24;
-/** Largura de um componente sem largura própria — uma barra, um divisor. */
-const HUG_FALLBACK_WIDTH = 480;
-
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { wheelDeltaPx } from "../board/camera.js";
 import type { ProductDefinition, ScenarioContext } from "../types/index.js";
 import { componentControlsOf, controlDefault, type Registry } from "../registry/index.js";
 import { ANY_CONTROL_VALUE } from "../controls/params.js";
@@ -40,6 +36,11 @@ import { boardFrameKind, postFrameMessage, type FrameShortcut } from "../frame/i
 import { StageEmpty } from "./Stage.js";
 import { Highlight } from "./Highlight.js";
 import { useLabels } from "./labels.js";
+
+/** Abaixo desta largura, em px, o conteúdo não tem largura própria. */
+const HUG_MIN_WIDTH = 24;
+/** Largura de um componente sem largura própria — uma barra, um divisor. */
+const HUG_FALLBACK_WIDTH = 480;
 
 export function FrameView({ product, registry }: { product: ProductDefinition; registry: Registry }) {
   const labels = useLabels();
@@ -61,15 +62,15 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
     const onWheel = (event: WheelEvent) => {
       if (!event.ctrlKey && !event.metaKey) return;
       event.preventDefault();
-      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
       postFrameMessage(
         window.parent,
-        { ds: 1, type: "zoom", deltaY: event.deltaY * unit, x: event.clientX, y: event.clientY },
+        { ds: 1, type: "zoom", deltaY: wheelDeltaPx(event.deltaY, event.deltaMode), x: event.clientX, y: event.clientY },
         origin,
       );
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // Esc que o produto já usou — fechar um diálogo dele — não sai do quadro.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       postFrameMessage(window.parent, { ds: 1, type: "exit" }, origin);
     };
     const onGesture = (event: Event) => event.preventDefault();
@@ -106,7 +107,9 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
       const y = Math.max(0, Math.floor(rect.top + window.scrollY));
       const width = Math.ceil(rect.right + window.scrollX) - x;
       const height = Math.ceil(rect.bottom + window.scrollY) - y;
-      const key = `${x},${y},${width},${height}`;
+      // A largura da janela entra na conta: trocar o viewport mede de novo
+      // mesmo quando o conteúdo não muda, e o canvas sabe em que largura foi.
+      const key = `${x},${y},${width},${height},${window.innerWidth}`;
       if (key === last) return;
       last = key;
       postFrameMessage(

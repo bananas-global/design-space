@@ -280,7 +280,8 @@ export type DesignSpaceState = {
    * {@link keepScreenQuery}). Parte sempre do endereço mais recente: chamadas
    * seguidas no mesmo ciclo se acumulam.
    */
-  setControls: (patch: Partial<ControlsState>) => void;
+  /** Replace por padrão; `push` quando a mudança é de visão e deve entrar no histórico. */
+  setControls: (patch: Partial<ControlsState>, options?: { push?: boolean }) => void;
   /**
    * Muda controles da tela (id → value) sobre os valores mais recentes, numa só
    * atualização de URL. Sem mudança efetiva, não toca no histórico.
@@ -472,14 +473,15 @@ export function useDesignSpaceState(
   }, [controls, location, registry]);
 
   const setControls = useCallback(
-    (patch: Partial<ControlsState>) => {
+    (patch: Partial<ControlsState>, options?: { push?: boolean }) => {
       const latest = locationRef.current;
       const next = { ...latestControls(), ...patch };
       // Troca de controle é replace, não push: o histórico do navegador deve
-      // registrar navegação entre situações, não cada ajuste de viewport.
+      // registrar navegação entre situações, não cada ajuste de viewport. Quem
+      // muda de visão pede push.
       const search = keepScreenQuery(serializeControls(next, registry, latest.path), latest.search);
       if (search === latest.search) return;
-      push(latest.path, search, true);
+      push(latest.path, search, !options?.push);
     },
     [latestControls, push, registry],
   );

@@ -82,7 +82,9 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root?.unmount());
   root = undefined;
-  for (const undo of restore) undo();
+  // Do último para o primeiro: o que foi trocado duas vezes volta ao original,
+  // e não ao que a primeira troca tinha posto.
+  for (const undo of restore.reverse()) undo();
   restore = [];
   document.body.innerHTML = "";
   window.history.replaceState(null, "", "/");
@@ -718,14 +720,25 @@ describe("câmera", () => {
 });
 
 describe("gestos e atalhos à mão", () => {
-  it("a lista de gestos abre pelo botão e fecha com Esc", async () => {
+  it("a lista de gestos abre pelo botão, fecha com Esc no botão e com um clique fora", async () => {
     const container = await mount("/?canvas=components");
+    const toggle = labelled(container, b.help);
     expect(container.querySelector(".ds-board__help")).toBeNull();
-    await act(async () => labelled(container, b.help).click());
+    await act(async () => toggle.click());
     const help = container.querySelector(".ds-board__help")!;
     expect(help.querySelectorAll("dt")).toHaveLength(b.gestures.length);
     expect(help.textContent).toContain(b.gestures[0]!.action);
-    await key(help, { key: "Escape" });
+    expect(toggle.getAttribute("aria-controls")).toBe(help.id);
+    expect(toggle.hasAttribute("aria-pressed")).toBe(false);
+
+    // O foco fica no botão depois do clique: é dali que vem o Esc.
+    toggle.focus();
+    await key(toggle, { key: "Escape" });
+    expect(container.querySelector(".ds-board__help")).toBeNull();
+    expect(document.activeElement).toBe(toggle);
+
+    await act(async () => toggle.click());
+    await act(async () => pointer(board(container), "pointerdown", 500, 300));
     expect(container.querySelector(".ds-board__help")).toBeNull();
   });
 });
@@ -806,6 +819,11 @@ describe("o documento de um quadro, dentro de um canvas", () => {
 
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(sent("exit")).toEqual([{ ds: 1, type: "exit" }]);
+
+    // Esc que o produto já usou — fechar um diálogo dele — fica no quadro.
+    document.body.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    expect(sent("exit")).toHaveLength(1);
   });
 
   it("fora do canvas, o quadro não toma a pinça nem avisa do Esc", async () => {
@@ -817,5 +835,62 @@ describe("o documento de um quadro, dentro de um canvas", () => {
     expect(pinch.defaultPrevented).toBe(false);
     expect(sent("zoom")).toEqual([]);
     expect(sent("exit")).toEqual([]);
+  });
+});
+
+describe("gestos interrompidos e medidas em uso", () => {
+  it("Esc no meio do laço desfaz o laço e devolve a seleção de antes", async () => {
+    const container = await mount("/?canvas=components&component=actions.link");
+    await act(async () => {
+      pointer(board(container), "pointerdown", 0, 0);
+      pointer(board(container), "pointermove", AREA.width, AREA.height);
+    });
+    expect(selected(container)).toHaveLength(3);
+    await key(board(container), { key: "Escape" });
+    expect(container.querySelector(".ds-board__marquee")).toBeNull();
+    expect(selected(container)).toEqual(["actions.link"]);
+    // O ponteiro que solta depois não volta a selecionar.
+    await act(async () => pointer(board(container), "pointerup", AREA.width, AREA.height));
+    expect(query().get("component")).toBe("actions.link");
+  });
+
+  it("um segundo ponteiro não toma o gesto do primeiro", async () => {
+    const container = await mount("/?canvas=components");
+    await act(async () => {
+      pointer(board(container), "pointerdown", 0, 0);
+      const second = new MouseEvent("pointerdown", { bubbles: true, cancelable: true, clientX: 500, clientY: 500, button: 0 });
+      Object.defineProperty(second, "pointerId", { value: 2 });
+      board(container).dispatchEvent(second);
+      pointer(board(container), "pointermove", AREA.width, AREA.height);
+    });
+    // O laço do primeiro continua, do ponto em que ele começou.
+    expect(selected(container)).toHaveLength(3);
+    await act(async () => pointer(board(container), "pointerup", AREA.width, AREA.height));
+    expect(container.querySelector(".ds-board__marquee")).toBeNull();
+  });
+
+  it("a medida que chega com o quadro em uso vale quando ele sai", async () => {
+    const container = await mount("/?canvas=components&component=actions.button");
+    const frame = frameOf(container, "actions.button");
+    await fromFrame(frame, { type: "size", x: 0, y: 0, width: 240, height: 90 });
+    await key(board(container), { key: "Enter" });
+    // Em uso, um acordeão do componente abriu: a medida chega, mas o quadro está aberto.
+    await fromFrame(frame, { type: "size", x: 0, y: 0, width: 240, height: 300 });
+    expect(item(container, "actions.button").style.height).toBe("800px");
+    await fromFrame(frame, { type: "exit" });
+    expect(item(container, "actions.button").style.height).toBe("300px");
+  });
+
+  it("a contagem do destaque é de cada quadro, e volta quando ele volta a ser o aberto", async () => {
+    const container = await mount("/?canvas=components&component=actions.button&highlight=1");
+    const count = () => container.querySelector(".ds-topbar .ds-btn__count")?.textContent;
+    await fromFrame(frameOf(container, "actions.button"), { type: "highlight", counts: { total: 3, outside: 2 } });
+    expect(count()).toBe("2");
+    // Outro quadro aberto: a contagem é a dele, que ainda não chegou.
+    await press(item(container, "actions.link"));
+    expect(count()).toBeUndefined();
+    // De volta, o quadro não manda de novo — só manda quando muda —, e a contagem volta.
+    await press(item(container, "actions.button"));
+    expect(count()).toBe("2");
   });
 });

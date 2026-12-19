@@ -6,8 +6,9 @@
  * à vista e perto dela, aos poucos, e desmonta o que ficou longe quando passa
  * do teto. Quadro sem `<iframe>` continua no lugar, com o nome e o tamanho.
  *
- * Função pura: recebe a vista e devolve a lista, na ordem do mais recente para
- * o mais antigo — é essa ordem que decide quem sai primeiro.
+ * Função pura: recebe a vista e devolve a lista em ordem de prioridade — o que
+ * precisa ficar, o que está mais perto do centro, o que falta medir e, por
+ * último, o que já estava montado. Passado o teto, sai o fim da lista.
  */
 
 import { rectsIntersect, type Rect } from "./camera.js";
@@ -17,7 +18,7 @@ export type MountPlanInput = {
   /** O retângulo do plano que a área mostra. */
   view: Rect;
   zoom: number;
-  /** Montados agora, do mais recente para o mais antigo. */
+  /** Montados agora, na ordem da última lista que esta função devolveu. */
   mounted: readonly string[];
   /** Ficam montados de qualquer jeito: o item aberto e o quadro em uso. */
   keep: readonly string[];
@@ -89,8 +90,6 @@ export function planMounts(input: MountPlanInput): string[] {
   for (const id of wanted) add(id, false);
   // O que já estava montado fica enquanto couber: voltar a um lugar não
   // recarrega o que acabou de sair da vista.
-  for (const id of mounted) {
-    if (already.has(id)) add(id, true);
-  }
+  for (const id of mounted) add(id, true);
   return next;
 }

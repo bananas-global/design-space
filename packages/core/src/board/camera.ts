@@ -34,6 +34,15 @@ const WHEEL_PAGE = 800;
 /** Respiro, em px de tela, entre o que foi enquadrado e a borda da área. */
 export const FIT_PADDING = 48;
 
+/**
+ * Um deslocamento de roda em px, qualquer que seja a unidade em que o
+ * navegador o entregou (`deltaMode`: px, linhas ou páginas). O quadro usa a
+ * mesma conta ao repassar a pinça, para o zoom ser igual dentro e fora dele.
+ */
+export function wheelDeltaPx(delta: number, deltaMode = 0): number {
+  return delta * (deltaMode === 1 ? WHEEL_LINE : deltaMode === 2 ? WHEEL_PAGE : 1);
+}
+
 export function clampBoardZoom(z: number): number {
   if (!Number.isFinite(z)) return 1;
   return Math.min(BOARD_ZOOM_MAX, Math.max(BOARD_ZOOM_MIN, z));
@@ -81,9 +90,8 @@ export function wheelPan(event: {
   deltaMode: number;
   shiftKey: boolean;
 }): Point {
-  const unit = event.deltaMode === 1 ? WHEEL_LINE : event.deltaMode === 2 ? WHEEL_PAGE : 1;
-  let x = event.deltaX * unit;
-  let y = event.deltaY * unit;
+  let x = wheelDeltaPx(event.deltaX, event.deltaMode);
+  let y = wheelDeltaPx(event.deltaY, event.deltaMode);
   if (event.shiftKey && x === 0) {
     x = y;
     y = 0;
@@ -93,8 +101,7 @@ export function wheelPan(event: {
 
 /** A escala depois de um evento de roda com Cmd/Ctrl (ou de pinça). */
 export function wheelZoom(zoom: number, deltaY: number, deltaMode = 0): number {
-  const unit = deltaMode === 1 ? WHEEL_LINE : deltaMode === 2 ? WHEEL_PAGE : 1;
-  const delta = Math.max(-WHEEL_ZOOM_MAX_DELTA, Math.min(WHEEL_ZOOM_MAX_DELTA, deltaY * unit));
+  const delta = Math.max(-WHEEL_ZOOM_MAX_DELTA, Math.min(WHEEL_ZOOM_MAX_DELTA, wheelDeltaPx(deltaY, deltaMode)));
   return clampBoardZoom(zoom * Math.exp(-delta * WHEEL_ZOOM_GAIN));
 }
 
@@ -162,15 +169,6 @@ export function mixCamera(from: Camera, to: Camera, area: Size, t: number): Came
 
 export function rectsIntersect(a: Rect, b: Rect): boolean {
   return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
-}
-
-export function rectContains(outer: Rect, inner: Rect): boolean {
-  return (
-    inner.x >= outer.x &&
-    inner.y >= outer.y &&
-    inner.x + inner.width <= outer.x + outer.width &&
-    inner.y + inner.height <= outer.y + outer.height
-  );
 }
 
 /** O menor retângulo que contém todos; `undefined` sem nenhum. */

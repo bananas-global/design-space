@@ -221,6 +221,10 @@ export type Labels = {
     fitSelection: string;
     /** Desfaz as posições escolhidas à mão. */
     tidy: string;
+    /** Nome do grupo de enquadrar e organizar, na barra do canvas. */
+    arrangeGroup: string;
+    /** Nome acessível do botão do zoom: começa pelo valor escrito nele. */
+    zoomResetAt: (percent: number) => string;
     /** Botão que abre a lista de gestos e atalhos. */
     help: string;
     /** Nome do `<iframe>` de um quadro. */
@@ -435,6 +439,8 @@ export const DEFAULT_LABELS: Labels = {
     fitAll: "Enquadrar tudo (Shift+1)",
     fitSelection: "Enquadrar a seleção (Shift+2)",
     tidy: "Voltar ao arranjo automático",
+    arrangeGroup: "Enquadrar e organizar",
+    zoomResetAt: (percent) => `${percent}%. Voltar o zoom para 100% (Shift+0)`,
     help: "Gestos e atalhos do canvas",
     frameTitle: (name) => `Quadro de ${name}`,
     selectedCount: (count) => `${count} quadros selecionados`,
@@ -455,7 +461,7 @@ export const DEFAULT_LABELS: Labels = {
       { keys: "N e Shift+N", action: "Próximo quadro e anterior" },
       { keys: "Cmd/Ctrl+A", action: "Selecionar todos" },
       { keys: "Duplo clique, ou Enter", action: "Interagir dentro do quadro" },
-      { keys: "Esc", action: "Sair do quadro; limpar a seleção" },
+      { keys: "Esc", action: "Sair do quadro; desfazer o arrasto; limpar a seleção" },
     ],
   },
 
@@ -662,6 +668,8 @@ export const EN_US_LABELS: Labels = {
     fitAll: "Zoom to fit (Shift+1)",
     fitSelection: "Zoom to selection (Shift+2)",
     tidy: "Back to the automatic arrangement",
+    arrangeGroup: "Fit and arrange",
+    zoomResetAt: (percent) => `${percent}%. Zoom to 100% (Shift+0)`,
     help: "Canvas gestures and shortcuts",
     frameTitle: (name) => `${name} frame`,
     selectedCount: (count) => `${count} frames selected`,
@@ -682,7 +690,7 @@ export const EN_US_LABELS: Labels = {
       { keys: "N and Shift+N", action: "Next and previous frame" },
       { keys: "Cmd/Ctrl+A", action: "Select all" },
       { keys: "Double click, or Enter", action: "Interact inside the frame" },
-      { keys: "Esc", action: "Leave the frame; clear the selection" },
+      { keys: "Esc", action: "Leave the frame; undo the drag; clear the selection" },
     ],
   },
 

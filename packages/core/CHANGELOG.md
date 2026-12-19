@@ -51,9 +51,11 @@ está num canvas).
     entrada no histórico, e o navegador lembra a última.
   - **Seleção.** Clicar num quadro abre o item — URL, lista e painel
     acompanham —, e clicar na lista leva a câmera ao quadro. `Shift` + clique,
-    laço, `Cmd/Ctrl+A`, `N`/`Shift+N` e `Esc`. Contorno e nome com espessura e
-    tamanho constantes na tela. Canvas sem nada aberto é um estado válido: a
-    raiz não redireciona.
+    laço, `Cmd/Ctrl+A`, `N`/`Shift+N` e `Esc`; `Esc` no meio de um arrasto ou
+    do laço desfaz o gesto. Contorno e nome com espessura e tamanho constantes
+    na tela. Canvas sem nada aberto é um estado válido: a raiz não redireciona,
+    nem quando o produto tem uma tela em `/`. Trocar de visão entra no
+    histórico do navegador; selecionar dentro do canvas, não.
   - **Variações.** O painel continua igual e vale para o quadro aberto; os
     outros ficam no estado inicial. A matriz faz o quadro do componente
     crescer, e os vizinhos andam.
@@ -62,8 +64,10 @@ está num canvas).
     produto; "Voltar ao arranjo automático" apaga.
   - **Entrar no quadro.** Fora de uso o quadro é inerte: não recebe ponteiro,
     foco nem leitor de tela. Duplo clique ou `Enter` entra, e a UI do produto
-    responde; `Esc` — mesmo com o foco dentro do quadro — ou um clique fora
-    sai. Um componente em uso abre até o viewport. Numa tela em uso, navegar
+    responde; `Esc` — mesmo com o foco dentro do quadro, a menos que a UI do
+    produto já o tenha usado, para fechar um diálogo dela — ou um clique fora,
+    ou o foco indo para a lateral, sai. A medida que o componente manda
+    enquanto está em uso vale quando ele sai. Um componente em uso abre até o viewport. Numa tela em uso, navegar
     pela UI do produto leva a seleção e a câmera ao quadro da outra tela, e
     voltar e avançar do navegador desfazem.
   - **Catálogo grande.** Só são montados os quadros perto da vista e legíveis

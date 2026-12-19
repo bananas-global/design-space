@@ -21,6 +21,7 @@ import type {
   BoardKind,
   ChromeTheme,
   ControlsState,
+  FlowStep,
   NavigateOptions,
   NetworkState,
   PanelTab,
@@ -29,6 +30,7 @@ import type {
 import { componentControlsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { Scenario } from "../types/index.js";
 import { NETWORK_STATES } from "../types/index.js";
+import { matchPath, screenHref } from "../router/index.js";
 import {
   ANY_CONTROL_VALUE,
   CONTROL_PARAM_PREFIX,
@@ -161,6 +163,8 @@ export function parseControls(search: string, registry: Registry, path?: string)
     zoom: clampZoom(params.get(PARAM.zoom)),
     canvas,
     camera: canvas ? parseCameraParam(params.get(PARAM.camera)) : undefined,
+    flow: component ? undefined : params.get(PARAM.flow) || undefined,
+    flowStep: component || !params.get(PARAM.flow) ? undefined : parseFlowStep(params.get(PARAM.flowStep)),
     rotated: params.get(PARAM.rotated) === "1",
     highlight: params.get(PARAM.highlight) === "1",
     screenControls,
@@ -262,6 +266,10 @@ export function serializeControls(
     params.set(PARAM.canvas, state.canvas);
     const camera = parseCameraParam(state.camera ?? null);
     if (camera) params.set(PARAM.camera, camera);
+  }
+  if (state.flow && !state.component) {
+    params.set(PARAM.flow, state.flow);
+    if (state.flowStep !== undefined) params.set(PARAM.flowStep, String(state.flowStep));
   }
   if (state.rotated) params.set(PARAM.rotated, "1");
   if (state.highlight) params.set(PARAM.highlight, "1");
@@ -523,6 +531,8 @@ export function useDesignSpaceState(
         componentControls: undefined,
         canvas: controls.canvas ? "screens" : undefined,
         camera: controls.canvas === "screens" ? controls.camera : undefined,
+        flow: undefined,
+        flowStep: undefined,
       };
       push(scenario.route, serializeControls(next, registry, scenario.route), false);
     },
@@ -596,6 +606,8 @@ export function componentLocation(
     canvas: controls.canvas ? "components" : undefined,
     // A câmera é de cada canvas: vindo do de telas, ela não vale aqui.
     camera: controls.canvas === "components" ? controls.camera : undefined,
+    flow: undefined,
+    flowStep: undefined,
   };
   return { path: "/", search: serializeControls(next, registry) };
 }
@@ -626,6 +638,8 @@ export function screenLocation(
     componentControls: undefined,
     canvas: controls.canvas ? "screens" : undefined,
     camera: controls.canvas === "screens" ? controls.camera : undefined,
+    flow: undefined,
+    flowStep: undefined,
   };
   const path = first?.route ?? screen.href;
   return { path, search: serializeControls(next, registry, path) };
@@ -652,8 +666,47 @@ export function boardLocation(
     canvas: kind,
     // A câmera é de cada canvas: trocar de um para o outro não a leva junto.
     camera: controls.canvas === kind ? controls.camera : undefined,
+    flow: kind === "flows" ? controls.flow : undefined,
+    flowStep: undefined,
   };
   return { path: "/", search: serializeControls(next, registry, "/") };
+}
+
+/**
+ * O endereço que abre um passo de um fluxo desenhado: a tela do passo, no
+ * cenário, nos parâmetros e nos controles que ele pede, com o fluxo marcado.
+ * No canvas de telas ou de fluxos, continua no mesmo canvas. `undefined` para
+ * tela que não existe ou está fora do handoff. Pura.
+ */
+export function flowStepLocation(
+  registry: Registry,
+  controls: ControlsState,
+  flowId: string,
+  index: number,
+  step: FlowStep,
+): DesignSpaceLocation | undefined {
+  const screen = registry.screensFor({ handoff: controls.handoff }).find((s) => s.id === step.route);
+  if (!screen) return undefined;
+  const scenario = registry.scenario(step.scenario);
+  const own = scenario && registry.screenOf(scenario)?.id === screen.id ? scenario : undefined;
+  const base = own ? (matchPath(screen.id, own.route) ?? {}) : (screen.route.params ?? {});
+  const path = screenHref(screen.id, { ...base, ...step.params });
+  const canvas = controls.canvas === "components" ? "screens" : controls.canvas;
+  const next: ControlsState = {
+    ...controls,
+    scenario: own?.id,
+    component: undefined,
+    persona: own?.persona,
+    fixture: own?.fixture,
+    network: own?.network ?? "success",
+    screenControls: step.controls ? { ...step.controls } : undefined,
+    componentControls: undefined,
+    canvas,
+    camera: canvas === controls.canvas ? controls.camera : undefined,
+    flow: flowId,
+    flowStep: index + 1,
+  };
+  return { path, search: serializeControls(next, registry, path) };
 }
 
 /**
@@ -810,6 +863,11 @@ export function clampZoom(value: string | null): number {
  * valem como estão; qualquer outro valor não vazio (`canvas=1`) fica com o que
  * o endereço abre. Com um componente aberto, o canvas é sempre o do catálogo.
  */
+function parseFlowStep(value: string | null): number | undefined {
+  const step = Number(value);
+  return value && Number.isInteger(step) && step >= 1 ? step : undefined;
+}
+
 function parseBoardKind(
   value: string | null,
   registry: Registry,
@@ -817,7 +875,7 @@ function parseBoardKind(
 ): BoardKind | undefined {
   if (!value || value === "0") return undefined;
   if (hasComponent) return "components";
-  if (value === "components" || value === "screens") return value;
+  if (value === "components" || value === "screens" || value === "flows") return value;
   return registry.screens.length > 0 ? "screens" : "components";
 }
 

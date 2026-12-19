@@ -48,11 +48,14 @@ export type BoardLayoutOptions = {
    * arranjo das telas, em que a linha do fluxo é a ordem das telas.
    */
   wrap?: number;
+  /** Distância entre quadros da mesma linha; o padrão é `BOARD_SPACING.item`. */
+  gap?: number;
 };
 
 export function layoutBoard(groups: BoardLayoutGroup[], options: BoardLayoutOptions = {}): BoardLayout {
   const rects: Record<string, Rect> = {};
   const anchors: BoardLayout["groups"] = [];
+  const gap = options.gap ?? BOARD_SPACING.item;
   let y = 0;
 
   for (const group of groups) {
@@ -68,7 +71,7 @@ export function layoutBoard(groups: BoardLayoutGroup[], options: BoardLayoutOpti
         rowHeight = 0;
       }
       rects[item.id] = { x, y: top, width: item.width, height: item.height };
-      x += item.width + BOARD_SPACING.item;
+      x += item.width + gap;
       rowHeight = Math.max(rowHeight, item.height);
     }
     y = top + rowHeight + BOARD_SPACING.group;

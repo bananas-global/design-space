@@ -229,12 +229,16 @@ describe("chrome", () => {
     expect(container.querySelector(".ds-panel")?.textContent).toContain(DEFAULT_LABELS.panel.noMatch("zzzz-nada"));
   });
 
-  it("mostra Telas e Componentes, sem contagem fora da busca, e destaca o item ativo", async () => {
+  it("mostra Telas, Componentes e Fluxos, sem contagem fora da busca, e destaca o item ativo", async () => {
     const container = await mount("/requests?scenario=queue");
     const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map((tab) =>
       tab.textContent?.replace(/\s+/g, " ").trim(),
     );
-    expect(tabs).toEqual([DEFAULT_LABELS.sidebar.screensTab, DEFAULT_LABELS.sidebar.componentsTab]);
+    expect(tabs).toEqual([
+      DEFAULT_LABELS.sidebar.screensTab,
+      DEFAULT_LABELS.sidebar.componentsTab,
+      DEFAULT_LABELS.sidebar.flowsTab,
+    ]);
     const active = container.querySelector(".ds-sidebar [aria-current='true']");
     expect(active?.textContent).toContain("Request queue");
   });
@@ -242,8 +246,8 @@ describe("chrome", () => {
   it("toda aba tem ícone; o rótulo só é visível na aberta, e a outra o leva no nome e na dica", async () => {
     const container = await mount("/requests?scenario=queue");
     const tabs = [...container.querySelectorAll<HTMLButtonElement>(".ds-tab")];
-    // Navegação (Telas, Componentes) e painel (Variações, Informações).
-    expect(tabs).toHaveLength(4);
+    // Navegação (Telas, Componentes, Fluxos) e painel (Variações, Informações).
+    expect(tabs).toHaveLength(5);
     for (const tab of tabs) {
       expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
       const label = tab.querySelector(".ds-tab__label")!;
@@ -253,7 +257,7 @@ describe("chrome", () => {
       expect(tab.getAttribute("data-ds-tip")).toBe(selected ? null : label.textContent);
       expect(tab.hasAttribute("title")).toBe(false);
     }
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "true", "false"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "true", "false"]);
 
     // Trocar de aba troca qual das duas mostra o rótulo.
     await click(button(container, DEFAULT_LABELS.sidebar.componentsTab));
@@ -271,26 +275,30 @@ describe("chrome", () => {
 
     for (const region of [".ds-sidebar", ".ds-panel"]) {
       const tabs = () => [...container.querySelectorAll<HTMLButtonElement>(`${region} [role='tab']`)];
-      const panel = container.querySelector(`${region} [role='tabpanel']`)!;
-      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected"));
+      const panel = () => container.querySelector(`${region} [role='tabpanel']`)!;
+      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected") === "true");
+      const only = (index: number) => tabs().map((_, at) => at === index);
+      const last = tabs().length - 1;
       // Só a aberta entra na ordem de tabulação.
-      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
-      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
-      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel.id);
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual(only(0).map((open) => (open ? 0 : -1)));
+      expect(panel().getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
+      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel().id);
 
       tabs()[0]!.focus();
       await press(tabs()[0]!, "ArrowRight");
-      expect(selected()).toEqual(["false", "true"]);
+      expect(selected()).toEqual(only(1));
       expect(document.activeElement).toBe(tabs()[1]);
-      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
+      expect(panel().getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
 
-      // Dá a volta, e Home e End vão às pontas.
-      await press(tabs()[1]!, "ArrowRight");
-      expect(selected()).toEqual(["true", "false"]);
-      await press(tabs()[0]!, "End");
-      expect(selected()).toEqual(["false", "true"]);
-      await press(tabs()[1]!, "ArrowLeft");
-      expect(selected()).toEqual(["true", "false"]);
+      // Home e End vão às pontas, e as setas dão a volta.
+      await press(tabs()[1]!, "End");
+      expect(selected()).toEqual(only(last));
+      await press(tabs()[last]!, "ArrowRight");
+      expect(selected()).toEqual(only(0));
+      await press(tabs()[0]!, "ArrowLeft");
+      expect(selected()).toEqual(only(last));
+      await press(tabs()[last]!, "Home");
+      expect(selected()).toEqual(only(0));
       expect(document.activeElement).toBe(tabs()[0]);
     }
   });
@@ -347,7 +355,7 @@ describe("chrome", () => {
     await enter();
     expect(window.location.search).toContain("component=feedback.notice");
     const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")];
-    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
     expect(candidates()).toEqual(["Notice"]);
   });
 
@@ -2848,5 +2856,113 @@ describe("grupos de controles num componente do catálogo", () => {
     expect(container.querySelector(".ds-diagnostics__popover")!.textContent).toContain(
       DEFAULT_LABELS.diagnostics.unknownComponentControl("look", "x"),
     );
+  });
+});
+
+describe("fluxos desenhados", () => {
+  const f = DEFAULT_LABELS.flows;
+  const declared: ProductDefinition["flows"] = [
+    {
+      id: "review",
+      title: "Review a request",
+      steps: [
+        { route: "/requests", scenario: "queue" },
+        { route: "/requests/:id", scenario: "detail", via: "Open the request" },
+      ],
+    },
+  ];
+  const flowsTab = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar [role='tab']")].find(
+      (tab) => tab.textContent === DEFAULT_LABELS.sidebar.flowsTab,
+    )!;
+  const steps = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-flow__steps .ds-item__title")].map((item) => item.textContent);
+
+  afterEach(() => window.localStorage.removeItem("ds:flows:reference"));
+
+  it("a aba Fluxos lista os declarados, e abrir um passo abre a tela no cenário dele", async () => {
+    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
+    await click(flowsTab(container));
+    expect(container.querySelector(".ds-flow .ds-group-section__title")?.textContent).toBe("Review a request");
+    expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
+
+    await click(container.querySelectorAll(".ds-flow__steps .ds-item")[1]!);
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("scenario")).toBe("detail");
+    expect(params.get("flowId")).toBe("review");
+    expect(params.get("flowStep")).toBe("2");
+    // O passo aberto fica marcado, e a aba continua a de Fluxos.
+    expect(container.querySelector(".ds-flow__steps [aria-current='true']")?.textContent).toContain("Request detail");
+    expect(flowsTab(container).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("Novo fluxo grava as telas abertas até parar, e o rascunho fica no navegador", async () => {
+    const container = await mount("/requests?scenario=queue");
+    await click(flowsTab(container));
+    expect(container.querySelector(".ds-flows .ds-empty")?.textContent).toBe(f.empty);
+
+    await click(button(container, f.newFlow));
+    // A faixa de gravação fica à vista, com o nome do rascunho, e a tela aberta é o passo 1.
+    expect(container.querySelector(".ds-flow-recording")?.textContent).toContain(f.recording(f.untitled(1)));
+    expect(steps(container)).toEqual([f.stepName(1, "Request queue")]);
+
+    await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
+    await click(button(container, "Request detail"));
+    // Abrir a mesma tela de novo não repete o passo.
+    await click(button(container, "Request detail"));
+    await click(button(container, f.stop));
+    expect(container.querySelector(".ds-flow-recording")).toBeNull();
+
+    const stored = JSON.parse(window.localStorage.getItem("ds:flows:reference") ?? "[]");
+    expect(stored).toEqual([
+      {
+        id: "draft-1",
+        title: f.untitled(1),
+        steps: [
+          { route: "/requests", scenario: "queue" },
+          { route: "/requests/:id", scenario: "detail" },
+        ],
+      },
+    ]);
+  });
+
+  it("um rascunho se edita à mão e vira código para colar no produto", async () => {
+    window.localStorage.setItem(
+      "ds:flows:reference",
+      JSON.stringify([{ id: "draft-1", title: "Draft", steps: [{ route: "/requests", scenario: "queue" }] }]),
+    );
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const container = await mount("/requests?scenario=queue");
+    await click(flowsTab(container));
+
+    await click(button(container, f.edit));
+    const title = container.querySelector<HTMLInputElement>(".ds-flow__title-field input")!;
+    await act(async () => setInputValue(title, "Decide a request"));
+    await choose(container.querySelector<HTMLSelectElement>(".ds-flow__add select")!, "/requests/:id");
+    const via = container.querySelector<HTMLInputElement>(`input[aria-label="${f.viaField(2)}"]`)!;
+    await act(async () => setInputValue(via, "Open it"));
+    await click(button(container, f.moveUp(2)));
+    await click(button(container, f.done));
+    expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
+
+    await click(button(container, f.copyCode));
+    expect(writeText).toHaveBeenCalledWith(
+      [
+        "{",
+        '  id: "decide-a-request",',
+        '  title: "Decide a request",',
+        "  steps: [",
+        '    { route: "/requests/:id", via: "Open it" },',
+        '    { route: "/requests", scenario: "queue" },',
+        "  ],",
+        "},",
+      ].join("\n"),
+    );
+    expect(container.querySelector(".ds-flow [role='status']")?.textContent).toBe(f.copied);
+
+    await click(button(container, f.remove));
+    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
   });
 });

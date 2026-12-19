@@ -354,6 +354,8 @@ export function validateProduct(product: ProductDefinition): ValidationIssue[] {
     );
   }
 
+  issues.push(...validateFlows(product));
+
   return issues;
 }
 
@@ -612,6 +614,55 @@ function matchPathShape(pattern: string, path: string): boolean {
   }
 
   return patternSegments.length === pathSegments.length;
+}
+
+/**
+ * Fluxos desenhados (`product.flows`): id único, título, ao menos um passo, e
+ * cada passo numa rota declarada, com cenário que é variação dela.
+ */
+function validateFlows(product: ProductDefinition): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  if (product.flows === undefined) return issues;
+  if (!Array.isArray(product.flows)) {
+    issues.push({ level: "error", where: "product", message: "`flows` precisa ser uma lista." });
+    return issues;
+  }
+  const routes = new Set((product.routes ?? []).map((route) => route.path));
+  const scenarios = new Map((product.scenarios ?? []).map((scenario) => [scenario.id, scenario]));
+  const ids = new Set<string>();
+  for (const [index, flow] of product.flows.entries()) {
+    const where = `flow:${flow?.id ?? index}`;
+    const err = (message: string) => issues.push({ level: "error", where, message });
+    if (!isNonEmptyString(flow?.id)) err("`id` é obrigatório.");
+    else if (ids.has(flow.id)) err(`\`id\` duplicado: ${flow.id}.`);
+    else ids.add(flow.id);
+    if (!isNonEmptyString(flow?.title)) err("`title` é obrigatório.");
+    if (!Array.isArray(flow?.steps) || flow.steps.length === 0) {
+      issues.push({ level: "warning", where, message: "Fluxo sem passos: não aparece no canvas." });
+      continue;
+    }
+    for (const [stepIndex, step] of flow.steps.entries()) {
+      const at = `${where}/step:${stepIndex + 1}`;
+      if (!isNonEmptyString(step?.route) || !routes.has(step.route)) {
+        issues.push({ level: "error", where: at, message: `Rota não declarada: \`${String(step?.route)}\`.` });
+        continue;
+      }
+      if (step.scenario !== undefined) {
+        const scenario = scenarios.get(step.scenario);
+        const path = scenario?.route.split("?")[0] ?? "";
+        if (!scenario) {
+          issues.push({ level: "error", where: at, message: `Cenário não registrado: \`${step.scenario}\`.` });
+        } else if (resolveRoute(product.routes ?? [], path)?.definition.path !== step.route) {
+          issues.push({
+            level: "error",
+            where: at,
+            message: `O cenário \`${step.scenario}\` não é uma variação de \`${step.route}\`.`,
+          });
+        }
+      }
+    }
+  }
+  return issues;
 }
 
 /** `true` quando existe pelo menos uma violação de nível `error`. */

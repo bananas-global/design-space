@@ -82,6 +82,42 @@ export type Labels = {
     ungrouped: string;
     toggleGroup: (group: string) => string;
     resize: string;
+    /** A terceira aba: os fluxos desenhados. */
+    flowsTab: string;
+  };
+  /** A aba Fluxos e o canvas de fluxos. */
+  flows: {
+    region: string;
+    newFlow: string;
+    /** Nome de um rascunho novo, antes de alguém dar outro. */
+    untitled: (n: number) => string;
+    empty: string;
+    emptyCanvas: string;
+    /** Etiqueta do fluxo que só existe neste navegador. */
+    draft: string;
+    recording: (title: string) => string;
+    recordingHint: string;
+    stop: string;
+    recordMore: string;
+    edit: string;
+    done: string;
+    copyCode: string;
+    copied: string;
+    copyFailed: string;
+    remove: string;
+    duplicate: string;
+    /** Nome do grupo de ações de um fluxo. */
+    actions: (title: string) => string;
+    titleField: string;
+    viaField: (step: number) => string;
+    viaPlaceholder: string;
+    moveUp: (step: number) => string;
+    moveDown: (step: number) => string;
+    removeStep: (step: number) => string;
+    addStep: string;
+    stepName: (step: number, screen: string) => string;
+    missingScreen: (route: string) => string;
+    noSteps: string;
   };
   panel: {
     region: string;
@@ -304,7 +340,7 @@ export const DEFAULT_LABELS: Labels = {
 
   sidebar: {
     region: "Navegação",
-    tabs: "Telas e componentes",
+    tabs: "Telas, componentes e fluxos",
     screensTab: "Telas",
     componentsTab: "Componentes",
     searchPlaceholder: "Buscar",
@@ -317,6 +353,38 @@ export const DEFAULT_LABELS: Labels = {
     ungrouped: "Outros",
     toggleGroup: (group) => `Mostrar ou ocultar ${group}`,
     resize: "Redimensionar a navegação",
+    flowsTab: "Fluxos",
+  },
+
+  flows: {
+    region: "Canvas de fluxos",
+    newFlow: "Novo fluxo",
+    untitled: (n) => `Fluxo sem nome ${n}`,
+    empty: "Nenhum fluxo ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
+    emptyCanvas: "Nenhum fluxo com passos. Crie um na aba Fluxos.",
+    draft: "rascunho",
+    recording: (title) => `Gravando "${title}"`,
+    recordingHint: "Abra as telas na ordem do fluxo: cada uma vira um passo.",
+    stop: "Parar de gravar",
+    recordMore: "Gravar mais passos",
+    edit: "Editar",
+    done: "Concluir",
+    copyCode: "Copiar código",
+    copied: "Código copiado. Cole em flows, na definição do produto.",
+    copyFailed: "Não deu para copiar. Selecione o código e copie à mão.",
+    remove: "Apagar o rascunho",
+    duplicate: "Duplicar como rascunho",
+    actions: (title) => `Ações de ${title}`,
+    titleField: "Nome do fluxo",
+    viaField: (step) => `O que leva ao passo ${step}`,
+    viaPlaceholder: "Ex.: abrir a solicitação",
+    moveUp: (step) => `Subir o passo ${step}`,
+    moveDown: (step) => `Descer o passo ${step}`,
+    removeStep: (step) => `Tirar o passo ${step}`,
+    addStep: "Adicionar uma tela",
+    stepName: (step, screen) => `${step}. ${screen}`,
+    missingScreen: (route) => `Tela fora deste branch: ${route}`,
+    noSteps: "Sem passos ainda.",
   },
 
   panel: {
@@ -533,7 +601,7 @@ export const EN_US_LABELS: Labels = {
 
   sidebar: {
     region: "Navigation",
-    tabs: "Screens and components",
+    tabs: "Screens, components and flows",
     screensTab: "Screens",
     componentsTab: "Components",
     searchPlaceholder: "Search",
@@ -546,6 +614,38 @@ export const EN_US_LABELS: Labels = {
     ungrouped: "Other",
     toggleGroup: (group) => `Show or hide ${group}`,
     resize: "Resize navigation",
+    flowsTab: "Flows",
+  },
+
+  flows: {
+    region: "Flows canvas",
+    newFlow: "New flow",
+    untitled: (n) => `Untitled flow ${n}`,
+    empty: "No flows yet. Create one by recording a walk through the screens, or by building it by hand.",
+    emptyCanvas: "No flow has steps. Create one in the Flows tab.",
+    draft: "draft",
+    recording: (title) => `Recording "${title}"`,
+    recordingHint: "Open the screens in the order of the flow: each one becomes a step.",
+    stop: "Stop recording",
+    recordMore: "Record more steps",
+    edit: "Edit",
+    done: "Done",
+    copyCode: "Copy code",
+    copied: "Code copied. Paste it into flows, in the product definition.",
+    copyFailed: "Could not copy. Select the code and copy it by hand.",
+    remove: "Delete the draft",
+    duplicate: "Duplicate as a draft",
+    actions: (title) => `${title} actions`,
+    titleField: "Flow name",
+    viaField: (step) => `What leads to step ${step}`,
+    viaPlaceholder: "E.g. open the request",
+    moveUp: (step) => `Move step ${step} up`,
+    moveDown: (step) => `Move step ${step} down`,
+    removeStep: (step) => `Remove step ${step}`,
+    addStep: "Add a screen",
+    stepName: (step, screen) => `${step}. ${screen}`,
+    missingScreen: (route) => `Screen not on this branch: ${route}`,
+    noSteps: "No steps yet.",
   },
 
   panel: {

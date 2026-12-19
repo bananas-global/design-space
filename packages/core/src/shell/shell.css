@@ -472,6 +472,84 @@
   border-left: 1px solid var(--ds-border);
 }
 
+/* Aba Fluxos: o botão de criar no alto, e em cada fluxo as ações dele numa
+   linha, antes dos passos. */
+.ds-flows__new.ds-btn {
+  margin: 4px 0 10px;
+}
+
+.ds-flow__body {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0 8px 22px;
+}
+
+.ds-flow__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.ds-flow__code.ds-input {
+  height: 160px;
+  padding: 8px;
+  font-family: var(--ds-mono);
+  font-size: var(--ds-fs-sm);
+  white-space: pre;
+  resize: vertical;
+}
+
+.ds-flow__steps {
+  padding-left: 0;
+}
+
+.ds-flow__edit {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0;
+}
+
+.ds-flow__edit + .ds-flow__edit {
+  border-top: 1px solid var(--ds-border);
+}
+
+.ds-flow__edit > .ds-group {
+  justify-self: start;
+}
+
+/* Gravando: uma faixa entre a busca e as abas, à vista em qualquer aba. */
+.ds-flow-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 10px 0;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--ds-fg);
+  border-radius: var(--ds-radius);
+  flex: none;
+}
+
+.ds-flow-recording__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ds-fg);
+  flex: none;
+}
+
+.ds-flow-recording__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-flow-recording__title {
+  overflow: hidden;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Lateral que não cabe na janela: sai do fluxo e abre por cima do centro,
    pelo botão dela na barra. O véu cobre só o centro (`.ds-main`) e fecha com
    um clique. */
@@ -1329,6 +1407,9 @@
   -webkit-user-select: none;
   touch-action: none;
   overscroll-behavior: none;
+  /* O inverso do zoom, com piso: o que precisa ter o mesmo tamanho na tela em
+     qualquer zoom — a ponta e o rótulo das setas dos fluxos. */
+  --ds-board-ink: calc(1 / max(var(--ds-board-zoom, 1), 0.2));
 }
 
 /* O anel de foco vai para dentro: o canvas encosta nas laterais. */
@@ -1457,6 +1538,54 @@
   white-space: nowrap;
   transform: translateY(-100%) scale(calc(1 / max(var(--ds-board-zoom, 1), 0.15)));
   transform-origin: 0 100%;
+}
+
+/* Setas dos fluxos: atrás dos quadros, no plano. O traço tem a mesma espessura
+   na tela em qualquer zoom; a do fluxo aberto fica na cor do texto. */
+.ds-board__arrows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ds-board__arrow,
+.ds-board__arrow-head {
+  fill: none;
+  stroke: var(--ds-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ds-board__arrows [data-active="true"] > .ds-board__arrow,
+.ds-board__arrows [data-active="true"] > .ds-board__arrow-head {
+  stroke: var(--ds-fg);
+}
+
+/* O que leva de um passo ao outro, no meio da seta, de tamanho fixo. */
+.ds-board__via {
+  position: absolute;
+  max-width: 220px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(var(--ds-board-ink));
+  pointer-events: none;
+}
+
+.ds-board__via[data-active="true"] {
+  border-color: var(--ds-fg);
+  color: var(--ds-fg);
 }
 
 .ds-board__marquee {

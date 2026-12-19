@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — chrome revisto, destaque, etiquetas, grupos de controles e canvas
+## Não lançada — chrome revisto, destaque, etiquetas, grupos de controles, canvas e fluxos desenhados
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
 URL muda de sentido, e produto que não declara nada novo continua igual. O
@@ -24,6 +24,11 @@ chrome continua preto e branco, claro e escuro. O que é novo para o produto:
   objeto `Labels` inteiro, em vez de `LabelsOverride`, precisa incluí-los;
 - dois parâmetros de URL, só do chrome: `canvas` e `cam`. `ControlsState`
   ganha os campos opcionais `canvas` e `camera`;
+- fluxos desenhados (protótipo, proposta 0023): o campo opcional
+  `ProductDefinition.flows`, os tipos `FlowDefinition` e `FlowStep` (ainda não
+  exportados), o valor `flows` em `canvas` e em `BoardKind`, os parâmetros do
+  chrome `flowId` e `flowStep` (`ControlsState.flow` e `flowStep`), e os
+  rótulos `sidebar.flowsTab` e o grupo `flows`;
 - classes do chrome que deixaram de existir — `ds-vcards__action`,
   `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
   Não são contrato, mas um teste de produto que as procure precisa mudar.
@@ -78,13 +83,32 @@ está num canvas).
     tamanho da seleção são anunciados; `prefers-reduced-motion` tira a
     animação da câmera; a lista de gestos abre por um botão.
 
-  Sem dependência nova. Ficaram de fora, e registrados: ligações entre telas
-  (setas e ordem de fluxo), guias e encaixe, ferramenta de mão fixa, toque e
+  Sem dependência nova. Ficaram de fora, e registrados: guias e encaixe, ferramenta de mão fixa, toque e
   arranjo num arquivo versionado. Não verificado: pinça física de trackpad,
   Safari e leitor de tela. Ver a
   [0022](../../docs/decisions/0022-canvas-no-centro.md), que ainda é proposta:
   traz a tabela de gestos estudados, as alternativas ao `<iframe>` por quadro,
   os números e o que pede decisão de quem mantém o motor.
+
+- **Fluxos desenhados (protótipo).** Um fluxo é o caminho de alguém pelas
+  telas, na ordem: `ProductDefinition.flows`, cada passo um endereço — rota,
+  parâmetros do caminho, cenário e controles — e `via`, o rótulo da seta que
+  chega a ele. A lateral ganha a terceira aba, **Fluxos**, com os passos de
+  cada fluxo; clicar num passo abre a tela nele. O canvas ganha
+  `canvas=flows`: um fluxo por linha, um quadro por passo, setas com o rótulo
+  no meio, de traço e texto constantes na tela; navegar dentro de um passo em
+  uso leva ao passo seguinte que é aquela tela.
+
+  **Novo fluxo** grava: cada tela aberta depois dele — pela lista, pelo canvas
+  ou dentro da UI do produto — vira um passo, até parar. O rascunho fica no
+  navegador, por produto, edita-se à mão (nome, setas, ordem, tirar e pôr
+  telas) e **Copiar código** escreve a declaração para colar em `flows`.
+  Validação nova: fluxo sem id, id repetido, sem título, passo com rota ou
+  cenário que não existe, ou cenário de outra tela (erros); fluxo sem passos
+  (aviso). O template declara dois fluxos. Ver a
+  [0023](../../docs/decisions/0023-fluxos-desenhados.md), que ainda é
+  proposta: o nome colide com o "fluxo" de `route.group`, e o critério dos dois
+  produtos não está cumprido.
 
 - **Grupos de controles num componente do catálogo.** Um item de
   `ComponentPreview.controls` pode ser um grupo — `{ id, title, controls,

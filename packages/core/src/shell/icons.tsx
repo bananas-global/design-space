@@ -37,7 +37,15 @@ export type IconName =
   | "fit-all"
   | "fit-selection"
   | "tidy"
-  | "keyboard";
+  | "keyboard"
+  | "flows"
+  | "record"
+  | "stop"
+  | "trash"
+  | "edit"
+  | "up"
+  | "down"
+  | "code";
 
 const PATHS: Record<IconName, ReactNode> = {
   mobile: (
@@ -192,6 +200,20 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
     </>
   ),
+  flows: (
+    <>
+      <rect x="3" y="4" width="6" height="6" rx="1.5" />
+      <rect x="15" y="14" width="6" height="6" rx="1.5" />
+      <path d="M9 7h3a3 3 0 0 1 3 3v4" />
+    </>
+  ),
+  record: <circle cx="12" cy="12" r="5.5" />,
+  stop: <rect x="7" y="7" width="10" height="10" rx="1.5" />,
+  trash: <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5" />,
+  edit: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4" />,
+  up: <path d="M6 15l6-6 6 6" />,
+  down: <path d="M6 9l6 6 6-6" />,
+  code: <path d="M9 7 4 12l5 5M15 7l5 5-5 5" />,
 };
 
 export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {

@@ -129,6 +129,7 @@ documento diz qual decisão ele abre e por quê, em vez de reescrevê-la.
 | `src/deploy/` | Contexto de deployment e montagem de deep links. |
 | `src/frame/` | Protocolo entre o chrome e o quadro (`ds-frame=1`, `postMessage`). |
 | `src/board/` | Geometria do canvas, sem DOM: câmera, arranjo, quais quadros montar, o que o navegador lembra. |
+| `src/flows/` | Fluxos desenhados, sem DOM: passo de um endereço, passo aberto, rascunhos e o código que eles viram (proposta 0023). |
 | `src/shell/` | Chrome neutro: barra, Telas/Componentes, Variações/Informações, quadro e canvas. |
 | `src/testing/` | Entrypoint separado, fora do bundle do preview. |
 | `src/pr/` | A descrição do PR gerada do registro: funções puras (`/pr`). |

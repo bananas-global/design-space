@@ -1,7 +1,8 @@
 /**
  * Canvas: a segunda visão do centro. Em vez de um item por vez, todos os
- * componentes do catálogo — ou todas as telas — de uma vez, cada um num quadro
- * com o preview vivo do produto, num plano que se move e se amplia.
+ * componentes do catálogo — ou todas as telas, ou os fluxos desenhados — de uma
+ * vez, cada um num quadro com o preview vivo do produto, num plano que se move
+ * e se amplia. No de fluxos, cada fluxo é uma linha de passos, com setas.
  *
  * Como funciona, em quatro partes:
  *
@@ -66,8 +67,15 @@ import {
   type BoardLayoutGroup,
 } from "../board/layout.js";
 import { MOUNT_CONCURRENCY, planMounts } from "../board/mounts.js";
+import { flowArrow, type Arrow } from "../board/arrows.js";
+import { flowItemId, isDraft, nextStepOf, parseFlowItemId } from "../flows/index.js";
 import { boardStoreKey, parseBoardStore, serializeBoardStore, sizeKey } from "../board/store.js";
-import { componentLocation, screenLocation, type DesignSpaceLocation } from "../controls/state.js";
+import {
+  componentLocation,
+  flowStepLocation,
+  screenLocation,
+  type DesignSpaceLocation,
+} from "../controls/state.js";
 import {
   BOARD_ATTRIBUTE,
   FRAME_ATTRIBUTE,
@@ -77,7 +85,8 @@ import {
   type HighlightCounts,
 } from "../frame/index.js";
 import type { Registry } from "../registry/index.js";
-import type { BoardKind, ControlsState, ViewportSetting } from "../types/index.js";
+import { PARAM } from "../controls/params.js";
+import type { BoardKind, ControlsState, FlowDefinition, FlowStep, ViewportSetting } from "../types/index.js";
 import { useAreaSize } from "./Canvas.js";
 import { useFrameSync } from "./frameSync.js";
 import { Icon } from "./icons.js";
@@ -101,12 +110,15 @@ export type BoardProps = {
   focusRequest: { id: string; nonce: number } | undefined;
   /** Desliga o ponteiro nos quadros enquanto uma lateral é arrastada. */
   resizing: boolean;
+  /** Só no canvas de fluxos: os fluxos, declarados e rascunhos. */
+  flows?: FlowDefinition[];
   onOpen: (id: string) => void;
   /** Fecha o item aberto: nada selecionado. */
   onClose: () => void;
   /** A câmera parou em outro lugar; vai para a URL. */
   onCamera: (camera: string) => void;
-  onFrameNavigate: (url: string, replace: boolean) => void;
+  /** `flowStep`: no canvas de fluxos, o passo (a partir de 0) para onde o quadro foi. */
+  onFrameNavigate: (url: string, replace: boolean, flowStep?: number) => void;
   onShortcut: (key: FrameShortcut) => void;
   onHighlightCounts: (counts: HighlightCounts | undefined) => void;
   /** O `<iframe>` do item aberto: "Abrir em nova janela" lê o endereço dele. */
@@ -142,6 +154,8 @@ const GROWTH_WINDOW = 1500;
 const SAVE_MS = 300;
 /** Quanto as setas movem a seleção com Shift, em px do plano. */
 const NUDGE_LARGE = 10;
+/** Entre os passos de um fluxo: cabe a seta e o rótulo dela. */
+const FLOW_GAP = 240;
 /** Altura, em px, que a barra do canvas toma na base: o enquadramento não põe nada embaixo dela. */
 const BAR_INSET = 40;
 
@@ -189,7 +203,30 @@ export function Board(props: BoardProps) {
   /* ------------------------------------------------------------- itens */
 
   const handoff = controls.handoff;
+  const flows = props.flows;
+  /** O passo de cada quadro do canvas de fluxos. */
+  const steps = useMemo(() => {
+    const map = new Map<string, { flow: string; index: number; step: FlowStep }>();
+    if (kind !== "flows") return map;
+    for (const flow of flows ?? []) {
+      flow.steps.forEach((step, index) => map.set(flowItemId(flow.id, index), { flow: flow.id, index, step }));
+    }
+    return map;
+  }, [flows, kind]);
   const groups = useMemo(() => {
+    if (kind === "flows") {
+      const screens = new Map(registry.screensFor({ handoff }).map((screen) => [screen.id, screen.name]));
+      return (flows ?? []).map((flow) => ({
+        key: `flows:${flow.id}`,
+        title: flow.title,
+        tags: isDraft(flow) ? [labels.flows.draft] : [],
+        // Passo de uma tela fora deste branch não tem quadro.
+        items: flow.steps.flatMap((step, index) => {
+          const name = screens.get(step.route);
+          return name ? [{ id: flowItemId(flow.id, index), name: labels.flows.stepName(index + 1, name) }] : [];
+        }),
+      }));
+    }
     if (kind === "components") {
       return groupComponents(registry.componentsFor(handoff), labels.sidebar.ungrouped).map((group) => ({
         key: group.key,
@@ -204,7 +241,7 @@ export function Board(props: BoardProps) {
       tags: [] as string[],
       items: flow.screens.map((screen) => ({ id: screen.id, name: screen.name })),
     }));
-  }, [handoff, kind, labels.sidebar.ungrouped, registry]);
+  }, [flows, handoff, kind, labels.flows, labels.sidebar.ungrouped, registry]);
   const order = useMemo(() => groups.flatMap((group) => group.items.map((item) => item.id)), [groups]);
   const names = useMemo(
     () => new Map(groups.flatMap((group) => group.items.map((item) => [item.id, item.name] as const))),
@@ -226,14 +263,17 @@ export function Board(props: BoardProps) {
         map.set(id, openUrl);
         continue;
       }
+      const step = steps.get(id);
       const target =
         kind === "components"
           ? componentLocation(registry, stableControls, id)
-          : screenLocation(registry, stableControls, id);
+          : step
+            ? flowStepLocation(registry, stableControls, step.flow, step.index, step.step)
+            : screenLocation(registry, stableControls, id);
       if (target) map.set(id, toFrameUrl(target.path, target.search));
     }
     return map;
-  }, [kind, openId, openUrl, order, registry, stableControls]);
+  }, [kind, openId, openUrl, order, registry, stableControls, steps]);
   const urlsRef = useRef(urls);
   urlsRef.current = urls;
 
@@ -291,7 +331,7 @@ export function Board(props: BoardProps) {
 
   const sizeOf = useCallback(
     (id: string): Size => {
-      if (kind === "screens") return { width: frameWidth, height: frameHeight };
+      if (kind !== "components") return { width: frameWidth, height: frameHeight };
       const box = boxes[id];
       const fresh = box && box.at === frameWidth ? box : undefined;
       const known = fresh ?? store.sizes[sizeKey(frameWidth, id)] ?? box ?? UNMEASURED;
@@ -332,7 +372,7 @@ export function Board(props: BoardProps) {
       }
       wrap = wrapRef.current.value;
     }
-    return withPositions(layoutBoard(sized, { wrap }), positions);
+    return withPositions(layoutBoard(sized, { wrap, gap: kind === "flows" ? FLOW_GAP : undefined }), positions);
   }, [frameWidth, groups, kind, order, positions, sizeOf, unmeasured.length]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -681,8 +721,20 @@ export function Board(props: BoardProps) {
         // Só o item aberto conduz a URL. Os outros mostram o estado inicial.
         if (id !== openRef.current) return;
         const current = propsRef.current;
-        if (current.kind === "screens") {
-          const target = current.registry.screenForPath(fromFrameUrl(url).path)?.id;
+        let flowStep: number | undefined;
+        if (current.kind !== "components") {
+          const { path, search } = fromFrameUrl(url);
+          let target: string | undefined;
+          if (current.kind === "flows") {
+            // No fluxo, o quadro vai para o passo seguinte que é aquela tela.
+            const item = parseFlowItemId(id);
+            const flow = item && current.flows?.find((candidate) => candidate.id === item.flow);
+            const scenario = new URLSearchParams(search).get(PARAM.scenario) ?? undefined;
+            flowStep = item && flow ? nextStepOf(current.registry, flow, item.index, { path, scenario }) : undefined;
+            target = item && flowStep !== undefined ? flowItemId(item.flow, flowStep) : undefined;
+          } else {
+            target = current.registry.screenForPath(path)?.id;
+          }
           if (target && target !== id) {
             // A UI do produto levou a outra tela: a seleção e a câmera vão para
             // o quadro dela, e quem estava usando o quadro continua usando.
@@ -701,7 +753,7 @@ export function Board(props: BoardProps) {
             }
           }
         }
-        current.onFrameNavigate(url, replace);
+        current.onFrameNavigate(url, replace, flowStep);
       },
       ready: (id) => {
         growth.current.delete(id);
@@ -1180,13 +1232,35 @@ export function Board(props: BoardProps) {
   const hasPositions = order.some((id) => positions[id] !== undefined);
   const anchors = new Map(layout.groups.map((group) => [group.key, group]));
   const frameKind = kind === "components" ? "component" : "screen";
+  // As setas ligam os passos que têm quadro, na ordem do fluxo.
+  const arrows = useMemo(() => {
+    const list: { key: string; arrow: Arrow; via: string | undefined; active: boolean }[] = [];
+    if (kind !== "flows") return list;
+    const openFlow = openId ? parseFlowItemId(openId)?.flow : undefined;
+    for (const group of groups) {
+      for (let index = 1; index < group.items.length; index += 1) {
+        const from = layout.rects[group.items[index - 1]!.id];
+        const toId = group.items[index]!.id;
+        const to = layout.rects[toId];
+        const step = steps.get(toId);
+        if (!from || !to || !step) continue;
+        list.push({
+          key: toId,
+          arrow: flowArrow(from, to),
+          via: step.step.via,
+          active: step.flow === openFlow,
+        });
+      }
+    }
+    return list;
+  }, [groups, kind, layout.rects, openId, steps]);
 
   return (
     <div
       ref={rootRef}
       className="ds-board"
       role="application"
-      aria-label={kind === "components" ? b.componentsRegion : b.screensRegion}
+      aria-label={kind === "components" ? b.componentsRegion : kind === "flows" ? labels.flows.region : b.screensRegion}
       aria-activedescendant={openId !== undefined && order.includes(openId) ? itemDomId(domId, order.indexOf(openId)) : undefined}
       tabIndex={0}
       data-ready={ready ? "true" : undefined}
@@ -1214,6 +1288,22 @@ export function Board(props: BoardProps) {
       }}
     >
       <div ref={worldRef} className="ds-board__world">
+        {arrows.length > 0 && (
+          <svg className="ds-board__arrows" aria-hidden="true" width="1" height="1">
+            {arrows.map(({ key, arrow, active }) => (
+              <g key={key} data-active={active ? "true" : undefined}>
+                <path className="ds-board__arrow" d={arrow.d} />
+                <path
+                  className="ds-board__arrow-head"
+                  d="M -9 -5 L 0 0 L -9 5"
+                  style={{
+                    transform: `translate(${arrow.end.x}px, ${arrow.end.y}px) rotate(${arrow.angle}deg) scale(var(--ds-board-ink))`,
+                  }}
+                />
+              </g>
+            ))}
+          </svg>
+        )}
         {groups.map((group) => {
           const anchor = anchors.get(group.key);
           if (!anchor || !group.title) return null;
@@ -1247,9 +1337,9 @@ export function Board(props: BoardProps) {
           // uso, o quadro abre até a janela inteira, para um menu ou um
           // diálogo do componente ter onde aparecer.
           const innerWidth =
-            kind === "screens" ? frameWidth : Math.min(MAX_FRAME, Math.max(frameWidth, fresh ? fresh.x + fresh.width : 0));
+            kind !== "components" ? frameWidth : Math.min(MAX_FRAME, Math.max(frameWidth, fresh ? fresh.x + fresh.width : 0));
           const innerHeight =
-            kind === "screens"
+            kind !== "components"
               ? frameHeight
               : isEntered
                 ? Math.min(MAX_FRAME, Math.max(frameHeight, box ? box.y + box.height : 0))
@@ -1301,6 +1391,20 @@ export function Board(props: BoardProps) {
             </div>
           );
         })}
+        {/* Por cima dos quadros: em zoom baixo o rótulo é maior que o vão entre eles. */}
+        {arrows.map(({ key, arrow, via, active }) =>
+          via ? (
+            <span
+              key={`via:${key}`}
+              className="ds-board__via"
+              aria-hidden="true"
+              data-active={active ? "true" : undefined}
+              style={{ left: arrow.middle.x, top: arrow.middle.y }}
+            >
+              {via}
+            </span>
+          ) : null,
+        )}
       </div>
 
       {marquee && (
@@ -1312,7 +1416,11 @@ export function Board(props: BoardProps) {
 
       {order.length === 0 && (
         <p className="ds-board__empty ds-muted">
-          {kind === "components" ? labels.sidebar.emptyComponents : labels.sidebar.emptyScreens}
+          {kind === "components"
+            ? labels.sidebar.emptyComponents
+            : kind === "flows"
+              ? labels.flows.emptyCanvas
+              : labels.sidebar.emptyScreens}
         </p>
       )}
 

@@ -838,6 +838,60 @@ describe("o documento de um quadro, dentro de um canvas", () => {
   });
 });
 
+describe("canvas de fluxos", () => {
+  const withFlows = (): ProductDefinition => ({
+    ...product(),
+    flows: [
+      {
+        id: "loop",
+        title: "Queue and back",
+        steps: [
+          { route: "/requests", scenario: "queue" },
+          { route: "/requests/:id", params: { id: "REQ-7" }, via: "Open the request" },
+          { route: "/requests", via: "Back to the queue" },
+        ],
+      },
+    ],
+  });
+
+  it("uma linha por fluxo, um quadro por passo, com setas e o que leva de um ao outro", async () => {
+    const container = await mount("/?canvas=flows", withFlows());
+    expect(board(container).getAttribute("aria-label")).toBe(DEFAULT_LABELS.flows.region);
+    const ids = [...container.querySelectorAll<HTMLElement>(".ds-board__item")].map((element) => element.dataset.dsBoardItem);
+    expect(ids).toEqual(["loop:0", "loop:1", "loop:2"]);
+    expect(item(container, "loop:1").getAttribute("aria-label")).toBe(DEFAULT_LABELS.flows.stepName(2, "Request detail"));
+    expect(frameOf(container, "loop:1").getAttribute("src")).toBe(
+      // Os parâmetros do chrome — canvas, fluxo, passo — não vão para o quadro.
+      `/requests/REQ-7?${FRAME_PARAM}=1`,
+    );
+    expect(item(container, "loop:2").style.top).toBe(item(container, "loop:0").style.top);
+    expect(container.querySelectorAll(".ds-board__arrow")).toHaveLength(2);
+    expect([...container.querySelectorAll(".ds-board__via")].map((label) => label.textContent)).toEqual([
+      "Open the request",
+      "Back to the queue",
+    ]);
+  });
+
+  it("clicar no passo 3 abre ele, não o 1, mesmo sendo a mesma tela", async () => {
+    const container = await mount("/?canvas=flows", withFlows());
+    await press(item(container, "loop:2"));
+    expect(selected(container)).toEqual(["loop:2"]);
+    expect(window.location.pathname).toBe("/requests");
+    expect(query().get("flowStep")).toBe("3");
+    // A seta que chega ao fluxo aberto fica em destaque.
+    expect(container.querySelectorAll('.ds-board__arrows [data-active="true"]')).toHaveLength(2);
+  });
+
+  it("o quadro em uso que leva à tela do passo seguinte passa a ser ele", async () => {
+    const container = await mount("/requests/REQ-7?canvas=flows&flowId=loop&flowStep=2", withFlows());
+    expect(selected(container)).toEqual(["loop:1"]);
+    await fromFrame(frameOf(container, "loop:1"), { type: "navigate", url: `/requests?${FRAME_PARAM}=1`, replace: false });
+    expect(window.location.pathname).toBe("/requests");
+    expect(query().get("flowStep")).toBe("3");
+    expect(selected(container)).toEqual(["loop:2"]);
+  });
+});
+
 describe("gestos interrompidos e medidas em uso", () => {
   it("Esc no meio do laço desfaz o laço e devolve a seleção de antes", async () => {
     const container = await mount("/?canvas=components&component=actions.link");

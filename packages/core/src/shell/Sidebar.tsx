@@ -1,5 +1,5 @@
 /**
- * Lateral esquerda: Telas e Componentes.
+ * Lateral esquerda: Telas, Componentes e Fluxos.
  *
  * Uma tela é uma rota, e as telas se agrupam por fluxo (`route.group`) como os
  * componentes se agrupam por `group`. Um componente é uma referência do
@@ -12,7 +12,8 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
-import type { ComponentPreview, HandoffScope } from "../types/index.js";
+import type { BoardKind, ComponentPreview, HandoffScope } from "../types/index.js";
+import { FlowsPanel, RecordingBar, type FlowsTabProps } from "./FlowsPanel.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
@@ -20,7 +21,8 @@ import { SearchField } from "./SearchField.js";
 import { onTabListKeyDown } from "./tabs.js";
 import { TIP_ATTRIBUTE } from "./Tip.js";
 
-export type SidebarTab = "screens" | "components";
+/** As abas são as mesmas coisas que o canvas mostra. */
+export type SidebarTab = BoardKind;
 
 export type SidebarProps = {
   /**
@@ -36,6 +38,8 @@ export type SidebarProps = {
   activeComponent: string | undefined;
   onOpenScreen: (screenId: string) => void;
   onOpenComponent: (componentId: string) => void;
+  /** A aba Fluxos: os fluxos desenhados, a gravação e os rascunhos. */
+  flows?: FlowsTabProps;
   /** Fora do fluxo, por cima do centro: janela estreita. */
   floating?: boolean;
   /** Só vale com `floating`: a navegação está à vista. */
@@ -57,6 +61,7 @@ export function Sidebar({
   activeComponent,
   onOpenScreen,
   onOpenComponent,
+  flows: flowsTab,
   floating = false,
   open = true,
   onReveal,
@@ -87,10 +92,13 @@ export function Sidebar({
   // A aba segue o item aberto: um link de componente abre em Componentes. As
   // duas abas aparecem sempre, mesmo vazias — a aba vazia diz onde as telas
   // entram.
+  // Um passo de fluxo aberto fica na aba Fluxos.
+  const activeFlow = flowsTab?.activeFlow;
   useEffect(() => {
     if (activeComponent && hasComponents) setTab("components");
+    else if (activeFlow && activeScreen) setTab("flows");
     else if (activeScreen && hasScreens) setTab("screens");
-  }, [activeComponent, activeScreen, hasComponents, hasScreens]);
+  }, [activeComponent, activeFlow, activeScreen, hasComponents, hasScreens]);
   const currentTab = controlledTab ?? tab;
   // Trocar de aba pelo clique: com a aba do chrome, é ele que troca.
   const selectTab = (next: SidebarTab) => {
@@ -99,6 +107,9 @@ export function Sidebar({
   };
 
   const hidden = floating && !open;
+  const recordingFlow = flowsTab?.recording
+    ? flowsTab.flows.find((flow) => flow.id === flowsTab.recording)
+    : undefined;
   const onRevealRef = useRef(onReveal);
   onRevealRef.current = onReveal;
 
@@ -151,6 +162,7 @@ export function Sidebar({
     const found: { tab: SidebarTab; id: string }[] = [];
     if (screen) found.push({ tab: "screens", id: screen.id });
     if (component) found.push({ tab: "components", id: component.id });
+    // A busca não olha os fluxos: da aba Fluxos, Enter abre o primeiro resultado das outras.
     return found.find((item) => item.tab === currentTab) ?? found[0];
   }, [currentTab, flows, groups, searching]);
   const openCandidate = () => {
@@ -189,6 +201,8 @@ export function Sidebar({
         onEnter={openCandidate}
       />
 
+      {recordingFlow && flowsTab && <RecordingBar flow={recordingFlow} onStop={flowsTab.onStop} />}
+
       <div className="ds-tabs" role="tablist" aria-label={s.tabs} onKeyDown={onTabListKeyDown}>
         <TabButton
           id={tabId("screens")}
@@ -208,6 +222,16 @@ export function Sidebar({
           count={searching ? components.length : undefined}
           onSelect={() => selectTab("components")}
         />
+        {flowsTab && (
+          <TabButton
+            id={tabId("flows")}
+            controls={listId}
+            icon="flows"
+            selected={currentTab === "flows"}
+            label={s.flowsTab}
+            onSelect={() => selectTab("flows")}
+          />
+        )}
       </div>
 
       {/* `data-searching`: durante a busca a lista muda a cada tecla, e o CSS não a anima. */}
@@ -219,7 +243,9 @@ export function Sidebar({
         aria-labelledby={tabId(currentTab)}
         data-searching={searching ? "true" : undefined}
       >
-        {currentTab === "screens" ? (
+        {currentTab === "flows" && flowsTab ? (
+          <FlowsPanel registry={registry} handoff={handoff} {...flowsTab} />
+        ) : currentTab === "screens" || currentTab === "flows" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>
           ) : screens.length === 0 ? (

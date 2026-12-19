@@ -447,6 +447,13 @@ export type ProductDefinition = {
   /** Catálogo visual opcional, implementado integralmente pelo produto. */
   /** Cada item pode ter seu próprio tipo de dados; o registry os trata como opacos. */
   components?: ComponentPreview<any>[];
+  /**
+   * Fluxos desenhados: sequências de telas, na ordem em que alguém passa por
+   * elas. Aparecem na aba Fluxos e, no canvas, como telas ligadas por setas.
+   * Opcional; a aba também cria rascunhos que ficam no navegador e copia a
+   * declaração para colar aqui. Proposta, ver a decisão 0023.
+   */
+  flows?: FlowDefinition[];
   theme?: ProductTheme;
   /**
    * Adapters de dados disponíveis. `fixtures` é o padrão (D-05); qualquer
@@ -646,6 +653,16 @@ export type ControlsState = {
    * centro da área e o zoom em porcentagem. Só existe com `canvas`.
    */
   camera?: string;
+  /**
+   * O fluxo desenhado em que o item aberto é um passo: a aba Fluxos fica
+   * aberta nele. Pode ser o id de um rascunho do navegador.
+   */
+  flow?: string;
+  /**
+   * O passo do fluxo, a partir de 1. Desempata quando a mesma tela aparece
+   * duas vezes no fluxo; sem ele, vale o primeiro passo que casa com a URL.
+   */
+  flowStep?: number;
   /** Viewport girado: largura e altura trocadas quando o preset tem altura. */
   rotated?: boolean;
   /**
@@ -668,8 +685,37 @@ export type ControlsState = {
   componentControls?: Record<string, string>;
 };
 
-/** O que o canvas mostra: o catálogo de componentes ou as telas. */
-export type BoardKind = "components" | "screens";
+/** O que o canvas mostra: o catálogo de componentes, as telas ou os fluxos desenhados. */
+export type BoardKind = "components" | "screens" | "flows";
+
+/**
+ * Um passo de um fluxo desenhado: uma tela, aberta como o passo pede.
+ *
+ * Sem `params` nem `scenario`, abre a tela como a lateral abriria — com os
+ * exemplos de `route.params`, sem cenário.
+ */
+export type FlowStep = {
+  /** O `path` da rota, como em `RouteDefinition.path`: `/requests/:id`. */
+  route: string;
+  /** Valores dos parâmetros do caminho que não são os de exemplo. */
+  params?: Record<string, string>;
+  /** Cenário em que a tela abre. Precisa ser uma variação desta tela. */
+  scenario?: string;
+  /** Valores de controles da tela, como `c.<id>` na URL. */
+  controls?: Record<string, string>;
+  /** O que leva do passo anterior a este: o rótulo da seta. "Abrir a solicitação". */
+  via?: string;
+};
+
+/** Um fluxo desenhado: um caminho pelas telas, do começo ao fim. */
+export type FlowDefinition = {
+  /** Único no produto, em kebab-case. */
+  id: string;
+  /** No vocabulário do negócio: "Aprovar uma solicitação". */
+  title: string;
+  description?: string;
+  steps: FlowStep[];
+};
 
 /** Abas do painel direito do chrome. */
 export type PanelTab = "variations" | "info";

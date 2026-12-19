@@ -12,16 +12,17 @@
  * - **Quadro** — o documento do `<iframe>` (`ds-frame=1`): só a UI do produto.
  *
  * O centro do chrome tem duas visões: um item por vez (`Canvas.tsx`, o padrão)
- * e o canvas (`Board.tsx`, `canvas=components|screens`), com todos os itens de
- * uma vez. O item aberto, a lista e o painel são os mesmos nas duas.
+ * e o canvas (`Board.tsx`, `canvas=components|screens|flows`), com todos os
+ * itens de uma vez. O item aberto, a lista e o painel são os mesmos nas duas.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardKind, ControlsState, PanelTab, ProductDefinition } from "../types/index.js";
+import type { BoardKind, ControlsState, FlowDefinition, PanelTab, ProductDefinition } from "../types/index.js";
 import { componentControlsOf, createRegistry, type Registry } from "../registry/index.js";
 import {
   boardLocation,
   componentLocation,
+  flowStepLocation,
   screenLocation,
   useDesignSpaceState,
 } from "../controls/state.js";
@@ -50,8 +51,21 @@ import {
   storedTheme,
   useStoredWidth,
   useSystemTheme,
+  readStored,
   writeStored,
 } from "./storage.js";
+import {
+  DRAFT_PREFIX,
+  flowDraftsKey,
+  flowItemId,
+  newDraftId,
+  openStepOf,
+  parseFlowDrafts,
+  parseFlowItemId,
+  sameStep,
+  serializeFlowDrafts,
+  stepFromLocation,
+} from "../flows/index.js";
 import "./shell.css";
 
 export type DesignSpaceProps = {
@@ -155,6 +169,47 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     screen && scenario && screen.variations.some((item) => item.id === scenario.id)
       ? scenario
       : undefined;
+  /* --------------------------------------------- fluxos desenhados */
+
+  const [drafts, setDrafts] = useFlowDrafts(product.id);
+  const declaredFlows = product.flows;
+  const flows = useMemo(() => [...(declaredFlows ?? []), ...drafts], [declaredFlows, drafts]);
+  const activeFlow = flows.find((flow) => flow.id === controls.flow);
+  const activeStep =
+    activeFlow && screen
+      ? openStepOf(
+          registry,
+          activeFlow,
+          { path: location.path, scenario: controls.scenario },
+          controls.flowStep === undefined ? undefined : controls.flowStep - 1,
+        )
+      : undefined;
+  /** O rascunho que grava: cada tela aberta vira um passo dele. */
+  const [recording, setRecording] = useState<string>();
+  const recordingAlive = recording !== undefined && drafts.some((flow) => flow.id === recording);
+  useEffect(() => {
+    if (recording !== undefined && !recordingAlive) setRecording(undefined);
+  }, [recording, recordingAlive]);
+  // No canvas de fluxos, abrir um passo é rever o fluxo, não andar por ele.
+  const recordable = recordingAlive && board !== "flows" && !rootWithNothing;
+  useEffect(() => {
+    if (!recordable || !recording) return;
+    const step = stepFromLocation(registry, {
+      path: location.path,
+      scenario: controls.scenario,
+      component: controls.component,
+      controls: readControlParams(location.search),
+    });
+    if (!step) return;
+    setDrafts((current) =>
+      current.map((flow) => {
+        if (flow.id !== recording) return flow;
+        const last = flow.steps[flow.steps.length - 1];
+        return last && sameStep(last, step) ? flow : { ...flow, steps: [...flow.steps, step] };
+      }),
+    );
+  }, [controls.component, controls.scenario, location.path, location.search, recordable, recording, registry, setDrafts]);
+
   const componentFixture = useMemo(
     () => registry.resolveComponentFixture(component?.id, component ? controls.fixture : undefined),
     [component, controls.fixture, registry],
@@ -252,7 +307,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   }, [onShortcut]);
 
   const onFrameNavigate = useCallback(
-    (url: string, replace: boolean) => {
+    (url: string, replace: boolean, flowStep?: number) => {
       const { path, search } = fromFrameUrl(url);
       let merged = mergeChromeParams(search, locationRef.current.search);
       // No canvas, o quadro pode levar de um componente a uma tela: o canvas
@@ -260,9 +315,17 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       const params = new URLSearchParams(merged);
       const canvas = params.get(PARAM.canvas);
       const kind = params.has(PARAM.component) ? "components" : "screens";
-      if (canvas && canvas !== kind) {
+      // O canvas de fluxos mostra telas: continua nele.
+      if (canvas && canvas !== kind && !(canvas === "flows" && kind === "screens")) {
         params.set(PARAM.canvas, kind);
         params.delete(PARAM.camera);
+        merged = `?${params.toString()}`;
+      }
+      if (params.get(PARAM.canvas) === "flows" && params.has(PARAM.flow)) {
+        // O canvas sabe para qual passo do fluxo o quadro foi: a mesma tela
+        // pode ser mais de um passo. Fora do fluxo, o passo de antes não vale.
+        if (flowStep === undefined) params.delete(PARAM.flowStep);
+        else params.set(PARAM.flowStep, String(flowStep + 1));
         merged = `?${params.toString()}`;
       }
       go(path, merged, { replace });
@@ -290,7 +353,44 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   const [focusRequest, setFocusRequest] = useState<{ id: string; nonce: number }>();
   const requestFocus = (id: string) =>
     setFocusRequest((current) => ({ id, nonce: (current?.nonce ?? 0) + 1 }));
-  const openId = board === "components" ? component?.id : board === "screens" ? screen?.id : undefined;
+  const openId =
+    board === "components"
+      ? component?.id
+      : board === "screens"
+        ? screen?.id
+        : board === "flows" && activeFlow && activeStep !== undefined
+          ? flowItemId(activeFlow.id, activeStep)
+          : undefined;
+
+  const openFlowStep = (flowId: string, index: number, options?: { replace?: boolean; focus?: boolean }) => {
+    const step = flows.find((flow) => flow.id === flowId)?.steps[index];
+    const target = step && flowStepLocation(registry, controls, flowId, index, step);
+    if (!target) return;
+    go(target.path, target.search, { replace: options?.replace });
+    if (options?.focus !== false) requestFocus(flowItemId(flowId, index));
+  };
+
+  const newFlow = () => {
+    const id = newDraftId(flows.map((flow) => flow.id));
+    const count = drafts.length + 1;
+    setDrafts((current) => [...current, { id, title: labels.flows.untitled(count), steps: [] }]);
+    setRecording(id);
+    // Gravar é andar pelas telas: do canvas de fluxos, vai para o de telas.
+    if (board === "flows") setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+  };
+  const changeDraft = (next: FlowDefinition) =>
+    setDrafts((current) => current.map((flow) => (flow.id === next.id ? next : flow)));
+  const removeDraft = (id: string) => setDrafts((current) => current.filter((flow) => flow.id !== id));
+  const duplicateFlow = (id: string) => {
+    const source = flows.find((flow) => flow.id === id);
+    if (!source) return;
+    const copy = { ...source, id: newDraftId(flows.map((flow) => flow.id)), steps: source.steps.map((step) => ({ ...step })) };
+    setDrafts((current) => [...current, copy]);
+  };
+  const recordFlow = (id: string) => {
+    setRecording(id);
+    if (board === "flows") setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+  };
 
   // Trocar de visão entra no histórico; mudar a seleção dentro do canvas, não.
   const setCanvas = (active: boolean) => {
@@ -420,6 +520,22 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               requestFocus(id);
               if (leftOpen) closeSide();
             }}
+            flows={{
+              flows,
+              activeFlow: activeFlow?.id,
+              activeStep,
+              recording: recordingAlive ? recording : undefined,
+              onNew: newFlow,
+              onRecord: recordFlow,
+              onStop: () => setRecording(undefined),
+              onOpenStep: (flowId, index) => {
+                openFlowStep(flowId, index);
+                if (leftOpen) closeSide();
+              },
+              onChange: changeDraft,
+              onRemove: removeDraft,
+              onDuplicate: duplicateFlow,
+            }}
             floating={sides.floatLeft}
             open={leftOpen}
             onReveal={sides.floatLeft ? () => setOpenSide("left") : undefined}
@@ -449,7 +565,15 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               camera={controls.camera}
               focusRequest={focusRequest}
               resizing={resizing}
-              onOpen={(id) => (board === "components" ? openComponent : openScreen)(id, { replace: true })}
+              flows={board === "flows" ? flows : undefined}
+              onOpen={(id) => {
+                if (board === "flows") {
+                  const item = parseFlowItemId(id);
+                  if (item) openFlowStep(item.flow, item.index, { replace: true, focus: false });
+                } else {
+                  (board === "components" ? openComponent : openScreen)(id, { replace: true });
+                }
+              }}
               onClose={closeItem}
               onCamera={setCamera}
               onFrameNavigate={onFrameNavigate}
@@ -522,4 +646,25 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       {tips.element}
     </div>
   );
+}
+
+/**
+ * Os rascunhos de fluxo deste produto, no `localStorage`: cada mudança é
+ * gravada na hora. Só ids de rascunho entram (`DRAFT_PREFIX`).
+ */
+function useFlowDrafts(
+  productId: string,
+): [FlowDefinition[], (update: (current: FlowDefinition[]) => FlowDefinition[]) => void] {
+  const key = flowDraftsKey(productId);
+  const [drafts, setDrafts] = useState(() => parseFlowDrafts(readStored(key)));
+  const update = useCallback(
+    (change: (current: FlowDefinition[]) => FlowDefinition[]) =>
+      setDrafts((current) => {
+        const next = change(current).filter((flow) => flow.id.startsWith(DRAFT_PREFIX));
+        writeStored(key, serializeFlowDrafts(next));
+        return next;
+      }),
+    [key],
+  );
+  return [drafts, update];
 }

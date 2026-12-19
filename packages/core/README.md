@@ -365,6 +365,35 @@ animar. O que ficou de fora — guias e encaixe, ferramenta de mão fixa, toque,
 ligações entre telas — e os números de desempenho estão na
 [0022](../../docs/decisions/0022-canvas-no-centro.md).
 
+### Fluxos desenhados (proposta)
+
+Um fluxo é o caminho de alguém pelas telas, na ordem, com o que leva de uma à
+outra. O produto declara em `flows`; cada passo é um endereço — a rota, os
+parâmetros do caminho, o cenário e os controles em que a tela abre — e `via`, o
+rótulo da seta que chega a ele:
+
+```ts
+flows: [
+  {
+    id: "aprovar-uma-solicitacao",
+    title: "Aprovar uma solicitação",
+    steps: [
+      { route: "/requests", scenario: "requests.queue" },
+      { route: "/requests/:id", scenario: "requests.approve-allowed", via: "Abrir a solicitação" },
+      { route: "/requests", via: "Aprovar e voltar à fila" },
+    ],
+  },
+],
+```
+
+A aba **Fluxos**, ao lado de Telas e Componentes, lista os fluxos e os passos;
+clicar num passo abre a tela nele. No canvas, a aba mostra um fluxo por linha,
+um quadro por passo, com setas. **Novo fluxo** grava: cada tela aberta depois
+dele — pela lista, pelo canvas ou dentro da UI do produto — vira um passo, até
+parar. O rascunho fica no navegador, edita-se à mão (nome, setas, ordem, tirar
+e pôr telas) e **Copiar código** escreve a declaração para colar aqui. Ver a
+[0023](../../docs/decisions/0023-fluxos-desenhados.md), que ainda é proposta.
+
 ### Destacar componentes
 
 O botão no centro da barra (`?highlight=1`) contorna, dentro do quadro, cada
@@ -445,8 +474,10 @@ rede declarados no cenário.
 | `zoom` | Zoom da visualização, 25–150. Omitido em 100. |
 | `theme`, `locale`, `source` | Variações declaradas pelo produto. `theme` e `locale` valem também com um componente aberto. |
 | `appearance` | Tema do chrome, `light` ou `dark`. Omitido: última escolha ou o sistema. |
-| `canvas` | `components` ou `screens`: abre o [canvas](#o-canvas) no lugar da visão de um item. Só do chrome: não chega ao quadro. |
+| `canvas` | `components`, `screens` ou `flows`: abre o [canvas](#o-canvas) no lugar da visão de um item. Só do chrome: não chega ao quadro. |
 | `cam` | Câmera do canvas, `<x>_<y>_<zoom%>`: o ponto do plano no centro da vista e o zoom. Escrita sem criar entrada no histórico. Omitida: a última do navegador, ou tudo enquadrado. |
+| `flowId` | O [fluxo desenhado](#fluxos-desenhados-proposta) em que a tela aberta é um passo. Só do chrome. |
+| `flowStep` | O passo desse fluxo, a partir de 1: desempata a mesma tela duas vezes no fluxo. Só do chrome. |
 | `chrome=0` | Revisão limpa: oculta o chrome do ambiente. |
 | `highlight=1` | Destaca os componentes do catálogo na tela. |
 | `panel=0` | Oculta o painel direito. |

@@ -48,7 +48,10 @@ describe("resolveLabels", () => {
   it("não carrega mais rótulos de módulo, jornada ou Home", () => {
     expect(Object.keys(DEFAULT_LABELS)).not.toContain("home");
     expect(Object.keys(DEFAULT_LABELS)).not.toContain("inspector");
-    expect(JSON.stringify(Object.keys(DEFAULT_LABELS.sidebar))).not.toMatch(/flow|module/i);
+    // `flowsTab` é a aba dos fluxos desenhados (proposta 0023), não a jornada
+    // removida na 0.8: aquela tinha rótulos de passo e de etapa na lateral.
+    const sidebar = Object.keys(DEFAULT_LABELS.sidebar).filter((key) => key !== "flowsTab");
+    expect(JSON.stringify(sidebar)).not.toMatch(/flow|module/i);
   });
 
   it("en-US tem exatamente as mesmas chaves do padrão", () => {

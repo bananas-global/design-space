@@ -231,14 +231,17 @@ describe("chrome", () => {
 
   it("mostra Telas, Componentes e Fluxos, sem contagem fora da busca, e destaca o item ativo", async () => {
     const container = await mount("/requests?scenario=queue");
-    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map((tab) =>
-      tab.textContent?.replace(/\s+/g, " ").trim(),
+    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map(
+      (tab) => tab.getAttribute("aria-label") ?? tab.textContent?.replace(/\s+/g, " ").trim(),
     );
     expect(tabs).toEqual([
       DEFAULT_LABELS.sidebar.screensTab,
       DEFAULT_LABELS.sidebar.componentsTab,
-      DEFAULT_LABELS.sidebar.flowsTab,
+      // A aba Fluxos leva a etiqueta "beta", visível ao lado do rótulo e no nome.
+      DEFAULT_LABELS.sidebar.tabTagged(DEFAULT_LABELS.sidebar.flowsTab, DEFAULT_LABELS.flows.beta),
     ]);
+    const tag = container.querySelector(".ds-sidebar .ds-tab__tag");
+    expect(tag?.textContent).toBe(DEFAULT_LABELS.flows.beta);
     const active = container.querySelector(".ds-sidebar [aria-current='true']");
     expect(active?.textContent).toContain("Request queue");
   });
@@ -251,10 +254,13 @@ describe("chrome", () => {
     for (const tab of tabs) {
       expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
       const label = tab.querySelector(".ds-tab__label")!;
+      const tag = tab.querySelector(".ds-tab__tag")?.textContent;
       // O rótulo continua no DOM das duas: é o nome acessível da aba.
-      expect(label.textContent).toBe(tab.textContent);
+      expect(label.textContent! + (tag ?? "")).toBe(tab.textContent);
       const selected = tab.getAttribute("aria-selected") === "true";
-      expect(tab.getAttribute("data-ds-tip")).toBe(selected ? null : label.textContent);
+      expect(tab.getAttribute("data-ds-tip")).toBe(
+        selected ? null : tag ? DEFAULT_LABELS.sidebar.tabTagged(label.textContent!, tag) : label.textContent,
+      );
       expect(tab.hasAttribute("title")).toBe(false);
     }
     expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "true", "false"]);
@@ -2873,7 +2879,7 @@ describe("fluxos desenhados", () => {
   ];
   const flowsTab = (container: HTMLElement) =>
     [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar [role='tab']")].find(
-      (tab) => tab.textContent === DEFAULT_LABELS.sidebar.flowsTab,
+      (tab) => tab.querySelector(".ds-tab__label")?.textContent === DEFAULT_LABELS.sidebar.flowsTab,
     )!;
   const steps = (container: HTMLElement) =>
     [...container.querySelectorAll(".ds-flow__steps .ds-item__title")].map((item) => item.textContent);

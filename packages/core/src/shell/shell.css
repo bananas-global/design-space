@@ -765,6 +765,17 @@
   white-space: nowrap;
 }
 
+/* A etiqueta da aba ("beta"): não encolhe antes do rótulo. A aba que tem
+   etiqueta leva as duas no nome acessível (`aria-label`), então fechada a
+   etiqueta pode sair de vez. */
+.ds-tab__tag {
+  flex: none;
+}
+
+.ds-tab:not([aria-selected="true"]) .ds-tab__tag {
+  display: none;
+}
+
 /* Fora da aba aberta o rótulo sai da vista, mas continua sendo o nome
    acessível da aba. */
 .ds-tab:not([aria-selected="true"]) .ds-tab__label {

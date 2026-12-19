@@ -229,6 +229,7 @@ export function Sidebar({
             icon="flows"
             selected={currentTab === "flows"}
             label={s.flowsTab}
+            tag={labels.flows.beta}
             onSelect={() => selectTab("flows")}
           />
         )}
@@ -388,6 +389,7 @@ function TabButton({
   icon,
   selected,
   label,
+  tag,
   count,
   onSelect,
 }: {
@@ -397,10 +399,14 @@ function TabButton({
   icon: IconName;
   selected: boolean;
   label: string;
+  /** Etiqueta ao lado do rótulo, na aba aberta; na fechada, vai na dica. */
+  tag?: string;
   /** Só durante a busca: diz em qual aba estão os resultados. */
   count?: number;
   onSelect: () => void;
 }) {
+  const labels = useLabels();
+  const tipText = tag ? labels.sidebar.tabTagged(label, tag) : label;
   return (
     <button
       type="button"
@@ -410,11 +416,16 @@ function TabButton({
       aria-selected={selected}
       aria-controls={controls}
       tabIndex={selected ? 0 : -1}
-      {...{ [TIP_ATTRIBUTE]: selected ? undefined : label }}
+      // Com etiqueta, o nome diz as duas com separação ("Fluxos (beta)"), em vez
+      // do texto colado dos dois.
+      aria-label={tag ? tipText : undefined}
+      {...{ [TIP_ATTRIBUTE]: selected ? undefined : tipText }}
       onClick={onSelect}
     >
       <Icon name={icon} />
       <span className="ds-tab__label">{label}</span>
+      {/* Só na aba aberta; o nome acessível já a leva (`aria-label`). */}
+      {tag && <span className="ds-tag ds-tab__tag">{tag}</span>}
       {count !== undefined && <span className="ds-count">{count}</span>}
     </button>
   );

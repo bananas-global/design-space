@@ -42,8 +42,12 @@ botão de criar.
    controles da tela (`c.<id>`) e o rótulo da seta que chega a ele. É tudo
    endereço — nada do passo é novo para o motor: abrir um passo é abrir a tela
    naquele cenário, com aqueles controles.
-2. **A aba Fluxos.** Lista os declarados e, depois, os rascunhos (com a
-   etiqueta "rascunho"), cada um com os passos numerados e o rótulo da seta.
+2. **A aba Fluxos, com a etiqueta "beta".** A etiqueta diz que a
+   funcionalidade ainda está em teste e pode mudar; aparece ao lado do rótulo
+   na aba aberta e vai no nome acessível ("Fluxos (beta)") e na dica da aba
+   fechada. Sai quando a proposta for aceita. A aba lista os declarados e,
+   depois, os rascunhos (com a etiqueta "rascunho"), cada um com os passos
+   numerados e o rótulo da seta.
    Clicar num passo abre a tela dele; o passo aberto fica marcado.
 3. **Criar gravando.** "Novo fluxo" cria um rascunho e começa a gravar: a tela
    aberta vira o passo 1, e cada tela aberta depois disso — pela lista, pelo
@@ -94,12 +98,45 @@ cenários; o fluxo desenhado é uma **lista de endereços**, por cima de tudo,
 que nada abaixo dele precisa conhecer. Apagar `flows` não muda o que nenhuma
 tela mostra.
 
+## Quando há acesso ao repositório do produto
+
+Na maior parte das vezes, quem monta o Design Space tem acesso ao repositório
+oficial do produto em que ele vai ser instalado. Ali os fluxos já existem: as
+rotas, os links e botões que levam de uma tela à outra, o redirecionamento
+depois de uma ação, a tela de erro quando uma regra bloqueia. Ler isso é
+trabalho de minutos para um agente — e o resultado é mais fiel do que um fluxo
+gravado clicando, que só mostra o caminho que alguém lembrou de percorrer.
+
+Isso muda a ordem dos caminhos, não o desenho:
+
+1. **Com o repositório, o fluxo nasce do código.** O agente lê as navegações do
+   sistema real e escreve `flows` direto na definição do produto: um passo por
+   tela, `via` com o texto do botão ou link que leva a ela, o cenário que
+   reproduz o estado em que a tela aparece naquele ponto. Ramos (aprovação
+   permitida e bloqueada) viram fluxos separados, como no template.
+2. **Sem o repositório, ou para o que ainda não existe, grava-se.** Feature
+   nova, proposta de mudança de caminho, revisão com quem não escreve código:
+   a gravação e a edição à mão continuam sendo o jeito rápido, e "Copiar
+   código" leva o rascunho ao mesmo lugar.
+
+O motor não passa a ler repositório nenhum: roda no navegador, não tem acesso
+ao disco e não ganha dependência para isso. Ler o código do produto é trabalho
+do agente no repositório do Design Space, e o lugar de ensinar como é o
+`AGENTS.md` do template — convenção, não motor. Como o contrato do passo é só
+endereço, nada nele depende de como o fluxo foi escrito.
+
+O que isso não resolve: o fluxo declarado pode divergir do sistema real quando
+o produto muda. A validação pega rota e cenário que não existem no Design
+Space, não caminho que mudou no sistema real; essa divergência é registro do
+produto, como as outras.
+
 ## Alternativas consideradas
 
-- **Só código.** O fluxo só existiria declarado. Mais simples, mas quem
-  desenha o fluxo é quem conhece a funcionalidade, não necessariamente quem
-  escreve a definição do produto; e montar a mão uma lista de rotas, cenários
-  e controles é o tipo de trabalho que a gravação faz em segundos.
+- **Só código.** O fluxo só existiria declarado. Com o repositório do produto
+  à mão é o caminho principal (ver acima), mas não cobre tudo: quem desenha um
+  fluxo novo é quem conhece a funcionalidade, não necessariamente quem escreve
+  a definição do produto, e um caminho que ainda não existe no sistema real não
+  tem código para ler.
 - **Só navegador.** O fluxo ficaria no `localStorage`, como o arranjo do
   canvas. Não viaja: o link copiado abriria um fluxo que quem recebe não tem.
   O rascunho no navegador existe para desenhar; para compartilhar, vira código.
@@ -135,6 +172,15 @@ tela mostra.
   fora deste branch" e não tem quadro; não há aviso no diagnóstico.
 - **Fluxo no PR.** `/pr` poderia listar os fluxos que mudaram com link para o
   canvas de fluxos.
+- **Guia para escrever fluxos a partir do repositório do produto**, no
+  `AGENTS.md` do template: onde procurar as navegações, como escolher o
+  cenário de cada passo, quando separar um ramo em outro fluxo.
+- **Origem do passo.** Um campo opcional que aponte onde, no sistema real, a
+  navegação acontece (arquivo do link ou da ação) ajudaria a conferir
+  divergência. Fica de fora até um produto precisar: caminho de arquivo num
+  preview público é o problema que a
+  [0005](0005-source-mapping-so-em-desenvolvimento.md) evitou.
+- **Quando tirar o "beta".** Ao aceitar a proposta.
 
 ## Limitações conhecidas do protótipo
 

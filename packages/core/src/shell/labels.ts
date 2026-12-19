@@ -84,6 +84,8 @@ export type Labels = {
     resize: string;
     /** A terceira aba: os fluxos desenhados. */
     flowsTab: string;
+    /** Dica de uma aba fechada que tem etiqueta: o nome e a etiqueta. */
+    tabTagged: (label: string, tag: string) => string;
   };
   /** A aba Fluxos e o canvas de fluxos. */
   flows: {
@@ -95,6 +97,8 @@ export type Labels = {
     emptyCanvas: string;
     /** Etiqueta do fluxo que só existe neste navegador. */
     draft: string;
+    /** Etiqueta da aba Fluxos: a funcionalidade ainda está em teste e pode mudar. */
+    beta: string;
     recording: (title: string) => string;
     recordingHint: string;
     stop: string;
@@ -354,6 +358,7 @@ export const DEFAULT_LABELS: Labels = {
     toggleGroup: (group) => `Mostrar ou ocultar ${group}`,
     resize: "Redimensionar a navegação",
     flowsTab: "Fluxos",
+    tabTagged: (label, tag) => `${label} (${tag})`,
   },
 
   flows: {
@@ -363,6 +368,7 @@ export const DEFAULT_LABELS: Labels = {
     empty: "Nenhum fluxo ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
     emptyCanvas: "Nenhum fluxo com passos. Crie um na aba Fluxos.",
     draft: "rascunho",
+    beta: "beta",
     recording: (title) => `Gravando "${title}"`,
     recordingHint: "Abra as telas na ordem do fluxo: cada uma vira um passo.",
     stop: "Parar de gravar",
@@ -615,6 +621,7 @@ export const EN_US_LABELS: Labels = {
     toggleGroup: (group) => `Show or hide ${group}`,
     resize: "Resize navigation",
     flowsTab: "Flows",
+    tabTagged: (label, tag) => `${label} (${tag})`,
   },
 
   flows: {
@@ -624,6 +631,7 @@ export const EN_US_LABELS: Labels = {
     empty: "No flows yet. Create one by recording a walk through the screens, or by building it by hand.",
     emptyCanvas: "No flow has steps. Create one in the Flows tab.",
     draft: "draft",
+    beta: "beta",
     recording: (title) => `Recording "${title}"`,
     recordingHint: "Open the screens in the order of the flow: each one becomes a step.",
     stop: "Stop recording",

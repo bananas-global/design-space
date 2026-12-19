@@ -28,7 +28,7 @@ chrome continua preto e branco, claro e escuro. O que é novo para o produto:
   `ProductDefinition.flows`, os tipos `FlowDefinition` e `FlowStep` (ainda não
   exportados), o valor `flows` em `canvas` e em `BoardKind`, os parâmetros do
   chrome `flowId` e `flowStep` (`ControlsState.flow` e `flowStep`), e os
-  rótulos `sidebar.flowsTab` e o grupo `flows`;
+  rótulos `sidebar.flowsTab`, `sidebar.tabTagged` e o grupo `flows`;
 - classes do chrome que deixaram de existir — `ds-vcards__action`,
   `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
   Não são contrato, mas um teste de produto que as procure precisa mudar.
@@ -93,8 +93,8 @@ está num canvas).
 - **Fluxos desenhados (protótipo).** Um fluxo é o caminho de alguém pelas
   telas, na ordem: `ProductDefinition.flows`, cada passo um endereço — rota,
   parâmetros do caminho, cenário e controles — e `via`, o rótulo da seta que
-  chega a ele. A lateral ganha a terceira aba, **Fluxos**, com os passos de
-  cada fluxo; clicar num passo abre a tela nele. O canvas ganha
+  chega a ele. A lateral ganha a terceira aba, **Fluxos**, com a etiqueta
+  "beta" e os passos de cada fluxo; clicar num passo abre a tela nele. O canvas ganha
   `canvas=flows`: um fluxo por linha, um quadro por passo, setas com o rótulo
   no meio, de traço e texto constantes na tela; navegar dentro de um passo em
   uso leva ao passo seguinte que é aquela tela.

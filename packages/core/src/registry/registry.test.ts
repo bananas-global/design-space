@@ -175,6 +175,28 @@ describe("validateProduct", () => {
       .toMatchObject({ fixture: { id: "disabled" }, requestedId: "missing", didFallback: true });
   });
 
+  it("aceita `groupTags` como lista de textos, acha o componente por ela e recusa o resto", () => {
+    const preview = () => null;
+    const tagged = product({
+      components: [
+        { id: "actions.button", name: "Botão", group: "Ações", groupTags: ["em revisão"], preview },
+        { id: "actions.link", name: "Link", group: "Ações", preview },
+      ],
+    });
+    expect(validateProduct(tagged).filter((issue) => issue.level === "error")).toEqual([]);
+    expect(createRegistry(tagged).searchComponents("REVISAO").map((item) => item.id)).toEqual(["actions.button"]);
+
+    for (const groupTags of ["em revisão", [""], [1], [" "]] as unknown[]) {
+      const broken = product({
+        components: [{ id: "actions.button", name: "Botão", groupTags: groupTags as string[], preview }],
+      });
+      expect(
+        validateProduct(broken).filter((issue) => issue.level === "error").map((issue) => issue.message),
+        JSON.stringify(groupTags),
+      ).toEqual(["`groupTags`, quando informado, deve ser uma lista de textos não vazios."]);
+    }
+  });
+
   it("valida ids de fixtures do componente, duplicatas e default inexistente", () => {
     const preview = () => null;
     const issues = validateProduct(product({

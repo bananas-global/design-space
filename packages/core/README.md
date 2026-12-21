@@ -134,9 +134,8 @@ routes: [
   cartão **Atalhos** com os cenários da tela (só quando existem). O título do
   cartão fica numa linha só; com `component`, uma seta ↗ ao lado abre o
   componente no catálogo, e a `note` do grupo aparece só como dica (`title`) do
-  cabeçalho. **Todo controle é um select**, sem rótulo visível — as opções dizem
-  o que são; o `label` fica para o leitor de tela e o filtro, e a `description`
-  vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
+  cabeçalho. **Todo controle é um select**, com o `label` visível em cima
+  dele, no Contexto e nos cartões de grupo; a `description` vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
   desde a 0.15, um select por controle do componente — ver
   [Catálogo de componentes](#catálogo-de-componentes).
   O filtro (`Cmd`/`Ctrl` + `F`) alcança grupos, controles e opções.
@@ -334,6 +333,12 @@ carrega. Com o React DevTools aberto, o gancho dele é respeitado.
   valendo como marcação manual, para o que a árvore não resolve. No mesmo nó
   que a árvore já achou, não duplica: o id se junta ao contorno existente. Id
   fora do catálogo aparece tracejado.
+- Com o ponteiro sobre um contorno, uma dica lista as propriedades daquela
+  instância — texto, número e booleano que a tela passou, sem o conteúdo. A
+  marcação manual não tem instância, então não tem dica.
+- Contorno inteiro fora da área visível do quadro é contado, e o botão mostra
+  o número: é o sinal de que há componente para ver rolando a tela. Sem nenhum
+  componente achado, o botão mostra `0`.
 - Sem o import, ou se uma versão do React mudar a forma da árvore, o destaque
   fica só com a marcação manual e avisa uma vez no console.
 
@@ -627,6 +632,20 @@ estado desabilitado produz
 inexistente, o preview usa `defaultFixture` (ou a primeira fixture) e o painel
 nomeia o fallback; a URL inválida não é descartada silenciosamente.
 
+`group` é o nome do grupo na aba Componentes. Quando o grupo tem mais de uma
+informação — o nome e uma situação, por exemplo —, a segunda vai em
+`groupTags`, e não dentro do nome com um separador:
+
+```tsx
+{ id: "actions.button", name: "Botão", group: "Ações", groupTags: ["em revisão"], preview: ButtonPreview }
+```
+
+Cada texto de `groupTags` aparece numa etiqueta ao lado do nome, no cabeçalho
+do grupo e em Informações, e a busca o encontra. As etiquetas fazem parte da
+identidade do grupo: mesmo `group` com `groupTags` diferentes são seções
+diferentes. O motor não interpreta o texto nem dá cor a ele. Ver a
+[decisão 0020](../../docs/decisions/0020-etiquetas-no-grupo-de-componentes.md).
+
 `ComponentPreview`, `ComponentPreviewFixture` e `ComponentPreviewProps` são os
 tipos públicos. Um preview 0.3.0 sem props continua compatível:
 
@@ -696,12 +715,12 @@ const button: ComponentPreview<ButtonData> = {
 ```
 
 - **No painel Variações**, o cartão do componente tem o select das fixtures
-  (quando ele declara fixtures) e, embaixo, um select por controle. Diferente
-  dos cartões de grupo das telas, aqui **cada select tem o rótulo visível**, em
-  cima dele: o `label` do controle (e "Variações do componente" no das
-  fixtures). As propriedades ficam uma embaixo da outra, e opções como "padrão"
-  ou "md" não dizem de qual são. O `label` continua sendo o nome do select para
-  o leitor de tela e o filtro, e a `description`, a dica. Componente só com `controls`, sem
+  (quando ele declara fixtures) e, embaixo, um select por controle. Como em
+  todo cartão do painel, **cada select tem o rótulo visível**, em cima dele: o
+  `label` do controle (e "Variações do componente" no das fixtures). As
+  propriedades ficam uma embaixo da outra, e opções como "padrão" ou "md" não
+  dizem de qual são. O `label` é também o nome do select para o leitor de tela
+  e o filtro, e a `description`, a dica. Componente só com `controls`, sem
   fixtures, tem o cartão do mesmo jeito. Sem fixtures nem controles, o painel
   diz que o componente não declara variações, como antes.
 - **Tema e idioma.** Com um componente aberto, o painel abre com o cartão
@@ -740,10 +759,11 @@ das opções declaradas, uma primeira opção "Todos os valores"
 - um ou mais com valor escolhido: a matriz **filtrada** por eles;
 - todos com valor escolhido: **uma combinação**.
 
-No topo do painel, acima do contexto, das fixtures e de todos os controles,
-fica o botão **Ver matriz completa** (`labels.panel.matrix`). Ele põe todos os
+No cabeçalho da seção do componente, ao lado do nome dele, fica o botão **Ver
+matriz completa** (`labels.panel.matrix`). Ele põe todos os
 controles em "todos os valores", e fica desabilitado quando já estão. Não é um
-alternador: para sair da matriz, escolhe-se um valor nos selects.
+alternador: para sair da matriz, escolhe-se um valor nos selects. Um grupo de
+controles pode ficar fora do botão — ver "Grupos de controles", abaixo.
 
 O motor não desenha a grade — isso é aparência, e é do preview. Ele entrega:
 
@@ -791,6 +811,53 @@ então é o valor fixado que vai para a URL (`c.variant=primary`).
 
 A fixture não entra na matriz: continua sendo uma por vez.
 
+##### Grupos de controles
+
+Um componente com muitos controles vira uma pilha de selects, e a pilha não diz
+quais propriedades mudam juntas nem quais controles não são propriedade
+nenhuma. Um item de `controls` pode ser um **grupo**
+(`ComponentControlGroup`), que dá um título a um bloco
+([decisão 0021](../../docs/decisions/0021-grupos-de-controles-no-componente.md)):
+
+```ts
+const button: ComponentPreview<ButtonData> = {
+  id: "actions.button",
+  name: "Botão",
+  preview: ButtonPreview,
+  controls: [
+    // Dois grupos de propriedades que mudam juntas.
+    { id: "look", title: "Aparência", controls: [variant, style, state] },
+    { id: "shape", title: "Tamanho e forma", note: "Mudam juntos.", controls: [size, shape] },
+    // Fora de grupo: fica na seção do componente, como sempre.
+    width,
+    // Não é propriedade do botão, é de como vê-lo: fora da matriz completa.
+    { id: "view", title: "Visualização", matrix: false, controls: [surface, moment] },
+  ],
+};
+```
+
+- **No painel**, cada grupo é uma seção própria, com o `title` (a `note` é a
+  dica dele) e um select por controle, cada um com o rótulo. As seções dos
+  grupos vêm depois da seção do componente, na ordem declarada. Controle fora
+  de grupo continua na seção do componente, com as fixtures. Com todos os
+  controles em grupos e sem fixture, a seção do componente é só o cabeçalho: o
+  nome e o botão.
+- **O grupo só organiza o painel.** O id do controle continua único no
+  componente inteiro, o parâmetro de URL continua `c.<id>` do controle (o id do
+  grupo não vai para a URL), e o preview recebe `controls` e `freeControls`
+  planos, na ordem declarada, sem saber de grupo. Um preview que já existe não
+  muda uma linha.
+- **`matrix: false`** deixa o grupo fora do **Ver matriz completa**: o botão
+  não põe esses controles em "todos os valores" — eles ficam no valor em que
+  estão — e fica desabilitado quando todos os *outros* já estão, sem olhar para
+  esses. Cada select continua oferecendo "Todos os valores" para quem escolher
+  à mão. Componente sem nenhum controle na matriz não tem o botão.
+- **Validação:** `id` e `title` do grupo obrigatórios, `id` de grupo único no
+  componente, `matrix` booleano, e nada de grupo dentro de grupo. Grupo sem
+  controle é aviso, e o painel não o desenha.
+- Sem grupo e sem `matrix: false`, nada muda: `controls: Control[]` continua
+  válido.
+
 O que é propriedade do componente vai em `controls`; o que é conteúdo — rótulo
 longo, lista vazia, dado em erro — continua em `fixtures`. O motor desenha toda
 combinação que os controles permitem: se uma combinação não existe no
@@ -803,9 +870,10 @@ componente real, o preview é quem decide o que mostrar nela.
 - **Fixture de componente:** vive em `ComponentPreview.fixtures`, tem escopo
   somente naquele componente e representa dados como padrão, preenchido, vazio,
   carregando, erro ou conteúdo longo. Não recebe nem simula `ScenarioContext`.
-- **Controle de componente:** vive em `ComponentPreview.controls`, tem escopo
-  somente naquele componente e representa uma propriedade dele — variante,
-  tamanho, estado. Combina com os outros controles e com a fixture.
+- **Controle de componente:** vive em `ComponentPreview.controls`, solto ou
+  dentro de um grupo, tem escopo somente naquele componente e representa uma
+  propriedade dele — variante, tamanho, estado. Combina com os outros controles
+  e com a fixture.
 - **Estado interativo local:** modal aberto, checkbox marcado, hover ou foco
   continuam no próprio preview, quando não vale a pena endereçá-los por link.
 

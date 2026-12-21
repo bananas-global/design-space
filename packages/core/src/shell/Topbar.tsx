@@ -8,14 +8,16 @@
  * destaque de componentes desenha por cima dela, sem tocar nos elementos.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { DeployContext } from "../deploy/index.js";
+import type { HighlightCounts } from "../frame/index.js";
 import { ZOOM_DEFAULT, ZOOM_MAX, ZOOM_MIN } from "../controls/state.js";
 import type { ValidationIssue } from "../registry/validate.js";
 import type { ChromeTheme, ViewportSetting } from "../types/index.js";
 import { ENGINE_PACKAGE, ENGINE_VERSION } from "../version.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
+import { tip } from "./Tip.js";
 
 /** Presets na ordem da barra. `custom` só existe por URL. */
 const PRESETS: { id: string; icon: IconName }[] = [
@@ -33,6 +35,15 @@ export function nextZoom(current: number, direction: 1 | -1): number {
   return [...ZOOM_STEPS].reverse().find((step) => step < current) ?? ZOOM_MIN;
 }
 
+/** Botão que abre uma lateral que saiu do fluxo, numa janela estreita. */
+export type SideToggle = {
+  open: boolean;
+  /** O nome da região que o botão abre. */
+  label: string;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  onToggle: () => void;
+};
+
 export type TopbarProps = {
   productName: string;
   deploy: DeployContext;
@@ -41,6 +52,8 @@ export type TopbarProps = {
   zoom: number;
   rotated: boolean;
   highlight: boolean;
+  /** O que o destaque achou no quadro; ausente quando ele não disse nada. */
+  highlightCounts?: HighlightCounts;
   theme: ChromeTheme;
   issues: ValidationIssue[];
   /** URL absoluta do estado atual. */
@@ -53,6 +66,9 @@ export type TopbarProps = {
   /** Abre o quadro sozinho numa janela própria, para ferramenta de captura. */
   onOpenFrame: () => void;
   onToggleTheme: () => void;
+  /** Só existem quando a lateral correspondente não cabe na janela. */
+  navToggle?: SideToggle;
+  panelToggle?: SideToggle;
 };
 
 export function Topbar({
@@ -62,6 +78,7 @@ export function Topbar({
   zoom,
   rotated,
   highlight,
+  highlightCounts,
   theme,
   issues,
   linkUrl,
@@ -72,37 +89,67 @@ export function Topbar({
   onCleanReview,
   onOpenFrame,
   onToggleTheme,
+  navToggle,
+  panelToggle,
 }: TopbarProps) {
   const labels = useLabels();
   const t = labels.topbar;
-  const [copied, setCopied] = useState(false);
+  // O destaque ligado sem nada para ver: nada achado, ou achado fora da vista.
+  const highlightWarning = !highlightCounts
+    ? undefined
+    : highlightCounts.total === 0
+      ? { count: 0, label: t.highlightNone }
+      : highlightCounts.outside > 0
+        ? { count: highlightCounts.outside, label: t.highlightOutside(highlightCounts.outside) }
+        : undefined;
+  const [copy, setCopy] = useState<"idle" | "copied" | "failed">("idle");
+  // A troca de ícone de um botão só se anima depois de um clique: na carga da
+  // página o ícone já está no lugar.
+  const [swapped, setSwapped] = useState(false);
   // Girar só faz sentido em aparelho: monitor e "Ajustar" não têm retrato.
   const canRotate = (viewportId === "mobile" || viewportId === "tablet") && Boolean(viewport.width && viewport.height);
 
+  // O botão só confirma o que aconteceu: o visto é de link copiado de fato.
   const copyLink = async () => {
+    let outcome: "copied" | "failed" | undefined;
     try {
       await navigator.clipboard.writeText(linkUrl);
+      outcome = "copied";
     } catch {
       // Clipboard bloqueado (contexto não seguro, permissão negada): o prompt
-      // entrega o texto selecionável em vez de falhar calado.
-      window.prompt(t.copyPrompt, linkUrl);
+      // entrega o texto selecionável, e ele mesmo é a resposta — nada foi
+      // copiado ainda, então o botão não muda.
+      try {
+        window.prompt(t.copyPrompt, linkUrl);
+      } catch {
+        // Sem clipboard e sem prompt (navegador embutido): o botão diz que
+        // não deu, em vez de falhar calado.
+        outcome = "failed";
+      }
     }
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
+    if (!outcome) return;
+    setSwapped(true);
+    setCopy(outcome);
+    window.setTimeout(() => setCopy("idle"), 1600);
   };
+  const copyLabel = copy === "copied" ? t.copied : copy === "failed" ? t.copyFailed : t.copyLink;
+  const copyIcon: IconName = copy === "copied" ? "check" : copy === "failed" ? "alert" : "link";
 
   return (
     <header className="ds-topbar" aria-label={t.region}>
-      <div className="ds-topbar__product">
-        <span className="ds-topbar__name">{productName}</span>
-        <a
-          className="ds-topbar__version"
-          href={`https://www.npmjs.com/package/${ENGINE_PACKAGE}/v/${ENGINE_VERSION}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t.engineVersion(ENGINE_VERSION)}
-        </a>
+      <div className="ds-topbar__start">
+        {navToggle && <SideToggleButton toggle={navToggle} icon="sidebar" />}
+        <div className="ds-topbar__product">
+          <span className="ds-topbar__name">{productName}</span>
+          <a
+            className="ds-topbar__version"
+            href={`https://www.npmjs.com/package/${ENGINE_PACKAGE}/v/${ENGINE_VERSION}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {t.engineVersion(ENGINE_VERSION)}
+          </a>
+        </div>
       </div>
 
       <div className="ds-topbar__view">
@@ -115,8 +162,7 @@ export function Topbar({
                 type="button"
                 className="ds-btn ds-btn--icon"
                 aria-pressed={viewportId === preset.id}
-                aria-label={label}
-                title={label}
+                {...tip(label)}
                 onClick={() => onViewport(preset.id)}
               >
                 <Icon name={preset.icon} />
@@ -127,8 +173,7 @@ export function Topbar({
             type="button"
             className="ds-btn ds-btn--icon"
             aria-pressed={rotated}
-            aria-label={t.rotate}
-            title={t.rotate}
+            {...tip(t.rotate)}
             disabled={!canRotate}
             onClick={onRotate}
           >
@@ -140,8 +185,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--icon"
-            aria-label={t.zoomOut}
-            title={t.zoomOut}
+            {...tip(t.zoomOut)}
             disabled={zoom <= ZOOM_MIN}
             onClick={() => onZoom(nextZoom(zoom, -1))}
           >
@@ -150,8 +194,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--zoom"
-            aria-label={t.zoomReset}
-            title={t.zoomReset}
+            {...tip(t.zoomReset)}
             onClick={() => onZoom(ZOOM_DEFAULT)}
           >
             {t.zoomValue(zoom)}
@@ -159,8 +202,7 @@ export function Topbar({
           <button
             type="button"
             className="ds-btn ds-btn--icon"
-            aria-label={t.zoomIn}
-            title={t.zoomIn}
+            {...tip(t.zoomIn)}
             disabled={zoom >= ZOOM_MAX}
             onClick={() => onZoom(nextZoom(zoom, 1))}
           >
@@ -172,18 +214,21 @@ export function Topbar({
           type="button"
           className="ds-btn ds-btn--icon"
           aria-pressed={highlight}
-          aria-label={t.highlight}
-          title={t.highlight}
+          {...tip(highlightWarning?.label ?? t.highlight)}
           onClick={onHighlight}
         >
           <Icon name="components" />
+          {highlightWarning && (
+            <span className="ds-btn__count" aria-hidden="true">
+              {highlightWarning.count}
+            </span>
+          )}
         </button>
 
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={t.cleanReview}
-          title={t.cleanReview}
+          {...tip(t.cleanReview)}
           onClick={onCleanReview}
         >
           <Icon name="fullscreen" />
@@ -191,8 +236,7 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={t.openFrame}
-          title={t.openFrame}
+          {...tip(t.openFrame)}
           onClick={onOpenFrame}
         >
           <Icon name="external" />
@@ -203,24 +247,46 @@ export function Topbar({
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={copied ? t.copied : t.copyLink}
-          title={copied ? t.copied : t.copyLink}
+          {...tip(copyLabel)}
           onClick={copyLink}
         >
-          <Icon name={copied ? "check" : "link"} />
+          <span key={copyIcon} className="ds-swap" data-animate={swapped ? "" : undefined}>
+            <Icon name={copyIcon} />
+          </span>
         </button>
         <button
           type="button"
           className="ds-btn ds-btn--icon"
-          aria-label={theme === "dark" ? t.lightMode : t.darkMode}
-          title={theme === "dark" ? t.lightMode : t.darkMode}
-          onClick={onToggleTheme}
+          {...tip(theme === "dark" ? t.lightMode : t.darkMode)}
+          onClick={() => {
+            setSwapped(true);
+            onToggleTheme();
+          }}
         >
-          <Icon name={theme === "dark" ? "sun" : "moon"} />
+          <span key={theme} className="ds-swap" data-animate={swapped ? "" : undefined}>
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </span>
         </button>
         {issues.length > 0 && <DiagnosticsIndicator issues={issues} />}
+        {panelToggle && <SideToggleButton toggle={panelToggle} icon="panel" />}
       </div>
     </header>
+  );
+}
+
+function SideToggleButton({ toggle, icon }: { toggle: SideToggle; icon: IconName }) {
+  return (
+    <button
+      ref={toggle.buttonRef}
+      type="button"
+      className="ds-btn ds-btn--icon"
+      aria-expanded={toggle.open}
+      aria-pressed={toggle.open}
+      {...tip(toggle.label)}
+      onClick={toggle.onToggle}
+    >
+      <Icon name={icon} />
+    </button>
   );
 }
 
@@ -259,15 +325,14 @@ function DiagnosticsIndicator({ issues }: { issues: ValidationIssue[] }) {
         className="ds-btn ds-diagnostics__trigger"
         data-level={errors > 0 ? "error" : "warning"}
         aria-expanded={open}
-        aria-label={summary}
-        title={summary}
+        {...tip(summary)}
         onClick={() => setOpen((value) => !value)}
       >
         <Icon name="alert" />
         <span>{errors > 0 ? errors : warnings}</span>
       </button>
       {open && (
-        <div className="ds-diagnostics__popover" role="dialog" aria-label={labels.diagnostics.title}>
+        <div className="ds-diagnostics__popover ds-scroll" role="dialog" aria-label={labels.diagnostics.title}>
           <div className="ds-diagnostics__head">
             <strong>{labels.diagnostics.title}</strong>
             <span className="ds-muted">{summary}</span>

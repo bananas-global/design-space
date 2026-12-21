@@ -6,6 +6,261 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## Não lançada — chrome revisto, destaque, etiquetas e grupos de controles
+
+**Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
+URL muda de sentido, e produto que não declara nada novo continua igual. O
+chrome continua preto e branco, claro e escuro. O que é novo para o produto:
+
+- um campo opcional, `ComponentPreview.groupTags`;
+- `ComponentPreview.controls` aceita também grupos de controles
+  (`ComponentControlGroup`, tipo novo exportado). Quem só declara `controls`
+  não muda; código de produto que **lê** `component.controls` como `Control[]`
+  precisa distinguir o grupo para compilar;
+- rótulos novos, todos com padrão e sobrescrevíveis por `theme.labels`:
+  `topbar.copyFailed`, `topbar.highlightOutside`, `topbar.highlightNone`,
+  `sidebar.searchClear`, `panel.searchClear`, `shell.frameSize` e
+  `highlight.noProps`. Só quem monta um objeto `Labels` inteiro, em vez de
+  `LabelsOverride`, precisa incluí-los;
+- classes do chrome que deixaram de existir — `ds-vcards__action`,
+  `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
+  Não são contrato, mas um teste de produto que as procure precisa mudar.
+
+O resto é comportamento e aparência do chrome, e uma mensagem interna nova no
+protocolo do quadro (`highlight`).
+
+### Adicionado
+
+- **Grupos de controles num componente do catálogo.** Um item de
+  `ComponentPreview.controls` pode ser um grupo — `{ id, title, controls,
+  note?, matrix? }` —, para o componente com muitos controles separar no painel
+  as propriedades que mudam juntas e o que não é propriedade dele. Cada grupo é
+  uma seção própria no painel Variações, com o título (a nota é a dica dele) e
+  um select por controle, depois da seção do componente e na ordem declarada;
+  controle fora de grupo continua na seção do componente, como antes. O grupo
+  só organiza o painel: o id do controle continua único no componente, a URL
+  continua `c.<id>`, e o preview recebe `controls` e `freeControls` planos, sem
+  saber de grupo.
+
+  **`matrix: false`** no grupo o deixa fora do "Ver matriz completa": o botão
+  não põe esses controles em "todos os valores" (ficam no valor em que estão)
+  e fica desabilitado quando todos os outros já estão, sem olhar para esses.
+  Serve para o que não é propriedade do componente, e sim de como vê-lo; sem
+  isso o botão abria sempre a vista mais larga. O select continua oferecendo
+  "todos os valores" para quem escolher à mão, e componente sem nenhum controle
+  na matriz não tem o botão.
+
+  Validação nova: `id` e `title` do grupo, `id` de grupo único no componente,
+  `matrix` booleano, grupo dentro de grupo e item com `options` e `controls` ao
+  mesmo tempo (erros); grupo sem controle (aviso, e ele não é desenhado). Sem
+  grupo e sem `matrix: false`, nada muda — painel, URL e props do preview. Ver
+  a [0021](../../docs/decisions/0021-grupos-de-controles-no-componente.md),
+  que ainda é proposta e emenda a 0019 no que o botão solta.
+
+- **Propriedades do componente destacado.** Com "Destacar componentes" ligado,
+  o ponteiro sobre um contorno abre uma dica com as propriedades com que aquela
+  instância foi renderizada: nome e valor do que é texto, número ou booleano,
+  na ordem em que foram passados. Conteúdo (`children`), função, elemento e
+  objeto ficam de fora, e valor padrão aplicado dentro do componente não
+  aparece — só o que a tela escreveu. Em contornos aninhados vale o mais de
+  dentro sob o ponteiro; componentes no mesmo nó entram os dois, cada um com as
+  suas. A marcação manual `data-ds-component` não tem instância e fica sem
+  dica. A camada continua sem receber ponteiro: a UI do produto segue clicável.
+  Rótulo novo, sobrescrevível: `highlight.noProps`.
+
+- **O botão de destaque avisa quando não há nada para ver.** Com o destaque
+  ligado, o quadro conta os contornos e quantos deles não têm nenhum pedaço
+  dentro da janela dele — o fim de uma tabela que rola, o pé de uma tela longa.
+  O botão "Destacar componentes" mostra no canto o número dos que ficaram fora
+  da vista, com a dica "Destacar componentes: 5 fora da área visível", e `0`
+  quando nenhum componente foi achado, com a dica "Destacar componentes:
+  nenhum encontrado". Antes, nos dois casos, ligar o destaque não mostrava
+  nada. A contagem vai por uma mensagem nova do protocolo do quadro
+  (`highlight`) e some quando há componente à vista e ao desligar. Componente
+  cortado por uma área de rolagem interna, mas dentro da janela do quadro,
+  conta como visível. Rótulos novos, sobrescrevíveis: `topbar.highlightOutside`
+  e `topbar.highlightNone`.
+
+- **`ComponentPreview.groupTags`** (`string[]`, opcional): etiquetas do grupo.
+  Cada texto aparece numa etiqueta sem cor ao lado do nome do grupo, no
+  cabeçalho da aba Componentes e em Informações, e a busca o encontra. Serve
+  para o grupo que tem mais de uma informação — o nome e uma situação —, que
+  antes ia inteira para dentro de `group` com um separador. As etiquetas fazem
+  parte da identidade do grupo: mesmo `group` com `groupTags` diferentes são
+  seções diferentes. O motor não interpreta o texto. Valor que não é lista de
+  textos não vazios é erro de validação. Produto que não declara o campo não
+  muda. Ver a
+  [0020](../../docs/decisions/0020-etiquetas-no-grupo-de-componentes.md), que
+  ainda é proposta.
+
+- **Na busca da navegação, Enter abre o primeiro resultado**: o da aba aberta
+  e, se ela não tem nenhum, o da outra, trocando de aba. Com o foco no campo, o
+  item que Enter abre fica marcado na lista.
+
+- **As dimensões do quadro ficam escritas acima dele** quando o viewport tem
+  tamanho fixo (Celular, Tablet, Desktop e o personalizado por URL): largura e
+  altura que o produto enxerga, já trocadas quando o quadro está girado. Em
+  "Ajustar" e na revisão limpa não aparece. O texto vem de
+  `labels.shell.frameSize`.
+
+- **Dica própria nos botões só com ícone**, no lugar da dica do navegador
+  (`title`), que demorava cerca de um segundo e tinha o desenho do sistema. Uma
+  dica só para o chrome inteiro, invertida, junto do botão: espera 400ms sob o
+  ponteiro; com uma já à vista ou recém-fechada, a do vizinho aparece na hora;
+  com o foco do teclado, na hora. Clicar fecha, e se o clique mudou o texto do
+  botão — "Copiar link" vira "Link copiado" — o texto novo aparece. Esc e a
+  roda do mouse fecham; no toque não há dica. O texto é o mesmo do nome
+  acessível, então a dica é só visual. Vale para os botões da barra, a aba
+  fechada, a seta para o catálogo, o botão de limpar e o de voltar da revisão
+  limpa. As dicas descritivas — nota de um grupo, `description` de um controle,
+  nome inteiro de um grupo cortado — continuam no `title`; a nota do grupo
+  passa do cabeçalho da seção para o título dela.
+
+- **O chrome se ajusta à janela estreita.** As laterais mantinham a largura
+  escolhida e o centro ficava com o que sobrava: em meia tela o quadro era
+  esmagado, e a barra passava por cima do nome do produto. Agora o centro
+  nunca fica com menos de 424px (o preset de celular com o respiro em volta):
+  - sem caber, as laterais encolhem até o mínimo de cada uma, a direita
+    primeiro, sem mexer na largura lembrada;
+  - nem no mínimo, o painel sai do fluxo e abre por cima do centro, por um
+    botão novo no fim da barra; mais estreita ainda, a navegação também, por
+    um botão antes do nome do produto. Uma por vez, com um véu sobre o centro.
+    Fecham com Esc, com um clique no véu, pelo botão e, na navegação, ao
+    escolher um item; o foco entra na lateral pela busca e volta para o botão.
+    ⌘K e ⌘F abrem a lateral fechada. O que estava digitado e recolhido nela
+    se mantém;
+  - abaixo de 840px de janela, a barra passa a duas linhas: produto e
+    ferramentas na primeira, os controles de visualização na segunda.
+
+  Os botões usam os nomes das regiões que já existiam
+  (`labels.sidebar.region` e `labels.panel.region`); não há rótulo novo. Com
+  espaço, nada muda.
+
+### Alterado
+
+- **O cinza de seleção fica mais claro.** Item aberto, aba aberta e botão
+  ligado usavam o mesmo tom das bordas, a cor do texto a 10%, que em área cheia
+  pesava demais. Passam a usar `--ds-selected`, a 6% no tema claro e 9% no
+  escuro. O realce sob o ponteiro desce de 5% para 4% no claro, para continuar
+  um degrau abaixo da seleção. Bordas, halo de foco e trechos de código
+  continuam em `--ds-tint`.
+- **Campo deixa de ser preenchido com o tom de seleção.** A busca da navegação,
+  o filtro do painel e os selects das Variações usavam o mesmo cinza da aba e do
+  item selecionados, e se liam como selecionados ou desabilitados. Agora campo é
+  fundo do chrome com borda no tom; o tom cheio fica só para o que está
+  selecionado. Há trava em `src/shell/boundary.test.ts`.
+- **O select usa o chevron do chrome** no lugar da seta do navegador, que mudava
+  de desenho entre sistemas. O select continua nativo: teclado, leitor de tela e
+  a lista de opções são os do navegador.
+- **Foco de campo visível.** Busca, filtro e select só escureciam a borda. Com
+  foco, a borda vira a cor do texto e ganha um halo no tom. Botões, abas e itens
+  seguem com o anel que já tinham.
+- **Nada mais em maiúscula forçada.** Abas, títulos de grupo da navegação e
+  títulos de cartão e de seção do painel usavam a mesma maiúscula espaçada: três
+  níveis com a mesma voz, e os títulos ainda a 60% de um cinza, quase sem
+  contraste. As abas passam a caixa normal. O título de seção passa a caixa
+  normal, pequeno, pesado e na cor do texto; quem o separa do rótulo de campo é
+  o peso e a cor. Nenhum texto muda, só a caixa. Há trava em
+  `src/shell/boundary.test.ts`.
+- **O cabeçalho de grupo da navegação é um acordeão de linha inteira.** Fluxos
+  de telas e grupos de componentes: a linha toda é o botão, com a altura, o raio
+  e o realce de um item; o nome fica numa linha só (corta com reticências e
+  aparece inteiro na dica) e a contagem vai para o fim, numa etiqueta. O
+  cabeçalho **fica preso no topo da lista** enquanto o grupo rola, para recolher
+  um grupo longo sem voltar ao começo dele. Recolher e expandir funcionam como
+  antes, e o nome acessível do botão é o mesmo.
+- **Barra de rolagem própria nas áreas roláveis do chrome** (navegação, painel,
+  área do quadro e diagnóstico): estreita, sem trilho, uma cápsula no tom que
+  escurece com o ponteiro sobre a área e ao ser arrastada. A rolagem de dentro
+  do quadro é do documento do produto e não muda: produto que quer a barra da
+  janela do quadro no mesmo desenho a estiliza no próprio CSS global, com
+  `scrollbar-width` e `scrollbar-color` em `html`. O chrome não herda essa cor
+  (`.ds-root` volta `scrollbar-color` para `auto`).
+- **Linha-guia no lugar do traço de cada item.** Os itens de um grupo ficam
+  recuados, à direita de uma linha vertical que desce da seta do cabeçalho; o
+  realce do item começa depois dela, e o trecho ao lado do item aberto fica na
+  cor do texto. Lista sem cabeçalho de grupo — telas sem fluxo, atalhos do
+  painel — não tem linha nem traço, e o texto alinha com o título do cartão.
+- **Linha de lista com 32px.** Item e cabeçalho de grupo ficam mais baixos que
+  um controle; botões, campos, abas e a busca continuam com 36px. A variável
+  `--ds-row-h` deixa de acompanhar `--ds-control-h`.
+- **Microinterações no chrome.** Todo movimento mora num bloco só de
+  `shell.css`, que só vale com `prefers-reduced-motion: no-preference`; sem
+  ele, cada estado troca na hora. Só se anima cor, opacidade, filtro e
+  `transform`, nunca por mais de 200ms, sem laço e sem quadros-chave:
+  - realce, foco e estado desabilitado em transição de 120ms (botões, abas,
+    itens, campos, links e cabeçalhos de grupo);
+  - tudo que é clicável cede um pouco ao ser pressionado;
+  - ao abrir uma aba, o rótulo dela chega do lado do ícone; ao trocar a aba do
+    painel, o conteúdo novo sobe um pouco ao chegar;
+  - ao abrir um grupo, os itens descem do cabeçalho; o trecho da linha-guia
+    cresce ao lado do item aberto. Durante a busca, em que a lista muda a cada
+    tecla, nada se move;
+  - o ícone que troca num botão (copiar vira confirmado, tema claro e escuro)
+    cresce no lugar do antigo, só depois de um clique;
+  - com o foco na busca, a lupa acende e o atalho sai; a linha do
+    redimensionador aparece aos poucos, e só para o ponteiro que parou nela;
+  - o popover de diagnóstico cresce a partir do botão que o abriu;
+  - com ponteiro de verdade, a seta do select e a do atalho para o catálogo se
+    deslocam sob o ponteiro.
+- **As seções do painel Variações perdem a moldura.** O select já é uma caixa,
+  e a moldura em volta dava caixa dentro de caixa. Quem separa uma seção da
+  outra é o espaço e o título, como nas Informações. Os campos alinham com a
+  busca e as abas do painel. As classes `ds-vcard*` continuam as mesmas.
+- **"Ver matriz completa" é a ação da seção do componente**: um botão pequeno,
+  com ícone, no cabeçalho dela, ao lado do nome, no lugar do botão de largura total no
+  topo do painel. Ele só age sobre os controles do componente, que estão nessa
+  seção. O rótulo, o comportamento e a URL não mudam. A classe
+  `ds-vcards__action` deixa de existir; a nova é `ds-vcard__action`.
+- **Abas com ícone, e rótulo só na aberta.** Telas, Componentes, Variações e
+  Informações ganham ícone. A aba aberta mostra ícone e rótulo e ocupa a
+  largura que sobra; a outra vira um quadrado com o ícone (e a contagem,
+  durante a busca), com o rótulo no nome acessível e na dica. Os rótulos e
+  `theme.labels` não mudam.
+- **O atalho de teclado da busca e do filtro é desenhado como tecla**: uma
+  cápsula com borda, no lugar do texto solto.
+- **Todo select do painel Variações tem rótulo visível**, em cima dele: os do
+  cartão Contexto (persona, estado de rede, tema, idioma e fonte de dados) e os
+  dos cartões de grupo das telas, que desde a 0.9.2 escondiam o rótulo. O valor
+  sozinho não dizia de que era — "Sucesso", o nome de um modo, ou um grupo com
+  dois selects mostrando "Todas" e "Todas as situações". O `label` de cada
+  controle já existia e era lido pelo leitor de tela e pelo filtro; nenhum
+  produto precisa declarar nada. As classes `ds-vcard__field--labeled` e
+  `ds-visually-hidden` deixam de existir: todo campo é `ds-vcard__field`.
+- **O token `--ds-hover` sai do chrome.** Nenhuma regra o lia desde que o
+  realce sob o ponteiro passou a `--ds-tint-hover`. Há trava nova: toda custom
+  property declarada em `shell.css` precisa ser lida por alguma regra.
+- **A busca e o filtro ganham o botão de limpar.** Com texto no campo, ele
+  ocupa o lugar do atalho desenhado como tecla. Esc continua limpando. Rótulos
+  novos: `labels.sidebar.searchClear` e `labels.panel.searchClear`.
+
+### Corrigido
+
+- **A aba fechada volta a ser alcançável por teclado.** Com o rótulo só na aba
+  aberta, a outra saiu da ordem de tabulação e nenhuma tecla levava até ela.
+  Nas duas barras de abas, as setas esquerda e direita passam de uma aba à
+  outra e já a abrem, e Home e End vão às pontas. Cada painel de aba aponta
+  para a aba aberta (`aria-labelledby`), e cada aba, para o painel
+  (`aria-controls`).
+- **O item aberto fica à vista na navegação.** Um link direto para uma tela ou
+  um componente longe na lista chegava com a navegação parada no topo. A lista
+  rola até o item aberto ao carregar, ao trocar de item e ao limpar a busca, e
+  ele para abaixo do cabeçalho de grupo preso no topo.
+- **"Copiar link" só confirma o que aconteceu.** O visto aparecia mesmo quando
+  o clipboard estava bloqueado e o botão só tinha aberto o prompt com o link;
+  onde nem o prompt existe, o clique lançava um erro sem aviso. Agora o visto é
+  só de link copiado de fato; com o prompt aberto o botão não muda; e sem
+  clipboard nem prompt ele diz que não deu, com o rótulo novo
+  `labels.topbar.copyFailed`.
+- **Nas Informações, "Comportamento esperado" não encosta mais no valor.** A
+  coluna do rótulo passa de 84px para 96px e o rótulo quebra dentro dela — o
+  de um controle vem do produto e pode ser mais longo que qualquer coluna.
+- **`hidden` vale dentro do chrome sem depender do produto.** O chrome dá
+  `display` próprio a quase todo elemento, e isso vence o `hidden` do
+  navegador; uma linha do painel escondida pelo filtro só sumia porque o CSS
+  global do produto costuma reforçar `hidden`. O chrome passa a garantir isso
+  sozinho. Há regra e trava.
+
 ## 0.15.0 (2026-12-21)
 
 **Minor.** Um campo opcional em `ComponentPreview`, dois campos em

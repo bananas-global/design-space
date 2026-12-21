@@ -64,6 +64,7 @@ type FakeFiber = {
   stateNode: unknown;
   child: FakeFiber | null;
   sibling: FakeFiber | null;
+  memoizedProps?: unknown;
 };
 
 function fiber(type: unknown, children: FakeFiber[] = [], stateNode: unknown = null): FakeFiber {
@@ -116,6 +117,18 @@ describe("findCatalogued", () => {
       { id: "layout.card", implementation: Card },
     ]);
     expect(findCatalogued([root], index).map((node) => node.ids[0])).toEqual(["layout.card", "actions.button"]);
+  });
+
+  it("devolve as propriedades com que a instância foi renderizada", () => {
+    const instance = fiber(Button, [host("button")]);
+    instance.memoizedProps = { tone: "quiet", disabled: true };
+    const bare = fiber(Button, [host("button")]);
+    const root = rootOf(host("main", [instance, bare]));
+    const index = indexImplementations([{ id: "actions.button", implementation: Button }]);
+    expect(findCatalogued([root], index).map((node) => node.props)).toEqual([
+      { tone: "quiet", disabled: true },
+      undefined,
+    ]);
   });
 
   it("sem nada catalogado, não acha nada", () => {

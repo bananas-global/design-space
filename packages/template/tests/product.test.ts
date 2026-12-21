@@ -90,17 +90,19 @@ describe("catálogo e fixtures de componente", () => {
   });
 
   it("o botão combina variante e tamanho por controle, e a URL só leva o que difere do padrão", () => {
+    // O controle do grupo Visualização vem na mesma lista plana, depois dos soltos.
     expect(registry.resolveComponentControls("actions.buttons").values).toEqual({
       variant: "primary",
       size: "md",
+      backdrop: "plain",
     });
     const search = "?component=actions.buttons&fixture=default&c.variant=danger&c.size=lg";
     const controls = parseControls(search, registry);
-    expect(controls.componentControls).toEqual({ variant: "danger", size: "lg" });
+    expect(controls.componentControls).toEqual({ variant: "danger", size: "lg", backdrop: "plain" });
     expect(serializeControls(controls, registry)).toBe(search);
     // "Todos os valores" de um controle é `c.<id>=*`; a matriz completa é todos em `*`.
     const all = parseControls("?component=actions.buttons&c.variant=danger&c.size=*", registry);
-    expect(all.componentControls).toEqual({ variant: "danger", size: "*" });
+    expect(all.componentControls).toEqual({ variant: "danger", size: "*", backdrop: "plain" });
     expect(serializeControls(all, registry)).toBe(
       "?component=actions.buttons&fixture=default&c.variant=danger&c.size=*",
     );

@@ -12,6 +12,7 @@
 
 import {
   NETWORK_STATES,
+  type ComponentControlGroup,
   type Control,
   type ControlGroup,
   type ProductDefinition,
@@ -182,6 +183,11 @@ export function validateProduct(product: ProductDefinition): ValidationIssue[] {
     if (typeof component?.preview !== "function" && typeof component?.preview !== "object") {
       push("error", where, "`preview` é obrigatório.");
     }
+    if (component?.groupTags !== undefined) {
+      if (!Array.isArray(component.groupTags) || !component.groupTags.every(isNonEmptyString)) {
+        push("error", where, "`groupTags`, quando informado, deve ser uma lista de textos não vazios.");
+      }
+    }
     if (component?.source !== undefined && typeof component.source !== "string") {
       push("error", where, "`source`, quando informado, é texto livre.");
     }
@@ -232,7 +238,7 @@ export function validateProduct(product: ProductDefinition): ValidationIssue[] {
       if (!Array.isArray(component.controls)) {
         push("error", where, "`controls`, quando informado, deve ser uma lista de controles.");
       } else {
-        validateControls(component.controls, where, new Set(), "no componente", push);
+        validateComponentControls(component.controls, where, push);
       }
     }
   }
@@ -382,9 +388,82 @@ function validateControlGroups(
 }
 
 /**
+ * Forma dos controles de um componente do catálogo: controles soltos e grupos,
+ * na mesma lista. O id de grupo é único entre os grupos do componente; o id de
+ * controle, no componente inteiro, dentro ou fora de grupo — é ele que vira
+ * `c.<id>` na URL. Um grupo não contém outro.
+ */
+function validateComponentControls(
+  items: (Control | ComponentControlGroup)[],
+  componentWhere: string,
+  push: (level: ValidationIssue["level"], where: string, message: string) => void,
+): void {
+  const groupIds = new Set<string>();
+  const controlIds = new Set<string>();
+  for (const [index, item] of items.entries()) {
+    if (!looksLikeControlGroup(item)) {
+      validateControls([item as Control], componentWhere, controlIds, "no componente", push, index);
+      continue;
+    }
+    const group = item as ComponentControlGroup;
+    const where = `${componentWhere}/group:${isNonEmptyString(group.id) ? group.id : index}`;
+    if ("options" in group) {
+      push(
+        "error",
+        where,
+        "O item tem `options` e `controls`: ou é um controle, ou é um grupo de controles.",
+      );
+      continue;
+    }
+    if (!isNonEmptyString(group.id)) {
+      push("error", where, "`id` do grupo de controles é obrigatório.");
+    } else if (groupIds.has(group.id)) {
+      push("error", where, `\`id\` de grupo duplicado no componente: \`${group.id}\`.`);
+    } else {
+      groupIds.add(group.id);
+    }
+    if (!isNonEmptyString(group.title)) push("error", where, "`title` do grupo é obrigatório.");
+    if (group.matrix !== undefined && typeof group.matrix !== "boolean") {
+      push("error", where, "`matrix`, quando informado, é `true` ou `false`.");
+    }
+    if (!Array.isArray(group.controls)) {
+      push("error", where, "`controls` do grupo deve ser uma lista.");
+      continue;
+    }
+    if (group.controls.length === 0) {
+      push("warning", where, "Grupo sem controles: ele não aparece no painel.");
+      continue;
+    }
+    for (const [controlIndex, control] of group.controls.entries()) {
+      if (looksLikeControlGroup(control)) {
+        push(
+          "error",
+          `${where}/control:${(control as { id?: string })?.id ?? controlIndex}`,
+          "Um grupo de controles não contém outro grupo.",
+        );
+        continue;
+      }
+      validateControls([control], where, controlIds, "no componente", push, controlIndex);
+    }
+  }
+}
+
+/**
+ * Um item de `ComponentPreview.controls` que se declara grupo: traz `controls`,
+ * ou traz `title` sem `options`. Mais largo que o teste do registro de
+ * propósito, para o grupo malformado receber a mensagem de grupo.
+ */
+function looksLikeControlGroup(item: unknown): boolean {
+  if (!item || typeof item !== "object") return false;
+  return "controls" in item || ("title" in item && !("options" in item));
+}
+
+/**
  * Forma de uma lista de controles — os de um grupo da tela ou os de um
  * componente do catálogo. `controlIds` acumula os ids já vistos no mesmo escopo
  * (a tela inteira, ou o componente), e `scope` diz qual é ele na mensagem.
+ * `firstIndex` é a posição do primeiro controle na lista de quem chama, para a
+ * mensagem de um controle sem id apontar o lugar certo.
  */
 function validateControls(
   controls: Control[],
@@ -392,8 +471,10 @@ function validateControls(
   controlIds: Set<string>,
   scope: "na tela" | "no componente",
   push: (level: ValidationIssue["level"], where: string, message: string) => void,
+  firstIndex = 0,
 ): void {
-  for (const [controlIndex, control] of controls.entries()) {
+  for (const [offset, control] of controls.entries()) {
+    const controlIndex = firstIndex + offset;
     const controlWhere = `${where}/control:${control?.id ?? controlIndex}`;
     if (!isNonEmptyString(control?.id)) {
       push("error", controlWhere, "`id` do controle é obrigatório.");

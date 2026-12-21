@@ -1,4 +1,6 @@
+import type { ReactNode } from "react";
 import type {
+  ComponentControlGroup,
   ComponentPreview,
   ComponentPreviewProps,
   Control,
@@ -20,7 +22,7 @@ type ButtonPreviewData = {
  * `?component=actions.buttons&c.variant=danger&c.size=lg`. O que é propriedade
  * do componente fica aqui; o que é conteúdo fica nas fixtures.
  */
-const buttonControls: Control[] = [
+const buttonProperties: Control[] = [
   {
     id: "variant",
     label: "Variante",
@@ -43,6 +45,42 @@ const buttonControls: Control[] = [
     ],
   },
 ];
+
+/**
+ * Um grupo dá título a um bloco de controles no painel. Este não é de
+ * propriedade do `Button`: é de **como ver** o componente — o fundo sob ele.
+ * Com `matrix: false`, o botão "Ver matriz completa" deixa o grupo onde está:
+ * a matriz são as combinações das propriedades, não vezes cada fundo. O select
+ * continua oferecendo "todos os valores" para quem quiser os dois de uma vez.
+ */
+const buttonView: ComponentControlGroup = {
+  id: "view",
+  title: "Visualização",
+  note: "Como ver o componente; não é propriedade dele.",
+  matrix: false,
+  controls: [
+    {
+      id: "backdrop",
+      label: "Fundo",
+      options: [
+        { value: "plain", label: "Liso" },
+        { value: "tinted", label: "Tingido" },
+      ],
+    },
+  ],
+};
+
+/** Todos os controles do botão numa lista só, como o preview os recebe. */
+const buttonControls: Control[] = [...buttonProperties, ...buttonView.controls];
+
+/** O fundo sob o botão: o que o controle "Fundo" troca. */
+function Backdrop({ tone, children }: { tone: string | undefined; children: ReactNode }) {
+  return (
+    <div className={`flex flex-wrap items-start gap-4 rounded-lg p-3 ${tone === "tinted" ? "bg-ink-100" : ""}`}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * Todas as combinações dos controles soltos, com os demais no valor fixado. O
@@ -78,6 +116,9 @@ function casesOf(
  * os que o painel fixou ficam no valor de `controls`. Com `freeControls` vazio
  * sobra uma combinação só. Como a grade aparece é decisão deste arquivo; o
  * motor só entrega o estado.
+ *
+ * `controls` e `freeControls` são planos: o controle de um grupo (`backdrop`,
+ * do grupo Visualização) chega como os outros, e o preview não sabe de grupo.
  */
 function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<ButtonPreviewData>) {
   const variant = controls.variant as ButtonVariant;
@@ -104,20 +145,25 @@ function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<B
         ) : freeControls.length > 0 ? (
           <ul className="m-0 flex list-none flex-wrap items-end gap-x-6 gap-y-5 p-0" aria-label="Matriz de combinações">
             {casesOf(controls, freeControls).map((entry) => (
-              <li key={`${entry.values.variant}/${entry.values.size}`} className="flex flex-col items-start gap-2">
-                <Button
-                  variant={entry.values.variant as ButtonVariant}
-                  size={entry.values.size as ButtonSize}
-                  unavailableReason={content.state === "disabled" ? "Ação indisponível neste estado" : undefined}
-                >
-                  {content.primaryLabel ?? "Confirmar"}
-                </Button>
+              <li
+                key={`${entry.values.variant}/${entry.values.size}/${entry.values.backdrop}`}
+                className="flex flex-col items-start gap-2"
+              >
+                <Backdrop tone={entry.values.backdrop}>
+                  <Button
+                    variant={entry.values.variant as ButtonVariant}
+                    size={entry.values.size as ButtonSize}
+                    unavailableReason={content.state === "disabled" ? "Ação indisponível neste estado" : undefined}
+                  >
+                    {content.primaryLabel ?? "Confirmar"}
+                  </Button>
+                </Backdrop>
                 {entry.caption && <span className="text-xs text-ink-500">{entry.caption}</span>}
               </li>
             ))}
           </ul>
         ) : (
-          <>
+          <Backdrop tone={controls.backdrop}>
             <Button
               variant={variant}
               size={size}
@@ -128,7 +174,7 @@ function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<B
             {content.secondaryLabel && (
               <Button variant="secondary" size={size}>{content.secondaryLabel}</Button>
             )}
-          </>
+          </Backdrop>
         )}
       </Card>
     </main>
@@ -162,7 +208,8 @@ const buttons: ComponentPreview<ButtonPreviewData> = {
     // componentes" acha cada botão na tela, sem marcação no JSX.
     implementation: Button,
     preview: ButtonPreview,
-    controls: buttonControls,
+    // Propriedades soltas, na seção do componente; o grupo, numa seção própria.
+    controls: [...buttonProperties, buttonView],
     defaultFixture: "default",
     fixtures: [
       {

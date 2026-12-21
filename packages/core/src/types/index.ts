@@ -177,6 +177,32 @@ export type Control = {
   description?: string;
 };
 
+/**
+ * Grupo de controles de um componente do catálogo: um bloco de propriedades que
+ * mudam juntas, com título próprio no painel Variações. Entra em
+ * `ComponentPreview.controls` ao lado dos controles soltos. O grupo só organiza
+ * o painel: o id de cada controle continua único no componente inteiro, o
+ * parâmetro de URL continua `c.<id>` do controle, e o preview recebe o mapa e a
+ * lista planos, sem saber de grupo. Ver a decisão 0021.
+ */
+export type ComponentControlGroup = {
+  /** Id estável, único entre os grupos do componente. Não vai para a URL. */
+  id: string;
+  /** Título da seção do grupo no painel. */
+  title: string;
+  controls: Control[];
+  /** Uma linha de contexto, exibida como dica do título. */
+  note?: string;
+  /**
+   * `false` deixa os controles do grupo fora do "Ver matriz completa": o botão
+   * não os põe em "todos os valores" e não olha para eles para saber se a
+   * matriz já está completa. É para o que não é propriedade do componente, e
+   * sim de como vê-lo. Cada select continua oferecendo "todos os valores" para
+   * quem escolher à mão. Padrão: `true`.
+   */
+  matrix?: boolean;
+};
+
 /** Grupo de controles de um componente da tela, como no painel Variações. */
 export type ControlGroup = {
   /** Id estável, único dentro da tela. */
@@ -268,7 +294,8 @@ export type ComponentPreviewProps<T = unknown> = {
   locale: string;
   /**
    * Um valor para cada controle do componente (id → value), sempre uma das
-   * opções declaradas. Vazio quando o componente não declara `controls`.
+   * opções declaradas. Vazio quando o componente não declara `controls`. Os
+   * controles de um grupo vêm aqui como os soltos: o mapa é plano.
    *
    * Para um controle em "todos os valores" (ver `freeControls`) o valor aqui é
    * o padrão dele, só para o mapa continuar completo: um preview que ignora
@@ -295,6 +322,14 @@ export type ComponentPreview<T = unknown> = {
   name: string;
   /** Grupo de navegação: `Ações`, `Formulários`, `Feedback`. */
   group?: string;
+  /**
+   * Etiquetas do grupo: textos curtos que aparecem ao lado do nome dele no
+   * cabeçalho da navegação — `["estável"]`, `["em revisão"]`. Fazem parte da
+   * identidade do grupo: dois componentes ficam na mesma seção quando têm o
+   * mesmo `group` e as mesmas `groupTags`, na mesma ordem. O motor não
+   * interpreta o texto e não dá cor a ele. Ver a decisão 0020.
+   */
+  groupTags?: string[];
   description?: string;
   /**
    * Origem no sistema real, em texto livre: `components/button.ex → button/1`.
@@ -320,8 +355,13 @@ export type ComponentPreview<T = unknown> = {
    * tamanho, estado…), que se combinam. O painel Variações mostra um select para
    * cada um, e o preview recebe os valores em `ComponentPreviewProps.controls`.
    * Na URL, `c.<id>` só quando difere do padrão. Ver a decisão 0019.
+   *
+   * Um item da lista também pode ser um grupo (`ComponentControlGroup`), que dá
+   * um título a um bloco de controles e pode deixá-los fora da matriz completa.
+   * A ordem — de `freeControls`, da URL e de Informações — é a declarada,
+   * entrando em cada grupo. Ver a decisão 0021.
    */
-  controls?: Control[];
+  controls?: (Control | ComponentControlGroup)[];
 };
 
 /* ------------------------------------------------------------------ *

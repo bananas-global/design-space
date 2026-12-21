@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createRegistry } from "../registry/index.js";
+import { componentControlsOf, componentMatrixControlsOf, createRegistry } from "../registry/index.js";
 import { hasErrors, validateProduct } from "../registry/validate.js";
 import { componentUrl } from "../deploy/index.js";
-import type { ComponentPreview, ProductDefinition, RouteDefinition } from "../types/index.js";
+import type { ComponentPreview, Control, ProductDefinition, RouteDefinition } from "../types/index.js";
 import { applyOverrides } from "./params.js";
 import { navigationTarget, parseControls, serializeControls } from "./state.js";
 
@@ -414,5 +414,157 @@ describe("\"todos os valores\" de um controle (`c.<id>=*`)", () => {
       );
     expect(onScreen({ id: "rows", label: "Linhas", options: [...option, { value: "*", label: "Tudo" }] })).toEqual([]);
     expect(hasErrors(onScreen({ id: "rows", label: "Linhas", default: "*", options: option }))).toBe(true);
+  });
+});
+
+/**
+ * O mesmo botão, com os controles separados em blocos: duas propriedades que
+ * mudam juntas num grupo, uma solta, e um grupo que não é propriedade do
+ * componente — é de como vê-lo — e fica fora da matriz completa.
+ */
+const groupedButton: ComponentPreview = {
+  ...button,
+  controls: [
+    {
+      id: "look",
+      title: "Aparência",
+      note: "Mudam juntas.",
+      controls: [button.controls![0] as Control, button.controls![2] as Control],
+    },
+    button.controls![1] as Control,
+    {
+      id: "view",
+      title: "Visualização",
+      matrix: false,
+      controls: [
+        {
+          id: "surface",
+          label: "Fundo",
+          options: [
+            { value: "plain", label: "Liso" },
+            { value: "raised", label: "Elevado" },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+describe("grupos de controles num componente", () => {
+  const grouped = createRegistry(catalogProduct({ components: [groupedButton] }));
+
+  it("a lista plana segue a ordem declarada, entrando em cada grupo", () => {
+    expect(componentControlsOf(groupedButton).map((control) => control.id)).toEqual([
+      "variant",
+      "state",
+      "size",
+      "surface",
+    ]);
+    // Sem grupo, nada muda.
+    expect(componentControlsOf(button).map((control) => control.id)).toEqual(["variant", "size", "state"]);
+  });
+
+  it("o grupo não aparece na resolução nem na URL: o parâmetro continua `c.<id>` do controle", () => {
+    expect(grouped.resolveComponentControls("actions.button")).toEqual({
+      values: { variant: "primary", state: "enabled", size: "md", surface: "plain" },
+      invalid: [],
+    });
+    const search = "?component=actions.button&fixture=default&c.variant=*&c.state=disabled&c.size=lg&c.surface=raised";
+    const state = parseControls(search, grouped);
+    expect(state.componentControls).toEqual({ variant: "*", state: "disabled", size: "lg", surface: "raised" });
+    expect(serializeControls(state, grouped)).toBe(search);
+    // O id do grupo não é controle: pedido na URL, vira aviso como qualquer `c.*` desconhecido.
+    expect(grouped.resolveComponentControls("actions.button", { look: "x" }).invalid).toEqual([
+      { id: "look", value: "x", reason: "unknown-control" },
+    ]);
+  });
+
+  it("a matriz completa são os controles de fora de grupo e os de grupo sem `matrix: false`", () => {
+    expect(componentMatrixControlsOf(groupedButton).map((control) => control.id)).toEqual([
+      "variant",
+      "state",
+      "size",
+    ]);
+    expect(componentMatrixControlsOf(button).map((control) => control.id)).toEqual(["variant", "size", "state"]);
+    expect(componentMatrixControlsOf(undefined)).toEqual([]);
+  });
+
+  it("o controle de um grupo fora da matriz continua aceitando `*`, na URL e como `default`", () => {
+    expect(grouped.resolveComponentControls("actions.button", { surface: "*" })).toEqual({
+      values: { variant: "primary", state: "enabled", size: "md", surface: "*" },
+      invalid: [],
+    });
+  });
+
+  describe("validação", () => {
+    const issuesOf = (controls: unknown) =>
+      validateProduct(catalogProduct({ components: [{ ...button, controls: controls as never }] })).map(
+        (issue) => `${issue.level} ${issue.where}: ${issue.message}`,
+      );
+    const option = [{ value: "a", label: "A" }];
+    const control = (id: string) => ({ id, label: id, options: option });
+
+    it("o componente agrupado do exemplo é válido", () => {
+      expect(validateProduct(catalogProduct({ components: [groupedButton] }))).toEqual([]);
+    });
+
+    it("grupo precisa de `id`, `title` e uma lista de controles", () => {
+      expect(issuesOf([{ controls: [control("x")] }])).toEqual([
+        "error component:actions.button/group:0: `id` do grupo de controles é obrigatório.",
+        "error component:actions.button/group:0: `title` do grupo é obrigatório.",
+      ]);
+      // Sem controle nenhum, o grupo é um título sem nada embaixo: aviso, e o painel não o desenha.
+      expect(issuesOf([{ id: "g", title: "G", controls: [] }])).toEqual([
+        "warning component:actions.button/group:g: Grupo sem controles: ele não aparece no painel.",
+      ]);
+    });
+
+    it("id de grupo é único no componente; id de controle, no componente inteiro", () => {
+      expect(
+        issuesOf([
+          { id: "g", title: "G", controls: [control("x")] },
+          { id: "g", title: "Outro", controls: [control("y")] },
+        ]),
+      ).toEqual(["error component:actions.button/group:g: `id` de grupo duplicado no componente: `g`."]);
+      expect(
+        issuesOf([
+          control("x"),
+          { id: "g", title: "G", controls: [control("x")] },
+          { id: "h", title: "H", controls: [control("y"), control("y")] },
+        ]),
+      ).toEqual([
+        "error component:actions.button/group:g/control:x: `id` de controle duplicado no componente: `x`.",
+        "error component:actions.button/group:h/control:y: `id` de controle duplicado no componente: `y`.",
+      ]);
+    });
+
+    it("`matrix`, quando informado, é booleano", () => {
+      expect(issuesOf([{ id: "g", title: "G", matrix: "no", controls: [control("x")] }])).toEqual([
+        "error component:actions.button/group:g: `matrix`, quando informado, é `true` ou `false`.",
+      ]);
+      expect(issuesOf([{ id: "g", title: "G", matrix: true, controls: [control("x")] }])).toEqual([]);
+    });
+
+    it("não há grupo dentro de grupo, nem item que seja grupo e controle ao mesmo tempo", () => {
+      expect(
+        issuesOf([{ id: "g", title: "G", controls: [{ id: "h", title: "H", controls: [control("x")] }] }]),
+      ).toEqual([
+        "error component:actions.button/group:g/control:h: Um grupo de controles não contém outro grupo.",
+      ]);
+      expect(issuesOf([{ id: "g", title: "G", label: "G", options: option, controls: [control("x")] }])).toEqual([
+        "error component:actions.button/group:g: O item tem `options` e `controls`: ou é um controle, ou é um grupo de controles.",
+      ]);
+    });
+
+    it("dentro do grupo valem as regras de controle de componente: `*` reservado na opção, aceito no `default`", () => {
+      expect(
+        issuesOf([
+          { id: "g", title: "G", controls: [{ id: "x", label: "X", options: [...option, { value: "*", label: "Tudo" }] }] },
+        ])[0],
+      ).toContain("`*` é reservado");
+      expect(
+        issuesOf([{ id: "g", title: "G", matrix: false, controls: [{ id: "x", label: "X", default: "*", options: option }] }]),
+      ).toEqual([]);
+    });
   });
 });

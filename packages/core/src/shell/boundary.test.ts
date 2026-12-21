@@ -114,6 +114,8 @@ describe("fronteira visual", () => {
     expect(light).toContain("--ds-surface: #fafafa");
     expect(light).toContain("--ds-radius: 8px");
     expect(light).toContain("--ds-tint: rgb(10 10 10 / 0.1)");
+    expect(light).toContain("--ds-selected: rgb(10 10 10 / 0.06)");
+    expect(light).toContain("--ds-tint-hover: rgb(10 10 10 / 0.04)");
     expect(light).toContain("--ds-fs: 13px");
     expect(light).toContain("--ds-fs-sm: 12px");
 
@@ -124,6 +126,14 @@ describe("fronteira visual", () => {
     expect(dark).toContain("--ds-border: #262626");
     expect(dark).toContain("--ds-surface: #171717");
     expect(dark).toContain("--ds-tint: rgb(250 250 250 / 0.12)");
+    expect(dark).toContain("--ds-selected: rgb(250 250 250 / 0.09)");
+    expect(dark).toContain("--ds-tint-hover: rgb(250 250 250 / 0.06)");
+  });
+
+  it("toda custom property declarada é usada em alguma regra", () => {
+    const declared = new Set([...css.matchAll(/(?:^|[{;])\s*(--ds-[\w-]+)\s*:/gm)].map((match) => match[1]!));
+    const unused = [...declared].filter((name) => !css.includes(`var(${name})`));
+    expect(unused, "Token declarado e nunca lido confunde quem lê o CSS.").toEqual([]);
   });
 
   it("a única cor além do preto, branco e cinzas é o vermelho do diagnóstico", () => {
@@ -137,10 +147,256 @@ describe("fronteira visual", () => {
     expect(ruleBody(".ds-diagnostics__trigger[data-level=\"error\"]")).toContain("var(--ds-danger)");
   });
 
-  it("seleção é por tom: fundo a 10% da cor do texto, texto cheio", () => {
-    expect(css).toMatch(
-      /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-tint\);\s*color: var\(--ds-fg\)/,
+  it("campo é fundo do chrome com borda no tom; o tom cheio fica para o que está selecionado", () => {
+    const field = ruleBody(".ds-input,\n.ds-select");
+    expect(field).toContain("background: var(--ds-bg)");
+    expect(field).toContain("border: 1px solid var(--ds-tint)");
+    // Nenhuma regra de campo volta a preencher com o tom de seleção.
+    const filled = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(
+      ([, selector, body]) =>
+        /\.ds-(input|select)\b/.test(selector!) && /background(-color)?:\s*var\(--ds-tint\)/.test(body!),
     );
+    expect(filled.map(([, selector]) => selector!.trim())).toEqual([]);
+  });
+
+  it("o select usa o chevron do chrome, e o foco de campo é borda cheia com halo no tom", () => {
+    expect(css).toMatch(/\n\.ds-select \{[^}]*appearance: none/);
+    expect(ruleBody(".ds-select-wrap > .ds-icon")).toContain("pointer-events: none");
+    const focus = ruleBody(".ds-input:focus-visible,\n.ds-select:focus-visible");
+    expect(focus).toContain("border-color: var(--ds-fg)");
+    expect(focus).toContain("box-shadow: 0 0 0 3px var(--ds-tint)");
+  });
+
+  it("o chrome não força maiúscula: aba e título de seção são em caixa normal", () => {
+    expect(css).not.toContain("text-transform");
+    expect(ruleBody(".ds-tab")).not.toContain("letter-spacing");
+    // O título de seção se separa do rótulo de campo por peso e cor.
+    for (const selector of [".ds-section__title", ".ds-group-section__title"]) {
+      expect(ruleBody(selector)).toContain("color: var(--ds-fg)");
+      expect(ruleBody(selector)).toContain("font-weight: 600");
+      expect(ruleBody(selector)).not.toContain("opacity");
+    }
+  });
+
+  it("o cabeçalho de grupo fica preso no topo da lista, com fundo opaco por baixo", () => {
+    const head = ruleBody(".ds-group-section__head");
+    expect(head).toContain("position: sticky");
+    expect(head).toContain("top: 0");
+    expect(ruleBody(".ds-group-section__head::before")).toContain("background: var(--ds-bg)");
+    // Etiqueta do chrome não tem cor: borda no tom, fundo de superfície.
+    const tag = ruleBody(".ds-tag");
+    expect(tag).toContain("border: 1px solid var(--ds-tint)");
+    expect(tag).toContain("background: var(--ds-surface)");
+  });
+
+  it("o rótulo da aba só é visível na aberta; fora dela sai da vista sem sair do nome acessível", () => {
+    const hidden = ruleBody('.ds-tab:not([aria-selected="true"]) .ds-tab__label');
+    expect(hidden).toContain("clip: rect(0 0 0 0)");
+    // `display: none` tiraria o rótulo do nome acessível da aba.
+    expect(hidden).not.toContain("display");
+    // A aberta ocupa a largura que sobra; a outra é um quadrado do tamanho de um controle.
+    expect(ruleBody(".ds-tab")).toContain("min-width: var(--ds-control-h)");
+    expect(css).toMatch(/\n\.ds-tab\[aria-selected="true"\] \{\s*flex: 1;/);
+  });
+
+  it("seção do painel não tem moldura: a caixa é o select", () => {
+    const section = declaredProperties(".ds-vcard");
+    for (const property of ["border", "border-radius", "padding", "background"]) {
+      expect(section, property).not.toContain(property);
+    }
+    // O título fica no centro da linha do cabeçalho, alinhado com a ação e a
+    // seta: o seletor precisa vencer o respiro de `.ds-section__title`.
+    expect(ruleBody(".ds-section__title.ds-vcard__title")).toContain("padding: 0");
+    expect(selectors()).not.toContain(".ds-vcard__title");
+    // A ação da seção é um botão pequeno que não aumenta a linha do título.
+    const action = ruleBody(".ds-vcard__action.ds-btn");
+    expect(action).toContain("height: 24px");
+    expect(action).toContain("margin: -2px 0");
+  });
+
+  it("nas Informações, o rótulo quebra dentro da coluna dele em vez de invadir o valor", () => {
+    expect(ruleBody(".ds-def")).toContain("grid-template-columns: 96px minmax(0, 1fr)");
+    const term = ruleBody(".ds-def dt");
+    expect(term).toContain("min-width: 0");
+    expect(term).toContain("overflow-wrap: anywhere");
+  });
+
+  it("linha de lista tem 32px; controle continua com 36px", () => {
+    const root = ruleBody(".ds-root");
+    expect(root).toContain("--ds-control-h: 36px");
+    expect(root).toContain("--ds-row-h: 32px");
+    // Item e cabeçalho de grupo são linhas; aba e campo de busca são controles.
+    expect(ruleBody(".ds-item")).toContain("min-height: var(--ds-row-h)");
+    expect(ruleBody(".ds-group-section__head")).toContain("min-height: var(--ds-row-h)");
+    expect(ruleBody(".ds-tab")).toContain("height: var(--ds-control-h)");
+    expect(ruleBody(".ds-input.ds-search__input")).not.toContain("height");
+  });
+
+  it("os itens de um grupo ficam à direita de uma linha-guia, sem traço por item", () => {
+    const guide = ruleBody(".ds-group-section__head + .ds-items");
+    expect(guide).toContain("border-left: 1px solid var(--ds-tint)");
+    // A linha fica sob o centro da seta do cabeçalho: 6px de respiro + 6px.
+    expect(guide).toContain("margin-left: 11px");
+    // O único `::before` de item é o trecho da linha ao lado do item aberto:
+    // existe em todo item do grupo, invisível, para poder aparecer aos poucos.
+    expect([...new Set(selectors().filter((selector) => /\.ds-item\b.*::before/.test(selector)))]).toEqual([
+      ".ds-group-section__head + .ds-items .ds-item::before",
+      '.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before',
+    ]);
+    const mark = ruleBody(".ds-group-section__head + .ds-items .ds-item::before");
+    expect(mark).toContain("background: var(--ds-fg)");
+    expect(mark).toContain("opacity: 0");
+    expect(ruleBody('.ds-group-section__head + .ds-items .ds-item[aria-current="true"]::before')).toContain(
+      "opacity: 1",
+    );
+  });
+
+  describe("movimento", () => {
+    const MOTION = "@media (prefers-reduced-motion: no-preference) {";
+    const start = css.indexOf(MOTION);
+    const motion = css.slice(start);
+    const transitions = [...motion.matchAll(/transition:\s*([^;]+);/g)].flatMap((match) =>
+      match[1]!.split(",").map((part) => part.trim().replace(/\s+/g, " ")),
+    );
+
+    it("todo movimento mora num bloco só, que só vale para quem não pediu menos movimento", () => {
+      expect(start).toBeGreaterThan(0);
+      expect(css.split(MOTION)).toHaveLength(2);
+      // O bloco é o fim do arquivo: nada depois dele escapa da condição.
+      expect(motion.trimEnd().endsWith("\n}")).toBe(true);
+      expect(motion).not.toMatch(/\n\}\n+[^\s}]/);
+      // Antes dele, nenhum estado se move: troca na hora.
+      expect(css.slice(0, start)).not.toMatch(/transition(-[a-z]+)?:|@starting-style \{|:active[^{]*\{[^}]*transform/);
+      expect(transitions.length).toBeGreaterThan(0);
+    });
+
+    it("só anima cor, opacidade, filtro e transform — nada que refaça o layout", () => {
+      const allowed = [
+        "background-color",
+        "border-color",
+        "box-shadow",
+        "color",
+        "filter",
+        "opacity",
+        "text-decoration-color",
+        "transform",
+      ];
+      for (const transition of transitions) expect(allowed).toContain(transition.split(" ")[0]);
+      expect(css).not.toMatch(/transition:\s*all\b/);
+    });
+
+    it("nenhuma transição passa de 200ms, nem começa devagar", () => {
+      for (const transition of transitions) {
+        const [, duration, ...easing] = transition.split(" ");
+        expect(Number.parseInt(duration!, 10)).toBeLessThanOrEqual(200);
+        expect(duration).toMatch(/^\d+ms$/);
+        expect(["ease", "var(--ds-ease-out)"]).toContain(easing.join(" "));
+      }
+      // O atraso existe num lugar só: a linha do redimensionador sob o ponteiro.
+      expect(css.match(/transition-delay/g)).toHaveLength(1);
+    });
+
+    it("não há animação em laço nem por quadros-chave: entrada é `@starting-style`", () => {
+      expect(css).not.toMatch(/@keyframes|animation(-[a-z]+)?:/);
+      expect(motion.match(/@starting-style/g)!.length).toBeGreaterThan(0);
+    });
+
+    it("pressionar cede pouco, e movimento sob o ponteiro só existe com ponteiro de verdade", () => {
+      const scales = [...motion.matchAll(/scale\(([\d.]+)\)/g)].map((match) => Number(match[1]));
+      // Nada nasce do nada nem encolhe até sumir.
+      for (const scale of scales) expect(scale).toBeGreaterThanOrEqual(0.5);
+      const pressed = [...motion.matchAll(/:active[^{]*\{\s*transform: scale\(([\d.]+)\)/g)].map((match) =>
+        Number(match[1]),
+      );
+      expect(pressed.length).toBeGreaterThanOrEqual(3);
+      for (const scale of pressed) expect(scale).toBeGreaterThanOrEqual(0.93);
+      // `:hover` que desloca fica atrás de `(hover: hover) and (pointer: fine)`.
+      const fine = motion.indexOf("@media (hover: hover) and (pointer: fine) {");
+      expect(fine).toBeGreaterThan(0);
+      expect(motion.slice(0, fine)).not.toMatch(/:hover[^{]*\{[^}]*transform/);
+    });
+
+    it("durante a busca a lista não se move: muda a cada tecla", () => {
+      const animated = selectors().filter((selector) => selector.endsWith(".ds-group-section__head + .ds-items"));
+      expect(animated).toContain(".ds-sidebar__list:not([data-searching]) .ds-group-section__head + .ds-items");
+    });
+  });
+
+  it("a barra de rolagem do chrome é estreita, sem trilho e no tom", () => {
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar")).toContain("width: 10px");
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar-track,\n.ds-scroll::-webkit-scrollbar-corner")).toContain(
+      "background: transparent",
+    );
+    expect(ruleBody(".ds-scroll::-webkit-scrollbar-thumb")).toContain("background-color: var(--ds-tint)");
+    // O padrão só entra onde os pseudo-elementos não existem; fora do
+    // `@supports` ele os desligaria.
+    expect(css).toMatch(/@supports not selector\(::-webkit-scrollbar\) \{\s*\.ds-scroll \{[^}]*scrollbar-width: thin/);
+    expect(css.match(/scrollbar-width/g)).toHaveLength(1);
+    // `scrollbar-color` herda: sem isto, a cor que o produto dá à barra da
+    // própria janela chega às áreas do chrome e desliga os pseudo-elementos.
+    expect(ruleBody(".ds-root")).toContain("scrollbar-color: auto");
+  });
+
+  it("todo select do painel tem o rótulo em cima; não existe mais rótulo escondido", () => {
+    const field = ruleBody(".ds-vcard__field");
+    expect(field).toContain("display: grid");
+    expect(field).toContain("gap: 4px");
+    expect(css).not.toContain("ds-vcard__field--labeled");
+    expect(css).not.toContain("ds-visually-hidden");
+  });
+
+  it("o item que Enter abre na busca só fica marcado com o foco no campo", () => {
+    const marked = selectors().filter((selector) => selector.includes("[data-candidate]"));
+    expect(marked).toEqual([
+      '.ds-sidebar:has(.ds-search__input:focus) .ds-item[data-candidate]:not([aria-current="true"])',
+    ]);
+    expect(ruleBody(marked[0]!)).toContain("background: var(--ds-tint-hover)");
+  });
+
+  it("`hidden` vale dentro do chrome, mesmo onde ele dá `display` próprio", () => {
+    expect(ruleBody(".ds-root [hidden]")).toContain("display: none");
+  });
+
+  it("janela estreita: a barra passa a duas linhas, e a lateral fora do fluxo abre por cima com um véu", () => {
+    const bar = ruleBody('.ds-root[data-narrow="true"] .ds-topbar');
+    expect(bar).toContain("height: auto");
+    expect(bar).toContain("grid-template-columns: minmax(0, 1fr) auto");
+    const view = ruleBody('.ds-root[data-narrow="true"] .ds-topbar__view');
+    expect(view).toContain("grid-row: 2");
+    expect(view).toContain("flex-wrap: wrap");
+
+    const floating = ruleBody('.ds-sidebar[data-floating="true"],\n.ds-panel[data-floating="true"]');
+    expect(floating).toContain("position: absolute");
+    // O véu fica abaixo da lateral aberta e acima do centro.
+    expect(floating).toContain("z-index: 7");
+    expect(ruleBody(".ds-scrim")).toContain("z-index: 6");
+    expect(ruleBody(".ds-body")).toContain("position: relative");
+    // Sem `@media`: quem decide é a largura medida, num lugar só (`layout.ts`).
+    expect(css).not.toMatch(/@media[^{]*(min|max)-width/);
+  });
+
+  it("a dica é invertida, não recebe ponteiro, e só a primeira se anima", () => {
+    const tip = ruleBody(".ds-tip");
+    expect(tip).toContain("position: fixed");
+    expect(tip).toContain("background: var(--ds-fg)");
+    expect(tip).toContain("color: var(--ds-bg)");
+    expect(tip).toContain("pointer-events: none");
+    // A do vizinho, com uma já à vista, não tem estilo de entrada.
+    expect(css).toMatch(/@starting-style \{\s*\.ds-tip:not\(\[data-instant\]\) \{/);
+  });
+
+  it("o atalho de teclado é desenhado como tecla, com borda e fundo próprios", () => {
+    const key = ruleBody(".ds-kbd");
+    expect(key).toContain("border: 1px solid var(--ds-tint)");
+    expect(key).toContain("background: var(--ds-surface)");
+  });
+
+  it("seleção é por tom próprio, mais claro que o das bordas, com texto cheio", () => {
+    expect(css).toMatch(
+      /\.ds-item\[aria-current="true"\][^{]*\.ds-tab\[aria-selected="true"\]\s*\{\s*background: var\(--ds-selected\);\s*color: var\(--ds-fg\)/,
+    );
+    // O tom das bordas não preenche nada que se selecione.
+    expect(css).not.toMatch(/\[aria-(current|selected|pressed|checked)="true"\][^{]*\{[^}]*background: var\(--ds-tint\)/);
   });
 });
 

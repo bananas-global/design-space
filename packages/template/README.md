@@ -163,11 +163,18 @@ que difere do padrão (`?component=actions.buttons&c.variant=danger&c.size=lg`).
 traz o conteúdo, o controle traz a propriedade.
 
 Cada select tem também a opção "todos os valores" (`c.<id>=*` na URL), e o botão
-**Ver matriz completa**, no topo do painel, põe todos os controles nela de uma
-vez. O preview recebe em `freeControls` os ids dos controles que estão assim e
+**Ver matriz completa**, no cabeçalho da seção do componente, põe todos os
+controles nela de uma vez. O preview recebe em `freeControls` os ids dos controles que estão assim e
 desenha as combinações — veja `casesOf` em `src/components/catalog.tsx`, que
 combina as opções deles e mantém os demais no valor de `controls`. Para um
 controle abrir já em "todos os valores", declare `default: "*"` nele.
+
+Um item de `controls` também pode ser um **grupo**, que dá título a um bloco de
+controles e vira uma seção própria no painel. `actions.buttons` tem um:
+"Visualização", com o controle Fundo, que não é propriedade do botão e sim de
+como vê-lo. O grupo declara `matrix: false`, então **Ver matriz completa** o
+deixa onde está — a matriz são as combinações das propriedades. O preview não
+sabe de grupo: `controls.backdrop` chega no mesmo mapa plano.
 
 Para entrega à engenharia, `HandoffScope` limita por URL os cenários, padrões de
 rota e componentes autorizados. O motor aplica a allowlist a telas, variações,

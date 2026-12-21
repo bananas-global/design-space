@@ -12,6 +12,9 @@
  * `stateNode`; o `stateNode` da raiz aponta de volta para a raiz; nó hospedeiro
  * tem `type` string e um elemento em `stateNode`. Qualquer desvio vira
  * {@link FiberShapeError}, e quem chama cai para a marcação manual.
+ *
+ * `memoizedProps` é lido para a dica do destaque e não entra nessa checagem:
+ * sem ele, a instância é contornada do mesmo jeito, só sem propriedades.
  */
 
 import type { FiberRoot } from "./hook.js";
@@ -25,6 +28,7 @@ type Fiber = {
   type: unknown;
   elementType: unknown;
   stateNode: unknown;
+  memoizedProps?: unknown;
 };
 
 /** A árvore não tem a forma que este arquivo conhece. */
@@ -92,6 +96,11 @@ export type CataloguedNode = {
   ids: string[];
   /** Nós de DOM de topo que a instância renderiza; mais de um em fragment. */
   elements: Element[];
+  /**
+   * As props com que a instância foi renderizada, como o React as guarda.
+   * Ausente na marcação manual, que não tem instância.
+   */
+  props?: unknown;
 };
 
 function isElement(value: unknown): value is Element {
@@ -143,7 +152,7 @@ export function findCatalogued(roots: readonly FiberRoot[], index: Implementatio
       if (ids.length === 0) continue;
       const elements: Element[] = [];
       topHostElements(fiber, elements);
-      if (elements.length > 0) found.push({ ids, elements });
+      if (elements.length > 0) found.push({ ids, elements, props: fiber.memoizedProps });
     }
   }
   return found;

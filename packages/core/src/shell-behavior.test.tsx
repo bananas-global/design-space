@@ -4,9 +4,11 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { DesignSpace } from "./shell/DesignSpace.js";
 import { DEFAULT_LABELS } from "./shell/labels.js";
+import { TIP_DELAY } from "./shell/Tip.js";
 import { FRAME_PARAM } from "./frame/index.js";
 import type {
   ComponentPreviewProps,
+  Control,
   ProductDefinition,
   ScreenProps,
 } from "./types/index.js";
@@ -126,10 +128,10 @@ async function click(element: Element) {
   });
 }
 
-/** O select de um cartão das Variações, pelo rótulo acessível (visualmente oculto). */
+/** O select de um cartão das Variações, pelo rótulo dele. */
 function select(container: HTMLElement, name: string): HTMLSelectElement {
   const found = [...container.querySelectorAll<HTMLLabelElement>(".ds-panel label.ds-vcard__field")].find(
-    (label) => label.querySelector(".ds-visually-hidden, .ds-field__label")?.textContent === name,
+    (label) => label.querySelector(".ds-field__label")?.textContent === name,
   );
   const element = found?.querySelector("select");
   if (!element) throw new Error(`Select não encontrado: ${name}`);
@@ -150,7 +152,18 @@ function setInputValue(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
+const WINDOW_WIDTH = window.innerWidth;
+
+/** Muda a largura da janela, como um redimensionamento. */
+async function resizeWindow(width: number) {
+  await act(async () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: width });
+    window.dispatchEvent(new Event("resize"));
+  });
+}
+
 afterEach(() => {
+  Object.defineProperty(window, "innerWidth", { configurable: true, value: WINDOW_WIDTH });
   act(() => root?.unmount());
   root = undefined;
   document.body.innerHTML = "";
@@ -224,6 +237,141 @@ describe("chrome", () => {
     expect(tabs).toEqual([DEFAULT_LABELS.sidebar.screensTab, DEFAULT_LABELS.sidebar.componentsTab]);
     const active = container.querySelector(".ds-sidebar [aria-current='true']");
     expect(active?.textContent).toContain("Request queue");
+  });
+
+  it("toda aba tem ícone; o rótulo só é visível na aberta, e a outra o leva no nome e na dica", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const tabs = [...container.querySelectorAll<HTMLButtonElement>(".ds-tab")];
+    // Navegação (Telas, Componentes) e painel (Variações, Informações).
+    expect(tabs).toHaveLength(4);
+    for (const tab of tabs) {
+      expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
+      const label = tab.querySelector(".ds-tab__label")!;
+      // O rótulo continua no DOM das duas: é o nome acessível da aba.
+      expect(label.textContent).toBe(tab.textContent);
+      const selected = tab.getAttribute("aria-selected") === "true";
+      expect(tab.getAttribute("data-ds-tip")).toBe(selected ? null : label.textContent);
+      expect(tab.hasAttribute("title")).toBe(false);
+    }
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["true", "false", "true", "false"]);
+
+    // Trocar de aba troca qual das duas mostra o rótulo.
+    await click(button(container, DEFAULT_LABELS.sidebar.componentsTab));
+    const [screensTab, componentsTab] = [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar .ds-tab")];
+    expect(screensTab!.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.sidebar.screensTab);
+    expect(componentsTab!.hasAttribute("data-ds-tip")).toBe(false);
+  });
+
+  it("as setas levam à aba fechada, nas duas barras, e o painel de cada uma aponta para a aba aberta", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const press = (element: Element, key: string) =>
+      act(async () => {
+        element.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+      });
+
+    for (const region of [".ds-sidebar", ".ds-panel"]) {
+      const tabs = () => [...container.querySelectorAll<HTMLButtonElement>(`${region} [role='tab']`)];
+      const panel = container.querySelector(`${region} [role='tabpanel']`)!;
+      const selected = () => tabs().map((tab) => tab.getAttribute("aria-selected"));
+      // Só a aberta entra na ordem de tabulação.
+      expect(tabs().map((tab) => tab.tabIndex)).toEqual([0, -1]);
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[0]!.id);
+      for (const tab of tabs()) expect(tab.getAttribute("aria-controls")).toBe(panel.id);
+
+      tabs()[0]!.focus();
+      await press(tabs()[0]!, "ArrowRight");
+      expect(selected()).toEqual(["false", "true"]);
+      expect(document.activeElement).toBe(tabs()[1]);
+      expect(panel.getAttribute("aria-labelledby")).toBe(tabs()[1]!.id);
+
+      // Dá a volta, e Home e End vão às pontas.
+      await press(tabs()[1]!, "ArrowRight");
+      expect(selected()).toEqual(["true", "false"]);
+      await press(tabs()[0]!, "End");
+      expect(selected()).toEqual(["false", "true"]);
+      await press(tabs()[1]!, "ArrowLeft");
+      expect(selected()).toEqual(["true", "false"]);
+      expect(document.activeElement).toBe(tabs()[0]);
+    }
+  });
+
+  it("o item aberto rola para a vista ao carregar e ao limpar a busca, nunca enquanto se digita", async () => {
+    const scrolled: (string | null)[] = [];
+    const prototype = Element.prototype as { scrollIntoView?: unknown };
+    const original = prototype.scrollIntoView;
+    prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent);
+    };
+    try {
+      const container = await mount("/?component=feedback.notice");
+      expect(scrolled.at(-1)).toBe("Notice");
+
+      const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+      const before = scrolled.length;
+      await act(async () => setInputValue(input, "but"));
+      expect(scrolled).toHaveLength(before);
+      await act(async () => setInputValue(input, ""));
+      expect(scrolled).toHaveLength(before + 1);
+      expect(scrolled.at(-1)).toBe("Notice");
+    } finally {
+      prototype.scrollIntoView = original;
+    }
+  });
+
+  it("na busca, Enter abre o primeiro resultado: o da aba aberta e, sem nenhum nela, o da outra", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    const enter = () =>
+      act(async () => {
+        input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      });
+    const candidates = () =>
+      [...container.querySelectorAll(".ds-sidebar .ds-item[data-candidate]")].map((item) => item.textContent);
+
+    // Fora da busca, Enter não abre nada e nenhum item fica marcado.
+    await enter();
+    expect(window.location.pathname).toBe("/requests");
+    expect(candidates()).toEqual([]);
+
+    // Dois resultados na aba aberta: abre o primeiro, que é o marcado.
+    await act(async () => setInputValue(input, "request"));
+    expect(candidates()).toEqual(["Request queue2"]);
+    await act(async () => setInputValue(input, "detail"));
+    expect(candidates()).toEqual(["Request detail"]);
+    await enter();
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+
+    // Nada na aba Telas: o resultado está em Componentes, e Enter leva até lá.
+    await act(async () => setInputValue(input, "notice"));
+    expect(candidates()).toEqual([]);
+    await enter();
+    expect(window.location.search).toContain("component=feedback.notice");
+    const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")];
+    expect(tabs.map((tab) => tab.getAttribute("aria-selected"))).toEqual(["false", "true"]);
+    expect(candidates()).toEqual(["Notice"]);
+  });
+
+  it("com texto, a busca e o filtro trocam o atalho pelo botão de limpar", async () => {
+    const container = await mount("/requests?scenario=queue");
+    for (const [region, label] of [
+      [".ds-sidebar", DEFAULT_LABELS.sidebar.searchClear],
+      [".ds-panel", DEFAULT_LABELS.panel.searchClear],
+    ] as const) {
+      const field = container.querySelector(`${region} .ds-search`)!;
+      const input = field.querySelector<HTMLInputElement>("input")!;
+      expect(field.querySelector(".ds-kbd")).not.toBeNull();
+      expect(field.querySelector(".ds-search__clear")).toBeNull();
+
+      await act(async () => setInputValue(input, "que"));
+      expect(field.querySelector(".ds-kbd")).toBeNull();
+      const clear = field.querySelector<HTMLButtonElement>(".ds-search__clear")!;
+      expect(clear.getAttribute("aria-label")).toBe(label);
+
+      await click(clear);
+      expect(input.value).toBe("");
+      expect(document.activeElement).toBe(input);
+      expect(field.querySelector(".ds-kbd")).not.toBeNull();
+    }
   });
 
   it("busca sem diferenciar acento nem caixa, contando por aba", async () => {
@@ -308,6 +456,24 @@ describe("chrome", () => {
     expect(frame().style.transform).toBe("scale(0.9)");
   });
 
+  it("com viewport de tamanho fixo, as dimensões do quadro ficam escritas acima dele", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const size = () => container.querySelector(".ds-canvas__size")?.textContent;
+    // "Ajustar" não tem tamanho próprio: o quadro ocupa a área, sem leitura.
+    expect(size()).toBeUndefined();
+
+    await click(button(container, DEFAULT_LABELS.viewport.mobile!));
+    expect(size()).toBe(DEFAULT_LABELS.shell.frameSize(375, 812));
+    // Girado, lê o que o produto enxerga: a largura e a altura trocadas.
+    await click(button(container, DEFAULT_LABELS.topbar.rotate));
+    expect(size()).toBe(DEFAULT_LABELS.shell.frameSize(812, 375));
+    // É do chrome: fica fora da caixa do quadro.
+    expect(container.querySelector(".ds-canvas__box .ds-canvas__size")).toBeNull();
+
+    await click(button(container, DEFAULT_LABELS.viewport.fit!));
+    expect(size()).toBeUndefined();
+  });
+
   it("Shift+C esconde o chrome e o botão discreto o traz de volta", async () => {
     const container = await mount("/requests?scenario=queue");
     await act(async () => {
@@ -328,7 +494,7 @@ describe("chrome", () => {
         "/requests?scenario=queue&persona=requester&network=slow&viewport=mobile&appearance=dark&zoom=75&tab=info",
       );
       const openFrame = button(container, DEFAULT_LABELS.topbar.openFrame);
-      expect(openFrame.title).toBe(DEFAULT_LABELS.topbar.openFrame);
+      expect(openFrame.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.openFrame);
 
       await click(openFrame);
       expect(open).toHaveBeenCalledWith(
@@ -413,6 +579,318 @@ describe("chrome", () => {
     document.body.innerHTML = "";
     const mobile = await mount("/requests?scenario=queue&viewport=mobile");
     expect(button(mobile, DEFAULT_LABELS.topbar.rotate).disabled).toBe(false);
+  });
+
+  it("a lista sabe que está em busca, para não se mover a cada tecla", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const list = () => container.querySelector(".ds-sidebar__list")!;
+    expect(list().hasAttribute("data-searching")).toBe(false);
+
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    await act(async () => setInputValue(input, "button"));
+    expect(list().getAttribute("data-searching")).toBe("true");
+
+    await act(async () => setInputValue(input, ""));
+    expect(list().hasAttribute("data-searching")).toBe(false);
+  });
+
+  it("o ícone que troca num botão só se anima depois de um clique, nunca na carga", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const swaps = () => [...container.querySelectorAll(".ds-topbar .ds-swap")];
+    expect(swaps()).toHaveLength(2);
+    for (const swap of swaps()) expect(swap.hasAttribute("data-animate")).toBe(false);
+
+    const before = button(container, DEFAULT_LABELS.topbar.darkMode).querySelector(".ds-swap");
+    await click(button(container, DEFAULT_LABELS.topbar.darkMode));
+    const after = button(container, DEFAULT_LABELS.topbar.lightMode).querySelector(".ds-swap")!;
+    // Elemento novo, não o mesmo com outro ícone: é a entrada dele que se anima.
+    expect(after).not.toBe(before);
+    expect(after.hasAttribute("data-animate")).toBe(true);
+    expect(after.querySelector("svg.ds-icon")).not.toBeNull();
+  });
+
+  it("\"Copiar link\" só confirma o que aconteceu: copiou, abriu o prompt ou não deu", async () => {
+    const clipboard = (writeText: () => Promise<void>) =>
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const container = await mount("/requests?scenario=queue");
+    const copyButton = () => container.querySelector<HTMLButtonElement>(".ds-topbar__tools .ds-btn")!;
+    const t = DEFAULT_LABELS.topbar;
+    vi.useFakeTimers();
+    try {
+      // Copiou: o visto.
+      clipboard(() => Promise.resolve());
+      await click(copyButton());
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copied);
+      await act(async () => vi.advanceTimersByTime(1600));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+
+      // Clipboard negado: o prompt entrega o link, e o botão não diz que copiou.
+      clipboard(() => Promise.reject(new Error("denied")));
+      const prompt = vi.spyOn(window, "prompt").mockReturnValue(null);
+      await click(copyButton());
+      expect(prompt).toHaveBeenCalledWith(t.copyPrompt, expect.stringContaining("/requests?scenario=queue"));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+
+      // Sem clipboard e sem prompt: o botão diz que não deu, e nada é lançado.
+      prompt.mockImplementation(() => {
+        throw new Error("prompt() is not supported");
+      });
+      await click(copyButton());
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyFailed);
+      await act(async () => vi.advanceTimersByTime(1600));
+      expect(copyButton().getAttribute("aria-label")).toBe(t.copyLink);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  describe("dica dos botões de ícone", () => {
+    const over = (element: Element) =>
+      act(async () => {
+        element.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+      });
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
+    const shown = (container: HTMLElement) => container.querySelector(".ds-tip");
+
+    it("nenhum botão de ícone usa a dica do navegador: o texto vai em `data-ds-tip`, igual ao nome", async () => {
+      const container = await mount("/orders", flowDefinition());
+      const iconOnly = [...container.querySelectorAll(".ds-btn--icon, .ds-tab:not([aria-selected='true'])")];
+      expect(iconOnly.length).toBeGreaterThan(12);
+      for (const item of iconOnly) {
+        expect(item.hasAttribute("title"), item.outerHTML).toBe(false);
+        const text = item.getAttribute("data-ds-tip");
+        expect(text, item.outerHTML).toBeTruthy();
+        if (item.hasAttribute("aria-label")) expect(item.getAttribute("aria-label")).toBe(text);
+      }
+    });
+
+    it("espera antes da primeira, mostra a do vizinho na hora e fecha ao sair", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const mobile = button(container, DEFAULT_LABELS.viewport.mobile!);
+        const tablet = button(container, DEFAULT_LABELS.viewport.tablet!);
+
+        await over(mobile);
+        await wait(TIP_DELAY - 1);
+        expect(shown(container)).toBeNull();
+        await wait(1);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.mobile);
+        // Só visual: o nome do botão já diz o mesmo ao leitor de tela.
+        expect(shown(container)!.getAttribute("aria-hidden")).toBe("true");
+        expect(shown(container)!.hasAttribute("data-instant")).toBe(false);
+
+        // O vizinho, com uma dica à vista: na hora e sem animação.
+        await over(tablet);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.tablet);
+        expect(shown(container)!.hasAttribute("data-instant")).toBe(true);
+
+        // Fora de qualquer botão com dica, fecha.
+        await over(container.querySelector(".ds-topbar__name")!);
+        expect(shown(container)).toBeNull();
+
+        // Depois de um tempo sem dica, volta a esperar.
+        await wait(1000);
+        await over(mobile);
+        expect(shown(container)).toBeNull();
+        await wait(TIP_DELAY);
+        expect(shown(container)).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("clicar fecha, e o texto novo do botão aparece como resposta ao clique", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const t = DEFAULT_LABELS.topbar;
+        const theme = button(container, t.darkMode);
+        await over(theme);
+        await wait(TIP_DELAY);
+        expect(shown(container)!.textContent).toBe(t.darkMode);
+
+        await act(async () => {
+          theme.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        });
+        expect(shown(container)).toBeNull();
+        await click(theme);
+        // O observador do atributo roda numa microtarefa.
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(shown(container)!.textContent).toBe(t.lightMode);
+
+        // Um botão cujo texto não muda continua fechado depois do clique.
+        const mobile = button(container, DEFAULT_LABELS.viewport.mobile!);
+        await over(mobile);
+        expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.viewport.mobile);
+        await act(async () => {
+          mobile.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+        });
+        await click(mobile);
+        await act(async () => {
+          await Promise.resolve();
+        });
+        expect(shown(container)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("com o foco do teclado aparece na hora, e Esc fecha", async () => {
+      const container = await mount("/requests?scenario=queue");
+      const rotate = button(container, DEFAULT_LABELS.topbar.zoomIn);
+      await act(async () => rotate.focus());
+      expect(shown(container)!.textContent).toBe(DEFAULT_LABELS.topbar.zoomIn);
+      await act(async () => {
+        rotate.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(shown(container)).toBeNull();
+
+      await act(async () => rotate.focus());
+      await act(async () => rotate.blur());
+      expect(shown(container)).toBeNull();
+    });
+
+    it("no toque não há dica", async () => {
+      vi.useFakeTimers();
+      try {
+        const container = await mount("/requests?scenario=queue");
+        const touch = new MouseEvent("pointerover", { bubbles: true });
+        Object.defineProperty(touch, "pointerType", { value: "touch" });
+        await act(async () => {
+          button(container, DEFAULT_LABELS.viewport.mobile!).dispatchEvent(touch);
+        });
+        await wait(TIP_DELAY * 2);
+        expect(shown(container)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("janela estreita", () => {
+    const side = (container: HTMLElement, selector: string) => container.querySelector<HTMLElement>(selector)!;
+    const toggle = (container: HTMLElement, name: string) =>
+      container.querySelector<HTMLButtonElement>(`.ds-topbar [aria-expanded][aria-label="${name}"]`);
+    const nav = DEFAULT_LABELS.sidebar.region;
+    const panel = DEFAULT_LABELS.panel.region;
+
+    it("com espaço, nada sai do fluxo e a barra não ganha botões", async () => {
+      await resizeWindow(1440);
+      const container = await mount("/requests?scenario=queue");
+      expect(side(container, ".ds-sidebar").style.width).toBe("290px");
+      expect(side(container, ".ds-panel").style.width).toBe("320px");
+      expect(container.querySelector("[data-floating]")).toBeNull();
+      expect(toggle(container, nav)).toBeNull();
+      expect(toggle(container, panel)).toBeNull();
+      expect(container.querySelector(".ds-root")!.hasAttribute("data-narrow")).toBe(false);
+    });
+
+    it("primeiro as laterais encolhem; a largura lembrada não muda", async () => {
+      await resizeWindow(1000);
+      const container = await mount("/requests?scenario=queue");
+      expect(side(container, ".ds-sidebar").style.width).toBe("290px");
+      expect(side(container, ".ds-panel").style.width).toBe("286px");
+      expect(container.querySelector("[data-floating]")).toBeNull();
+      await resizeWindow(1440);
+      expect(side(container, ".ds-panel").style.width).toBe("320px");
+    });
+
+    it("sem caber, o painel sai do fluxo e abre por cima do centro pelo botão da barra", async () => {
+      await resizeWindow(800);
+      const container = await mount("/requests?scenario=queue");
+      const panelEl = side(container, ".ds-panel");
+      expect(container.querySelector(".ds-root")!.getAttribute("data-narrow")).toBe("true");
+      expect(side(container, ".ds-sidebar").hasAttribute("data-floating")).toBe(false);
+      expect(toggle(container, nav)).toBeNull();
+      expect(panelEl.getAttribute("data-floating")).toBe("true");
+      expect(panelEl.hidden).toBe(true);
+      expect(container.querySelector(".ds-scrim")).toBeNull();
+
+      const button = toggle(container, panel)!;
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      await click(button);
+      expect(panelEl.hidden).toBe(false);
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      // O foco entra no painel, pelo filtro.
+      expect(document.activeElement).toBe(panelEl.querySelector("input"));
+
+      // O véu cobre o centro e fecha com um clique; o foco volta para o botão.
+      await click(container.querySelector(".ds-scrim")!);
+      expect(panelEl.hidden).toBe(true);
+      expect(document.activeElement).toBe(button);
+
+      // A janela voltou a ter espaço: o painel volta ao fluxo, sem botão.
+      await resizeWindow(1440);
+      expect(panelEl.hasAttribute("data-floating")).toBe(false);
+      expect(panelEl.hidden).toBe(false);
+      expect(toggle(container, panel)).toBeNull();
+    });
+
+    it("mais estreita ainda, a navegação também; escolher um item a fecha, e Esc também", async () => {
+      await resizeWindow(560);
+      const container = await mount("/requests?scenario=queue");
+      const navEl = side(container, ".ds-sidebar");
+      const panelEl = side(container, ".ds-panel");
+      expect(navEl.hidden).toBe(true);
+      expect(panelEl.hidden).toBe(true);
+
+      await click(toggle(container, nav)!);
+      expect(navEl.hidden).toBe(false);
+      // Uma por vez.
+      await click(toggle(container, panel)!);
+      expect(navEl.hidden).toBe(true);
+      expect(panelEl.hidden).toBe(false);
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+      });
+      expect(panelEl.hidden).toBe(true);
+
+      await click(toggle(container, nav)!);
+      const detail = [...navEl.querySelectorAll<HTMLButtonElement>(".ds-item")].find((item) =>
+        item.textContent?.includes("Request detail"),
+      )!;
+      await click(detail);
+      expect(window.location.pathname).toBe("/requests/REQ-1");
+      expect(navEl.hidden).toBe(true);
+    });
+
+    it("o atalho da busca e o do filtro abrem a lateral fechada e levam o foco ao campo", async () => {
+      await resizeWindow(560);
+      const container = await mount("/requests?scenario=queue");
+      const navEl = side(container, ".ds-sidebar");
+      const panelEl = side(container, ".ds-panel");
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+      });
+      expect(navEl.hidden).toBe(false);
+      expect(document.activeElement).toBe(navEl.querySelector("input"));
+
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", metaKey: true }));
+      });
+      expect(panelEl.hidden).toBe(false);
+      expect(navEl.hidden).toBe(true);
+      expect(document.activeElement).toBe(panelEl.querySelector("input"));
+
+      // Esc com texto no filtro limpa o filtro; só o seguinte fecha o painel.
+      const filter = panelEl.querySelector<HTMLInputElement>("input")!;
+      await act(async () => setInputValue(filter, "que"));
+      await act(async () => {
+        filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      expect(filter.value).toBe("");
+      expect(panelEl.hidden).toBe(false);
+      await act(async () => {
+        filter.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+      expect(panelEl.hidden).toBe(true);
+    });
   });
 
   it("segue o sistema por padrão e lembra a troca de tema", async () => {
@@ -515,6 +993,75 @@ describe("mensagens do quadro no chrome", () => {
       window.dispatchEvent(new MessageEvent("message", { origin: window.location.origin, source: window, data }));
     });
     expect(window.location.pathname).toBe("/requests");
+  });
+
+  it("o botão de destaque avisa de componentes fora da área visível do quadro", async () => {
+    const container = await mount("/requests?scenario=queue&highlight=1");
+    const report = (counts: { total: number; outside: number } | null) =>
+      act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: window.location.origin,
+            source: frameWindow(container),
+            data: { ds: 1, type: "highlight", counts },
+          }),
+        );
+      });
+    const plain = DEFAULT_LABELS.topbar.highlight;
+    expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+
+    await report({ total: 8, outside: 5 });
+    const warned = button(container, DEFAULT_LABELS.topbar.highlightOutside(5));
+    expect(warned.getAttribute("aria-pressed")).toBe("true");
+    expect(warned.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.highlightOutside(5));
+    expect(warned.querySelector(".ds-btn__count")?.textContent).toBe("5");
+
+    await report({ total: 8, outside: 0 });
+    expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+
+    // Desligado, uma contagem que sobrou não aparece — nem ao religar, antes de
+    // o quadro mandar a nova.
+    await report({ total: 8, outside: 2 });
+    await click(button(container, DEFAULT_LABELS.topbar.highlightOutside(2)));
+    expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+    await click(button(container, plain));
+    expect(button(container, plain).querySelector(".ds-btn__count")).toBeNull();
+  });
+
+  it("o botão de destaque avisa quando nada do catálogo foi achado", async () => {
+    const container = await mount("/requests?scenario=queue&highlight=1");
+    const report = (counts: { total: number; outside: number } | null) =>
+      act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: window.location.origin,
+            source: frameWindow(container),
+            data: { ds: 1, type: "highlight", counts },
+          }),
+        );
+      });
+    await report({ total: 0, outside: 0 });
+    const none = button(container, DEFAULT_LABELS.topbar.highlightNone);
+    expect(none.getAttribute("data-ds-tip")).toBe(DEFAULT_LABELS.topbar.highlightNone);
+    expect(none.querySelector(".ds-btn__count")?.textContent).toBe("0");
+
+    // O destaque saiu do quadro: sem contagem, sem aviso.
+    await report(null);
+    expect(button(container, DEFAULT_LABELS.topbar.highlight).querySelector(".ds-btn__count")).toBeNull();
+  });
+
+  it("quadro que acabou de montar zera a contagem do destaque", async () => {
+    const container = await mount("/requests?scenario=queue&highlight=1");
+    const send = (data: unknown) =>
+      act(async () => {
+        window.dispatchEvent(
+          new MessageEvent("message", { origin: window.location.origin, source: frameWindow(container), data }),
+        );
+      });
+    await send({ ds: 1, type: "highlight", counts: { total: 4, outside: 4 } });
+    expect(container.querySelector(".ds-btn__count")?.textContent).toBe("4");
+    await send({ ds: 1, type: "ready", url: `/requests?scenario=queue&highlight=1&${FRAME_PARAM}=1` });
+    expect(container.querySelector(".ds-btn__count")).toBeNull();
   });
 
   it("atalho repassado pelo quadro esconde o chrome", async () => {
@@ -780,7 +1327,19 @@ describe("fluxos e controles", () => {
     expect(sections).toHaveLength(2);
     expect(sections[0]!.querySelector(".ds-group-section__head")).toBeNull();
     expect(sections[0]!.textContent).toBe("Help");
-    expect(sections[1]!.querySelector(".ds-group-section__head")?.textContent).toBe("Orders2");
+    const head = sections[1]!.querySelector(".ds-group-section__head")!;
+    expect(head.textContent).toBe("Orders2");
+    // O cabeçalho é o botão do acordeão: nome numa linha, contagem em etiqueta,
+    // e o nome inteiro na dica para quando ele não couber.
+    expect(head.tagName).toBe("BUTTON");
+    expect(head.getAttribute("aria-expanded")).toBe("true");
+    expect(head.getAttribute("title")).toBe("Orders");
+    expect(head.querySelector(".ds-group-section__title")!.textContent).toBe("Orders");
+    expect(head.querySelector(".ds-count.ds-tag")!.textContent).toBe("2");
+    // As áreas roláveis do chrome usam a barra de rolagem dele.
+    for (const selector of [".ds-sidebar__list", ".ds-panel__body", ".ds-canvas"]) {
+      expect(container.querySelector(selector)!.classList.contains("ds-scroll"), selector).toBe(true);
+    }
 
     await click(button(container, DEFAULT_LABELS.sidebar.toggleGroup("Orders")));
     expect(list.textContent).not.toContain("Order detail");
@@ -798,6 +1357,14 @@ describe("fluxos e controles", () => {
     expect(panel.querySelector(".ds-count")).toBeNull();
     expect(panel.querySelector("[role='radiogroup']")).toBeNull();
     expect(select(container, "Rows").value).toBe("many");
+    // Todo select tem o rótulo à vista: no Contexto e nos cartões de grupo.
+    const [context, table, overlay] = [...panel.querySelectorAll(".ds-vcard")];
+    const fieldLabels = (card: Element) =>
+      [...card.querySelectorAll(".ds-vcard__field > .ds-field__label")].map((item) => item.textContent);
+    expect(fieldLabels(context!).slice(0, 2)).toEqual([DEFAULT_LABELS.panel.persona, DEFAULT_LABELS.panel.network]);
+    expect(fieldLabels(table!)).toEqual(["Rows", "Sort"]);
+    expect(fieldLabels(overlay!)).toEqual(["Open"]);
+    expect(panel.querySelectorAll(".ds-vcard__field")).toHaveLength(panel.querySelectorAll(".ds-field__label").length);
     expect(select(container, "Sort").value).toBe("recent");
     expect(select(container, "Open").value).toBe("none");
     expect(select(container, DEFAULT_LABELS.panel.persona)).toBeTruthy();
@@ -812,7 +1379,9 @@ describe("fluxos e controles", () => {
 
     const panel = container.querySelector(".ds-panel")!;
     expect(panel.textContent).not.toContain("Rows of the table.");
-    expect(table.querySelector(".ds-vcard__head")!.getAttribute("title")).toBe("Order table — Rows of the table.");
+    // A nota fica no título, não no cabeçalho inteiro: não aparece junto com a dica do botão ao lado.
+    expect(table.querySelector(".ds-vcard__title")!.getAttribute("title")).toBe("Order table — Rows of the table.");
+    expect(table.querySelector(".ds-vcard__head")!.hasAttribute("title")).toBe(false);
 
     // Botão só de ícone: o nome acessível vem do aria-label, sem texto visível.
     const link = table.querySelector<HTMLButtonElement>(".ds-vcard__link")!;
@@ -1426,6 +1995,77 @@ function catalogDefinition(overrides: Partial<ProductDefinition> = {}): ProductD
   });
 }
 
+describe("etiquetas de grupo de componentes", () => {
+  const tagged = () =>
+    product({
+      components: [
+        { id: "actions.button", name: "Button", group: "Actions", groupTags: ["stable"], preview: ButtonPreview },
+        { id: "actions.link", name: "Link", group: "Actions", groupTags: ["stable"], preview: ButtonPreview },
+        { id: "actions.menu", name: "Menu", group: "Actions", groupTags: ["in review"], preview: ButtonPreview },
+        { id: "feedback.notice", name: "Notice", group: "Feedback", preview: ButtonPreview },
+      ],
+    });
+  const heads = (container: HTMLElement) => [
+    ...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar .ds-group-section__head"),
+  ];
+  const tagsOf = (head: Element) =>
+    [...head.querySelectorAll(".ds-tag:not(.ds-count)")].map((item) => item.textContent);
+
+  it("a etiqueta aparece ao lado do nome, e mesmo nome com etiquetas diferentes são grupos diferentes", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    const found = heads(container);
+    expect(found.map((head) => head.querySelector(".ds-group-section__title")!.textContent)).toEqual([
+      "Actions",
+      "Actions",
+      "Feedback",
+    ]);
+    expect(found.map(tagsOf)).toEqual([["stable"], ["in review"], []]);
+    expect(found.map((head) => head.querySelector(".ds-count")!.textContent)).toEqual(["2", "1", "1"]);
+    // O nome acessível e a dica dizem o grupo inteiro, etiqueta incluída.
+    expect(found[0]!.getAttribute("aria-label")).toBe(DEFAULT_LABELS.sidebar.toggleGroup("Actions, stable"));
+    expect(found[0]!.getAttribute("title")).toBe("Actions, stable");
+    expect(found[2]!.getAttribute("aria-label")).toBe(DEFAULT_LABELS.sidebar.toggleGroup("Feedback"));
+  });
+
+  it("recolher um grupo não recolhe o de mesmo nome com outra etiqueta", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    await click(heads(container)[0]!);
+    const list = container.querySelector(".ds-sidebar__list")!;
+    expect(heads(container).map((head) => head.getAttribute("aria-expanded"))).toEqual(["false", "true", "true"]);
+    expect(list.querySelectorAll(".ds-item")).toHaveLength(2);
+    expect([...list.querySelectorAll(".ds-item")].map((item) => item.textContent)).toEqual(["Menu", "Notice"]);
+  });
+
+  it("a busca acha pelo texto da etiqueta", async () => {
+    const container = await mount("/?component=actions.button", tagged());
+    const input = container.querySelector<HTMLInputElement>(".ds-sidebar input")!;
+    await act(async () => setInputValue(input, "REVIEW"));
+    expect([...container.querySelectorAll(".ds-sidebar__list .ds-item")].map((item) => item.textContent)).toEqual([
+      "Menu",
+    ]);
+    expect(heads(container).map(tagsOf)).toEqual([["in review"]]);
+  });
+
+  it("Informações do componente mostram o grupo com as etiquetas", async () => {
+    const container = await mount("/?component=actions.menu&tab=info", tagged());
+    const group = [...container.querySelectorAll(".ds-panel .ds-def")].find(
+      (item) => item.querySelector("dt")?.textContent === DEFAULT_LABELS.info.group,
+    )!;
+    expect(group.querySelector("dd")!.textContent).toBe("Actionsin review");
+    expect([...group.querySelectorAll(".ds-tag")].map((item) => item.textContent)).toEqual(["in review"]);
+  });
+
+  it("sem `groupTags`, o cabeçalho e as Informações ficam como eram", async () => {
+    const container = await mount("/?component=feedback.notice&tab=info", tagged());
+    expect(tagsOf(heads(container)[2]!)).toEqual([]);
+    const group = [...container.querySelectorAll(".ds-panel .ds-def")].find(
+      (item) => item.querySelector("dt")?.textContent === DEFAULT_LABELS.info.group,
+    )!;
+    expect(group.querySelector("dd")!.textContent).toBe("Feedback");
+    expect(group.querySelector(".ds-tag")).toBeNull();
+  });
+});
+
 describe("controles de componente", () => {
   const cardTitles = (container: HTMLElement) =>
     [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map((item) => item.textContent);
@@ -1435,7 +2075,7 @@ describe("controles de componente", () => {
     expect(cardTitles(container)).toEqual(["Button"]);
     // No cartão do componente o rótulo de cada select é visível: a fixture e uma
     // linha por propriedade. Nenhum fica só para o leitor de tela.
-    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field--labeled > .ds-field__label")].map(
+    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field > .ds-field__label")].map(
       (item) => item.textContent,
     );
     expect(fields).toEqual([DEFAULT_LABELS.panel.componentVariations, "Variant", "Size", "State"]);
@@ -1460,20 +2100,41 @@ describe("controles de componente", () => {
     );
   });
 
-  it("o rótulo visível é só do cartão do componente: tela e cartão Contexto continuam sem", async () => {
-    const themed = catalogDefinition({ theme: { modes: ["light", "dark"] } });
+  it("o rótulo é visível em todo select do painel: no componente, no Contexto e nos grupos da tela", async () => {
+    const themed = catalogDefinition({ theme: { modes: ["light", "dark"], locales: ["pt-BR", "en-US"] } });
     const container = await mount("/?component=actions.button", themed);
     const [context, card] = [...container.querySelectorAll(".ds-panel .ds-vcard")];
-    expect(context!.querySelectorAll(".ds-field__label")).toHaveLength(0);
-    expect(context!.querySelector(".ds-visually-hidden")!.textContent).toBe(DEFAULT_LABELS.panel.theme);
+    // Com um componente aberto, nenhum select do painel fica sem rótulo à vista.
+    expect([...context!.querySelectorAll(".ds-field__label")].map((item) => item.textContent)).toEqual([
+      DEFAULT_LABELS.panel.theme,
+      DEFAULT_LABELS.panel.locale,
+    ]);
     expect(card!.querySelectorAll(".ds-field__label")).toHaveLength(4);
+    expect(container.querySelectorAll(".ds-panel .ds-vcard .ds-visually-hidden")).toHaveLength(0);
 
-    // Numa tela, os controles dos grupos seguem a decisão de select sem rótulo.
+    // Numa tela também: o Contexto e os grupos.
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
     await click(container.querySelector<HTMLButtonElement>(".ds-sidebar .ds-item")!);
     expect(window.location.search).not.toContain("component=");
-    expect(container.querySelectorAll(".ds-panel .ds-vcard__field").length).toBeGreaterThan(0);
-    expect(container.querySelectorAll(".ds-panel .ds-vcard__field--labeled")).toHaveLength(0);
+    const fields = [...container.querySelectorAll(".ds-panel .ds-vcard__field")];
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      expect(field.querySelector(":scope > .ds-field__label")?.textContent, field.textContent ?? "").toBeTruthy();
+    }
+    expect(container.querySelectorAll(".ds-panel .ds-visually-hidden")).toHaveLength(0);
+  });
+
+  it("todo select do painel traz o chevron do chrome por cima, no lugar da seta do navegador", async () => {
+    const container = await mount("/?component=actions.button", catalogDefinition());
+    const selects = [...container.querySelectorAll<HTMLSelectElement>(".ds-panel select.ds-select")];
+    expect(selects.length).toBeGreaterThan(0);
+    for (const item of selects) {
+      const wrap = item.parentElement!;
+      expect(wrap.className).toBe("ds-select-wrap");
+      expect(wrap.querySelector("svg.ds-icon")!.getAttribute("aria-hidden")).toBe("true");
+      // O rótulo continua sendo o nome acessível: o select segue dentro do label.
+      expect(item.closest("label.ds-vcard__field")).not.toBeNull();
+    }
   });
 
   it("mudar um controle vai para a URL e para o quadro por mensagem, sem recarregar", async () => {
@@ -1630,7 +2291,7 @@ describe("controles de componente", () => {
     expect(visible()).toEqual([`Variant${DEFAULT_LABELS.panel.matrixAny}PrimarySecondaryDanger`]);
     await act(async () => setInputValue(input, "size"));
     expect(visible()).toEqual([`Size${DEFAULT_LABELS.panel.matrixAny}SmallMediumLarge`]);
-    // O botão do topo também é uma linha do filtro.
+    // A ação da seção também é uma linha do filtro.
     await act(async () => setInputValue(input, DEFAULT_LABELS.panel.matrix));
     expect(visible()).toEqual([DEFAULT_LABELS.panel.matrix]);
   });
@@ -1760,7 +2421,7 @@ describe("tema e idioma com um componente aberto", () => {
       themed({ modes: ["light", "dark"], locales: ["pt-BR", "en-US"] }),
     );
     const context = container.querySelector(".ds-panel .ds-vcard")!;
-    expect([...context.querySelectorAll(".ds-visually-hidden")].map((item) => item.textContent)).toEqual([
+    expect([...context.querySelectorAll(".ds-field__label")].map((item) => item.textContent)).toEqual([
       DEFAULT_LABELS.panel.persona,
       DEFAULT_LABELS.panel.network,
       DEFAULT_LABELS.panel.theme,
@@ -1786,14 +2447,21 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
     };
   };
 
-  it("o botão é o primeiro item do painel, acima do contexto, das fixtures e de todos os controles", async () => {
+  it("o botão é a ação da seção do componente, no cabeçalho dela, e não um item solto do painel", async () => {
     const container = await mount(
       "/?component=actions.button",
       catalogDefinition({ theme: { modes: ["light", "dark"] } }),
     );
+    // Age só sobre os controles do componente: fica na seção deles, ao lado do
+    // título, e não na do Contexto.
+    const head = full(container).closest(".ds-vcard__head")!;
+    expect(head.querySelector("[data-ds-filter-title]")!.textContent).toBe("Button");
+    expect(full(container).classList.contains("ds-vcard__action")).toBe(true);
+    // Com ícone, como as abas; o texto do botão continua sendo só o rótulo.
+    expect(full(container).querySelector("svg.ds-icon")).not.toBeNull();
+    expect(full(container).textContent).toBe(DEFAULT_LABELS.panel.matrix);
     const body = container.querySelector(".ds-panel .ds-panel__body .ds-vcards")!;
-    expect(body.firstElementChild!.contains(full(container))).toBe(true);
-    expect(full(container).closest(".ds-vcard")).toBeNull();
+    expect([...body.children].every((child) => child.classList.contains("ds-vcard"))).toBe(true);
     expect(cardTitles(container)).toEqual([DEFAULT_LABELS.panel.context, "Button"]);
     // Não é alternador: sem `aria-pressed`. Habilitado porque há controle com valor fixado.
     expect(full(container).hasAttribute("aria-pressed")).toBe(false);
@@ -1981,5 +2649,204 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
       );
       expect(container.textContent).toBe(JSON.stringify({ controls: {}, freeControls: [] }));
     });
+  });
+});
+
+describe("grupos de controles num componente do catálogo", () => {
+  const ALL = "*";
+  const any = DEFAULT_LABELS.panel.matrixAny;
+  const full = (container: HTMLElement) => button(container, DEFAULT_LABELS.panel.matrix);
+  const hasFull = (container: HTMLElement) =>
+    [...container.querySelectorAll(".ds-panel button")].some(
+      (item) => item.textContent === DEFAULT_LABELS.panel.matrix,
+    );
+  const cards = (container: HTMLElement) =>
+    [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard")].map((card) => ({
+      title: card.querySelector("[data-ds-filter-title]")!.textContent,
+      fields: [...card.querySelectorAll(".ds-field__label")].map((item) => item.textContent),
+    }));
+  const surface = {
+    id: "surface",
+    label: "Surface",
+    options: [
+      { value: "plain", label: "Plain" },
+      { value: "raised", label: "Raised" },
+    ],
+  };
+  /**
+   * O botão do catálogo de teste com os mesmos controles em blocos: variante e
+   * estado num grupo, tamanho solto, e um grupo de como ver, fora da matriz.
+   */
+  const grouped = (view: object = {}) => {
+    const definition = catalogDefinition();
+    const [base, ...rest] = definition.components!;
+    const [variant, size, state] = base!.controls as Control[];
+    return {
+      ...definition,
+      components: [
+        {
+          ...base!,
+          controls: [
+            { id: "look", title: "Look", note: "Change together.", controls: [variant!, state!] },
+            size!,
+            { id: "view", title: "View", matrix: false, controls: [surface], ...view },
+          ],
+        },
+        ...rest,
+      ],
+    };
+  };
+
+  it("uma seção por grupo, na ordem declarada; o controle fora de grupo fica na seção do componente", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    expect(cards(container)).toEqual([
+      { title: "Button", fields: [DEFAULT_LABELS.panel.componentVariations, "Size"] },
+      { title: "Look", fields: ["Variant", "State"] },
+      { title: "View", fields: ["Surface"] },
+    ]);
+    // A nota do grupo é a dica do título, como nos grupos de uma tela.
+    const titles = [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard [data-ds-filter-title]")];
+    expect(titles[1]!.title).toBe("Look — Change together.");
+    expect(titles[2]!.title).toBe("View");
+  });
+
+  it("o botão continua no cabeçalho da seção do componente, acima de todas as propriedades", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    const head = full(container).closest(".ds-vcard__head")!;
+    expect(head.querySelector("[data-ds-filter-title]")!.textContent).toBe("Button");
+    expect(container.querySelectorAll(".ds-panel .ds-vcard__action")).toHaveLength(1);
+    expect(head.closest(".ds-vcard")).toBe(container.querySelector(".ds-panel .ds-vcard"));
+  });
+
+  it("com tudo em grupos e sem fixture, a seção do componente é só o cabeçalho com o botão", async () => {
+    const definition = grouped();
+    const [base, ...rest] = definition.components!;
+    const onlyGroups = {
+      ...definition,
+      components: [
+        { ...base!, fixtures: undefined, controls: base!.controls!.filter((item) => "controls" in item) },
+        ...rest,
+      ],
+    };
+    const container = await mount("/?component=actions.button", onlyGroups);
+    expect(cards(container)).toEqual([
+      { title: "Button", fields: [] },
+      { title: "Look", fields: ["Variant", "State"] },
+      { title: "View", fields: ["Surface"] },
+    ]);
+    expect(container.querySelector(".ds-panel .ds-vcard")!.querySelector(".ds-vcard__body")).toBeNull();
+    expect(full(container).disabled).toBe(false);
+  });
+
+  it("\"Ver matriz completa\" solta os controles da matriz e deixa o grupo de fora no valor em que está", async () => {
+    const container = await mount("/?component=actions.button&c.surface=raised", grouped());
+    expect(select(container, "Surface").value).toBe("raised");
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=raised",
+    );
+    for (const name of ["Variant", "State", "Size"]) expect(select(container, name).value).toBe(ALL);
+    expect(select(container, "Surface").value).toBe("raised");
+    // Desabilitado: todos os OUTROS já estão em "todos". O grupo de fora não conta.
+    expect(full(container).disabled).toBe(true);
+  });
+
+  it("mexer no controle de fora não reabilita o botão; filtrar uma propriedade, sim", async () => {
+    const container = await mount("/?component=actions.button&c.variant=*&c.state=*&c.size=*", grouped());
+    expect(full(container).disabled).toBe(true);
+    await choose(select(container, "Surface"), "raised");
+    expect(full(container).disabled).toBe(true);
+    await choose(select(container, "State"), "disabled");
+    expect(full(container).disabled).toBe(false);
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=raised",
+    );
+  });
+
+  it("o select do controle de fora ainda oferece \"todos os valores\", para quem escolher à mão", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    expect(select(container, "Surface").options[0]!.textContent).toBe(any);
+    await choose(select(container, "Surface"), ALL);
+    expect(window.location.search).toBe("?component=actions.button&fixture=default&c.surface=*");
+    // O botão não desfaz a escolha: ele não mexe no grupo de fora.
+    await click(full(container));
+    expect(select(container, "Surface").value).toBe(ALL);
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=*",
+    );
+  });
+
+  it("`matrix: true` é o padrão: o grupo entra na matriz como os controles soltos", async () => {
+    const container = await mount("/?component=actions.button", grouped({ matrix: true }));
+    await click(full(container));
+    expect(window.location.search).toBe(
+      "?component=actions.button&fixture=default&c.variant=*&c.state=*&c.size=*&c.surface=*",
+    );
+    expect(full(container).disabled).toBe(true);
+  });
+
+  it("componente só com controles fora da matriz não tem o botão", async () => {
+    const definition = grouped();
+    const [base, ...rest] = definition.components!;
+    const container = await mount("/?component=actions.button", {
+      ...definition,
+      components: [
+        { ...base!, controls: [{ id: "view", title: "View", matrix: false, controls: [surface] }] },
+        ...rest,
+      ],
+    });
+    expect(cards(container).map((card) => card.title)).toEqual(["Button", "View"]);
+    expect(hasFull(container)).toBe(false);
+  });
+
+  it("grupo sem controle não é desenhado", async () => {
+    const container = await mount("/?component=actions.button", grouped({ controls: [] }));
+    expect(cards(container).map((card) => card.title)).toEqual(["Button", "Look"]);
+  });
+
+  it("o filtro do painel acha o grupo pelo título e mostra os selects dele", async () => {
+    const container = await mount("/?component=actions.button", grouped());
+    const input = container.querySelector<HTMLInputElement>(".ds-panel .ds-search input")!;
+    await act(async () => setInputValue(input, "look"));
+    const visible = [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard")]
+      .filter((card) => !card.hidden)
+      .map((card) => card.querySelector("[data-ds-filter-title]")!.textContent);
+    expect(visible).toEqual(["Look"]);
+    expect(select(container, "Variant").closest<HTMLElement>("[data-ds-filter]")!.hidden).toBe(false);
+  });
+
+  it("Informações lista todos os controles, de grupo ou não, na ordem declarada", async () => {
+    const container = await mount("/?component=actions.button&c.surface=*&tab=info", grouped());
+    const terms = [...container.querySelectorAll(".ds-panel .ds-section")]
+      .find((section) => section.querySelector(".ds-section__title")!.textContent === DEFAULT_LABELS.info.controls)!
+      .querySelectorAll("dt");
+    expect([...terms].map((item) => item.textContent)).toEqual(["Variant", "State", "Size", "Surface"]);
+    expect(container.querySelector(".ds-panel")!.textContent).toContain(`Surface${any} c.surface=*`);
+  });
+
+  it("dentro do quadro, o preview recebe o mapa e a lista planos, sem saber de grupo", async () => {
+    const container = await mount(
+      `/?component=actions.button&c.variant=danger&c.size=*&c.surface=*&${FRAME_PARAM}=1`,
+      grouped(),
+    );
+    expect(JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!)).toEqual({
+      variant: "danger",
+      state: "enabled",
+      size: "md",
+      surface: "plain",
+    });
+    expect(JSON.parse(container.querySelector("[data-testid='preview-free']")!.textContent!)).toEqual([
+      "size",
+      "surface",
+    ]);
+  });
+
+  it("um `c.*` com o id de um grupo é controle desconhecido no diagnóstico", async () => {
+    const container = await mount("/?component=actions.button&c.look=x", grouped());
+    await click(container.querySelector<HTMLButtonElement>(".ds-diagnostics__trigger")!);
+    expect(container.querySelector(".ds-diagnostics__popover")!.textContent).toContain(
+      DEFAULT_LABELS.diagnostics.unknownComponentControl("look", "x"),
+    );
   });
 });

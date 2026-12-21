@@ -838,10 +838,10 @@ describe("o documento de um quadro, dentro de um canvas", () => {
   });
 });
 
-describe("canvas de fluxos", () => {
-  const withFlows = (): ProductDefinition => ({
+describe("canvas de caminhos", () => {
+  const withWalkthroughs = (): ProductDefinition => ({
     ...product(),
-    flows: [
+    walkthroughs: [
       {
         id: "loop",
         title: "Queue and back",
@@ -854,14 +854,14 @@ describe("canvas de fluxos", () => {
     ],
   });
 
-  it("uma linha por fluxo, um quadro por passo, com setas e o que leva de um ao outro", async () => {
-    const container = await mount("/?canvas=flows", withFlows());
-    expect(board(container).getAttribute("aria-label")).toBe(DEFAULT_LABELS.flows.region);
+  it("uma linha por caminho, um quadro por passo, com setas e o que leva de um ao outro", async () => {
+    const container = await mount("/?canvas=walkthroughs", withWalkthroughs());
+    expect(board(container).getAttribute("aria-label")).toBe(DEFAULT_LABELS.walkthroughs.region);
     const ids = [...container.querySelectorAll<HTMLElement>(".ds-board__item")].map((element) => element.dataset.dsBoardItem);
     expect(ids).toEqual(["loop:0", "loop:1", "loop:2"]);
-    expect(item(container, "loop:1").getAttribute("aria-label")).toBe(DEFAULT_LABELS.flows.stepName(2, "Request detail"));
+    expect(item(container, "loop:1").getAttribute("aria-label")).toBe(DEFAULT_LABELS.walkthroughs.stepName(2, "Request detail"));
     expect(frameOf(container, "loop:1").getAttribute("src")).toBe(
-      // Os parâmetros do chrome — canvas, fluxo, passo — não vão para o quadro.
+      // Os parâmetros do chrome — canvas, caminho, passo — não vão para o quadro.
       `/requests/REQ-7?${FRAME_PARAM}=1`,
     );
     expect(item(container, "loop:2").style.top).toBe(item(container, "loop:0").style.top);
@@ -873,21 +873,21 @@ describe("canvas de fluxos", () => {
   });
 
   it("clicar no passo 3 abre ele, não o 1, mesmo sendo a mesma tela", async () => {
-    const container = await mount("/?canvas=flows", withFlows());
+    const container = await mount("/?canvas=walkthroughs", withWalkthroughs());
     await press(item(container, "loop:2"));
     expect(selected(container)).toEqual(["loop:2"]);
     expect(window.location.pathname).toBe("/requests");
-    expect(query().get("flowStep")).toBe("3");
-    // A seta que chega ao fluxo aberto fica em destaque.
+    expect(query().get("walkthroughStep")).toBe("3");
+    // A seta que chega ao caminho aberto fica em destaque.
     expect(container.querySelectorAll('.ds-board__arrows [data-active="true"]')).toHaveLength(2);
   });
 
   it("o quadro em uso que leva à tela do passo seguinte passa a ser ele", async () => {
-    const container = await mount("/requests/REQ-7?canvas=flows&flowId=loop&flowStep=2", withFlows());
+    const container = await mount("/requests/REQ-7?canvas=walkthroughs&walkthroughId=loop&walkthroughStep=2", withWalkthroughs());
     expect(selected(container)).toEqual(["loop:1"]);
     await fromFrame(frameOf(container, "loop:1"), { type: "navigate", url: `/requests?${FRAME_PARAM}=1`, replace: false });
     expect(window.location.pathname).toBe("/requests");
-    expect(query().get("flowStep")).toBe("3");
+    expect(query().get("walkthroughStep")).toBe("3");
     expect(selected(container)).toEqual(["loop:2"]);
   });
 });

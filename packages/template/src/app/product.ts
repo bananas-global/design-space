@@ -59,11 +59,11 @@ export const productDefinition: ProductDefinition = {
     },
   ],
 
-  // Fluxos desenhados: o caminho de alguém pelas telas, na ordem, com o que
-  // leva de uma à outra. Aparecem na aba Fluxos e no canvas de fluxos, com
-  // setas. Um fluxo novo nasce na própria aba — gravando a navegação ou
+  // Caminhos: as telas por onde alguém passa, na ordem, com o que
+  // leva de uma à outra. Aparecem na aba Caminhos e no canvas de caminhos, com
+  // setas. Um caminho novo nasce na própria aba — gravando a navegação ou
   // montando à mão — e "Copiar código" escreve a declaração para colar aqui.
-  flows: [
+  walkthroughs: [
     {
       id: "aprovar-uma-solicitacao",
       title: "Aprovar uma solicitação",

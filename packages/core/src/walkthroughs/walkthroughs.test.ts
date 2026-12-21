@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { flowArrow } from "../board/arrows.js";
+import { walkthroughArrow } from "../board/arrows.js";
 import { createRegistry } from "../registry/index.js";
-import type { FlowDefinition, ProductDefinition } from "../types/index.js";
+import type { WalkthroughDefinition, ProductDefinition } from "../types/index.js";
 import {
-  flowItemId,
-  flowSlug,
-  flowToCode,
+  walkthroughItemId,
+  walkthroughSlug,
+  walkthroughToCode,
   newDraftId,
   nextStepOf,
   openStepOf,
-  parseFlowDrafts,
-  parseFlowItemId,
+  parseWalkthroughDrafts,
+  parseWalkthroughItemId,
   sameStep,
-  serializeFlowDrafts,
+  serializeWalkthroughDrafts,
   stepFromLocation,
   stepMatches,
 } from "./index.js";
@@ -83,7 +83,7 @@ describe("o passo que o endereço aberto representa", () => {
 });
 
 describe("qual passo está aberto", () => {
-  const flow: FlowDefinition = {
+  const walkthrough: WalkthroughDefinition = {
     id: "decide",
     title: "Decide",
     steps: [
@@ -94,20 +94,20 @@ describe("qual passo está aberto", () => {
   };
 
   it("casa tela, parâmetro fixado e cenário fixado", () => {
-    expect(stepMatches(registry, flow.steps[1]!, at("/requests/REQ-9"))).toBe(true);
-    expect(stepMatches(registry, flow.steps[1]!, at("/requests/REQ-1"))).toBe(false);
-    expect(stepMatches(registry, flow.steps[2]!, at("/requests/REQ-7", "detail.blocked"))).toBe(true);
-    expect(stepMatches(registry, flow.steps[2]!, at("/requests/REQ-7"))).toBe(false);
+    expect(stepMatches(registry, walkthrough.steps[1]!, at("/requests/REQ-9"))).toBe(true);
+    expect(stepMatches(registry, walkthrough.steps[1]!, at("/requests/REQ-1"))).toBe(false);
+    expect(stepMatches(registry, walkthrough.steps[2]!, at("/requests/REQ-7", "detail.blocked"))).toBe(true);
+    expect(stepMatches(registry, walkthrough.steps[2]!, at("/requests/REQ-7"))).toBe(false);
   });
 
   it("o primeiro passo que casa", () => {
-    expect(openStepOf(registry, flow, at("/requests"))).toBe(0);
-    expect(openStepOf(registry, flow, at("/requests/REQ-7", "detail.blocked"))).toBe(2);
-    expect(openStepOf(registry, flow, at("/billing"))).toBeUndefined();
+    expect(openStepOf(registry, walkthrough, at("/requests"))).toBe(0);
+    expect(openStepOf(registry, walkthrough, at("/requests/REQ-7", "detail.blocked"))).toBe(2);
+    expect(openStepOf(registry, walkthrough, at("/billing"))).toBeUndefined();
   });
 
   it("a mesma tela duas vezes: o passo da URL desempata, se ainda casa", () => {
-    const loop: FlowDefinition = {
+    const loop: WalkthroughDefinition = {
       id: "loop",
       title: "Ida e volta",
       steps: [{ route: "/requests" }, { route: "/requests/:id" }, { route: "/requests" }],
@@ -124,31 +124,31 @@ describe("qual passo está aberto", () => {
 
   it("andando pela UI, a tela basta: o cenário do passo não precisa vir junto", () => {
     // O passo 3 fixa o cenário da tela; quem chega navegando chega sem ele.
-    expect(nextStepOf(registry, flow, 1, at("/requests/REQ-7"))).toBe(2);
-    expect(openStepOf(registry, flow, at("/requests/REQ-7"), 2)).toBe(2);
+    expect(nextStepOf(registry, walkthrough, 1, at("/requests/REQ-7"))).toBe(2);
+    expect(openStepOf(registry, walkthrough, at("/requests/REQ-7"), 2)).toBe(2);
     // Sem o passo na URL, só o casamento inteiro vale: o 2 fixa outro id e o 3, o cenário.
-    expect(openStepOf(registry, flow, at("/requests/REQ-7"))).toBeUndefined();
+    expect(openStepOf(registry, walkthrough, at("/requests/REQ-7"))).toBeUndefined();
   });
 
   it("id do quadro de um passo, ida e volta", () => {
-    expect(parseFlowItemId(flowItemId("draft-2", 3))).toEqual({ flow: "draft-2", index: 3 });
-    expect(parseFlowItemId(flowItemId("a:b", 0))).toEqual({ flow: "a:b", index: 0 });
-    expect(parseFlowItemId("nope")).toBeUndefined();
+    expect(parseWalkthroughItemId(walkthroughItemId("draft-2", 3))).toEqual({ walkthrough: "draft-2", index: 3 });
+    expect(parseWalkthroughItemId(walkthroughItemId("a:b", 0))).toEqual({ walkthrough: "a:b", index: 0 });
+    expect(parseWalkthroughItemId("nope")).toBeUndefined();
   });
 });
 
 describe("rascunhos no navegador", () => {
-  it("ida e volta, descartando o que não tem forma de fluxo", () => {
-    const drafts: FlowDefinition[] = [
+  it("ida e volta, descartando o que não tem forma de caminho", () => {
+    const drafts: WalkthroughDefinition[] = [
       { id: "draft-1", title: "Um", steps: [{ route: "/requests", via: "Entrar" }, { route: "/billing" }] },
     ];
-    expect(parseFlowDrafts(serializeFlowDrafts(drafts))).toEqual(drafts);
-    expect(parseFlowDrafts("{")).toEqual([]);
-    expect(parseFlowDrafts(JSON.stringify({ id: "draft-1" }))).toEqual([]);
-    // Só rascunho: um fluxo declarado não mora no navegador.
-    expect(parseFlowDrafts(JSON.stringify([{ id: "decide", title: "x", steps: [] }]))).toEqual([]);
+    expect(parseWalkthroughDrafts(serializeWalkthroughDrafts(drafts))).toEqual(drafts);
+    expect(parseWalkthroughDrafts("{")).toEqual([]);
+    expect(parseWalkthroughDrafts(JSON.stringify({ id: "draft-1" }))).toEqual([]);
+    // Só rascunho: um caminho declarado não mora no navegador.
+    expect(parseWalkthroughDrafts(JSON.stringify([{ id: "decide", title: "x", steps: [] }]))).toEqual([]);
     expect(
-      parseFlowDrafts(JSON.stringify([{ id: "draft-3", title: "x", steps: [{ route: 4 }, { route: "/billing", params: [1] }] }])),
+      parseWalkthroughDrafts(JSON.stringify([{ id: "draft-3", title: "x", steps: [{ route: 4 }, { route: "/billing", params: [1] }] }])),
     ).toEqual([{ id: "draft-3", title: "x", steps: [{ route: "/billing" }] }]);
   });
 
@@ -160,7 +160,7 @@ describe("rascunhos no navegador", () => {
 
 describe("para o código", () => {
   it("a declaração para colar no produto, com o id tirado do título", () => {
-    const code = flowToCode({
+    const code = walkthroughToCode({
       id: "draft-4",
       title: "Aprovar uma solicitação",
       steps: [
@@ -183,8 +183,8 @@ describe("para o código", () => {
   });
 
   it("o id sai do título mesmo sem letra nenhuma", () => {
-    expect(flowSlug("  Revisão — 2ª etapa! ")).toBe("revisao-2-etapa");
-    expect(flowSlug("!!!")).toBe("fluxo");
+    expect(walkthroughSlug("  Revisão — 2ª etapa! ")).toBe("revisao-2-etapa");
+    expect(walkthroughSlug("!!!")).toBe("caminho");
   });
 });
 
@@ -192,7 +192,7 @@ describe("a seta entre dois quadros", () => {
   const box = (x: number, y: number) => ({ x, y, width: 100, height: 60 });
 
   it("lado a lado: do lado direito de um ao esquerdo do outro, reta", () => {
-    const arrow = flowArrow(box(0, 0), box(200, 0));
+    const arrow = walkthroughArrow(box(0, 0), box(200, 0));
     expect(arrow.d).toBe("M 100 30 C 150 30, 150 30, 200 30");
     expect(arrow.end).toEqual({ x: 200, y: 30 });
     expect(arrow.angle).toBe(0);
@@ -200,44 +200,44 @@ describe("a seta entre dois quadros", () => {
   });
 
   it("para trás: sai pela esquerda e aponta para a esquerda", () => {
-    const arrow = flowArrow(box(400, 0), box(0, 0));
+    const arrow = walkthroughArrow(box(400, 0), box(0, 0));
     expect(arrow.d.startsWith("M 400 30")).toBe(true);
     expect(arrow.end).toEqual({ x: 100, y: 30 });
     expect(arrow.angle).toBe(180);
   });
 
   it("um embaixo do outro: de baixo para cima", () => {
-    const arrow = flowArrow(box(0, 0), box(0, 300));
+    const arrow = walkthroughArrow(box(0, 0), box(0, 300));
     expect(arrow.end).toEqual({ x: 50, y: 300 });
     expect(arrow.angle).toBe(90);
   });
 
   it("quadros encostados: a curva ainda sai reta de cada lado", () => {
-    const arrow = flowArrow(box(0, 0), box(100, 0));
+    const arrow = walkthroughArrow(box(0, 0), box(100, 0));
     expect(arrow.d).toBe("M 100 30 C 140 30, 60 30, 100 30");
   });
 });
 
-describe("validação dos fluxos declarados", () => {
-  const issues = (flows: unknown) =>
-    createRegistry({ ...product, flows } as ProductDefinition).issues.filter((issue) => issue.where.startsWith("flow:") || issue.message.includes("`flows`"));
+describe("validação dos caminhos declarados", () => {
+  const issues = (walkthroughs: unknown) =>
+    createRegistry({ ...product, walkthroughs } as ProductDefinition).issues.filter((issue) => issue.where.startsWith("walkthrough:") || issue.message.includes("`walkthroughs`"));
 
-  it("fluxo bem declarado não tem aviso", () => {
+  it("caminho bem declarado não tem aviso", () => {
     expect(issues([{ id: "decide", title: "Decide", steps: [{ route: "/requests" }, { route: "/requests/:id", scenario: "detail.blocked" }] }])).toEqual([]);
   });
 
-  it("rota que não existe, cenário de outra tela, id repetido e fluxo vazio", () => {
+  it("rota que não existe, cenário de outra tela, id repetido e caminho vazio", () => {
     const found = issues([
       { id: "a", title: "A", steps: [{ route: "/nowhere" }, { route: "/billing", scenario: "queue.full" }, { route: "/billing", scenario: "missing" }] },
       { id: "a", title: "", steps: [] },
     ]);
     expect(found.map((issue) => `${issue.level} ${issue.where}`)).toEqual([
-      "error flow:a/step:1",
-      "error flow:a/step:2",
-      "error flow:a/step:3",
-      "error flow:a",
-      "error flow:a",
-      "warning flow:a",
+      "error walkthrough:a/step:1",
+      "error walkthrough:a/step:2",
+      "error walkthrough:a/step:3",
+      "error walkthrough:a",
+      "error walkthrough:a",
+      "warning walkthrough:a",
     ]);
   });
 });

@@ -229,7 +229,7 @@ describe("chrome", () => {
     expect(container.querySelector(".ds-panel")?.textContent).toContain(DEFAULT_LABELS.panel.noMatch("zzzz-nada"));
   });
 
-  it("mostra Telas, Componentes e Fluxos, sem contagem fora da busca, e destaca o item ativo", async () => {
+  it("mostra Telas, Componentes e Caminhos, sem contagem fora da busca, e destaca o item ativo", async () => {
     const container = await mount("/requests?scenario=queue");
     const tabs = [...container.querySelectorAll(".ds-sidebar [role='tab']")].map(
       (tab) => tab.getAttribute("aria-label") ?? tab.textContent?.replace(/\s+/g, " ").trim(),
@@ -237,11 +237,11 @@ describe("chrome", () => {
     expect(tabs).toEqual([
       DEFAULT_LABELS.sidebar.screensTab,
       DEFAULT_LABELS.sidebar.componentsTab,
-      // A aba Fluxos leva a etiqueta "beta", visível ao lado do rótulo e no nome.
-      DEFAULT_LABELS.sidebar.tabTagged(DEFAULT_LABELS.sidebar.flowsTab, DEFAULT_LABELS.flows.beta),
+      // A aba Caminhos leva a etiqueta "beta", visível ao lado do rótulo e no nome.
+      DEFAULT_LABELS.sidebar.tabTagged(DEFAULT_LABELS.sidebar.walkthroughsTab, DEFAULT_LABELS.walkthroughs.beta),
     ]);
     const tag = container.querySelector(".ds-sidebar .ds-tab__tag");
-    expect(tag?.textContent).toBe(DEFAULT_LABELS.flows.beta);
+    expect(tag?.textContent).toBe(DEFAULT_LABELS.walkthroughs.beta);
     const active = container.querySelector(".ds-sidebar [aria-current='true']");
     expect(active?.textContent).toContain("Request queue");
   });
@@ -249,7 +249,7 @@ describe("chrome", () => {
   it("toda aba tem ícone; o rótulo só é visível na aberta, e a outra o leva no nome e na dica", async () => {
     const container = await mount("/requests?scenario=queue");
     const tabs = [...container.querySelectorAll<HTMLButtonElement>(".ds-tab")];
-    // Navegação (Telas, Componentes, Fluxos) e painel (Variações, Informações).
+    // Navegação (Telas, Componentes, Caminhos) e painel (Variações, Informações).
     expect(tabs).toHaveLength(5);
     for (const tab of tabs) {
       expect(tab.querySelector("svg.ds-icon"), tab.textContent ?? "").not.toBeNull();
@@ -668,7 +668,7 @@ describe("chrome", () => {
     const shown = (container: HTMLElement) => container.querySelector(".ds-tip");
 
     it("nenhum botão de ícone usa a dica do navegador: o texto vai em `data-ds-tip`, igual ao nome", async () => {
-      const container = await mount("/orders", flowDefinition());
+      const container = await mount("/orders", walkthroughDefinition());
       const iconOnly = [...container.querySelectorAll(".ds-btn--icon, .ds-tab:not([aria-selected='true'])")];
       expect(iconOnly.length).toBeGreaterThan(12);
       for (const item of iconOnly) {
@@ -1266,7 +1266,7 @@ function OrderDetailScreen({ params, context }: ScreenProps) {
   );
 }
 
-function flowDefinition(): ProductDefinition {
+function walkthroughDefinition(): ProductDefinition {
   return product({
     routes: [
       { path: "/help", screen: RequestScreen, name: "Help" },
@@ -1335,7 +1335,7 @@ function flowDefinition(): ProductDefinition {
 
 describe("fluxos e controles", () => {
   it("a aba Telas agrupa por fluxo, com as telas soltas no topo", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     const list = container.querySelector(".ds-sidebar__list")!;
     const sections = [...list.querySelectorAll(".ds-group-section")];
     expect(sections).toHaveLength(2);
@@ -1360,7 +1360,7 @@ describe("fluxos e controles", () => {
   });
 
   it("o painel mostra o cartão de contexto no topo, um cartão por grupo e os atalhos no fim", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     const heads = [...container.querySelectorAll(".ds-panel .ds-vcard__head [data-ds-filter-title]")].map(
       (item) => item.textContent,
     );
@@ -1386,7 +1386,7 @@ describe("fluxos e controles", () => {
   });
 
   it("o cartão de grupo com componente tem o botão que o abre, e a nota fica só na dica", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     const cards = [...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard")];
     const table = cards.find((card) => card.querySelector("[data-ds-filter-title]")?.textContent === "Order table")!;
     const overlay = cards.find((card) => card.querySelector("[data-ds-filter-title]")?.textContent === "Overlay")!;
@@ -1408,7 +1408,7 @@ describe("fluxos e controles", () => {
   });
 
   it("mudar um controle vai para a URL e para o quadro por mensagem, sem recarregar", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
     const src = frame.getAttribute("src");
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
@@ -1427,7 +1427,7 @@ describe("fluxos e controles", () => {
   });
 
   it("o filtro do painel alcança grupos, controles e opções", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     const input = container.querySelector<HTMLInputElement>(".ds-panel .ds-search input")!;
     await act(async () => setInputValue(input, "oldest"));
     const visible = [...container.querySelectorAll<HTMLElement>(".ds-panel [data-ds-filter]")].filter(
@@ -1444,7 +1444,7 @@ describe("fluxos e controles", () => {
   });
 
   it("o cenário aplica os controles e deixa de aparecer destacado quando a combinação muda", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     await click(button(container, "Cancelling"));
     expect(new URLSearchParams(window.location.search).get("scenario")).toBe("orders.cancel");
     expect(new URLSearchParams(window.location.search).has("c.overlay")).toBe(false);
@@ -1464,7 +1464,7 @@ describe("fluxos e controles", () => {
   });
 
   it("valor inválido na URL cai no padrão e vira aviso no diagnóstico", async () => {
-    const container = await mount("/orders?c.rows=all&c.ghost=1", flowDefinition());
+    const container = await mount("/orders?c.rows=all&c.ghost=1", walkthroughDefinition());
     expect(select(container, "Rows").value).toBe("many");
     const trigger = container.querySelector<HTMLButtonElement>(".ds-diagnostics__trigger")!;
     expect(trigger.getAttribute("data-level")).toBe("warning");
@@ -1475,7 +1475,7 @@ describe("fluxos e controles", () => {
   });
 
   it("Informações mostram fluxo, controles com o valor atual e o esperado da rota", async () => {
-    const container = await mount("/orders?c.rows=one&tab=info", flowDefinition());
+    const container = await mount("/orders?c.rows=one&tab=info", walkthroughDefinition());
     const panel = container.querySelector(".ds-panel")!;
     expect(panel.textContent).toContain(DEFAULT_LABELS.info.flow);
     expect(panel.textContent).toContain("Orders");
@@ -1485,7 +1485,7 @@ describe("fluxos e controles", () => {
   });
 
   it("navegar para outra tela deixa os controles da anterior para trás", async () => {
-    const container = await mount("/orders?c.rows=one", flowDefinition());
+    const container = await mount("/orders?c.rows=one", walkthroughDefinition());
     await click(button(container, "Order detail"));
     expect(window.location.pathname).toBe("/orders/:id");
     expect(window.location.search).not.toContain("c.rows");
@@ -1498,7 +1498,7 @@ describe("controles dentro do quadro", () => {
     const descriptor = Object.getOwnPropertyDescriptor(window, "parent");
     Object.defineProperty(window, "parent", { configurable: true, value: parent });
     try {
-      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, flowDefinition());
+      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, walkthroughDefinition());
       const output = () => JSON.parse(container.querySelector("[data-testid='controls']")!.textContent!);
       expect(output()).toEqual({ rows: "many", sort: "recent", overlay: "cancel" });
 
@@ -1526,7 +1526,7 @@ describe("controles dentro do quadro", () => {
 
 describe("tela sem cenário", () => {
   it("lê os padrões dos controles e respeita o estado de rede do contexto", async () => {
-    const container = await mount(`/orders?network=error&${FRAME_PARAM}=1`, flowDefinition());
+    const container = await mount(`/orders?network=error&${FRAME_PARAM}=1`, walkthroughDefinition());
     expect(JSON.parse(container.querySelector("[data-testid='controls']")!.textContent!)).toEqual({
       rows: "many",
       sort: "recent",
@@ -1536,19 +1536,19 @@ describe("tela sem cenário", () => {
     act(() => root?.unmount());
     document.body.innerHTML = "";
 
-    const empty = await mount(`/orders?network=empty&${FRAME_PARAM}=1`, flowDefinition());
+    const empty = await mount(`/orders?network=empty&${FRAME_PARAM}=1`, walkthroughDefinition());
     expect(empty.querySelector("[data-testid='state']")?.textContent).toBe("null");
     act(() => root?.unmount());
     document.body.innerHTML = "";
 
-    const loading = await mount(`/orders?network=loading&${FRAME_PARAM}=1`, flowDefinition());
+    const loading = await mount(`/orders?network=loading&${FRAME_PARAM}=1`, walkthroughDefinition());
     expect(loading.querySelector("[data-testid='state']")?.textContent).toBe("loading");
   });
 });
 
 /** O fluxo de pedidos com exemplo de parâmetro no detalhe, sem cenário nele. */
 function flowWithParams(): ProductDefinition {
-  const base = flowDefinition();
+  const base = walkthroughDefinition();
   return {
     ...base,
     routes: base.routes.map((route) =>
@@ -1572,7 +1572,7 @@ function withParent<T>(run: (parent: { postMessage: ReturnType<typeof vi.fn> }) 
 describe("0.9.1: controles acumulam dentro do quadro", () => {
   it("várias chamadas de `setControl` no mesmo handler se somam numa URL só", () =>
     withParent(async (parent) => {
-      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, flowDefinition());
+      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, walkthroughDefinition());
       const output = () => JSON.parse(container.querySelector("[data-testid='controls']")!.textContent!);
 
       await click(button(container, "accumulate"));
@@ -1594,7 +1594,7 @@ describe("0.9.1: controles acumulam dentro do quadro", () => {
 
   it("`setControls` muda vários de uma vez, com uma única mensagem ao pai", () =>
     withParent(async (parent) => {
-      const container = await mount(`/orders?${FRAME_PARAM}=1`, flowDefinition());
+      const container = await mount(`/orders?${FRAME_PARAM}=1`, walkthroughDefinition());
       parent.postMessage.mockClear();
       await click(button(container, "batch"));
       const navigations = parent.postMessage.mock.calls.filter(([message]) => message.type === "navigate");
@@ -1613,7 +1613,7 @@ describe("0.9.1: navegação com controles preserva o contexto", () => {
     withParent(async (parent) => {
       const container = await mount(
         `/orders/7?persona=requester&network=slow&viewport=mobile&fixture=queue&${FRAME_PARAM}=1`,
-        flowDefinition(),
+        walkthroughDefinition(),
       );
       await click(button(container, "back"));
       expect(window.location.pathname).toBe("/orders");
@@ -1637,7 +1637,7 @@ describe("0.9.1: navegação com controles preserva o contexto", () => {
     }));
 
   it("o chrome adota a navegação e devolve os próprios parâmetros", async () => {
-    const container = await mount("/orders/7?persona=requester&zoom=75&tab=info", flowDefinition());
+    const container = await mount("/orders/7?persona=requester&zoom=75&tab=info", walkthroughDefinition());
     const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!.contentWindow!;
     await act(async () => {
       window.dispatchEvent(
@@ -1674,7 +1674,7 @@ describe("0.9.1: `route.params`", () => {
   });
 
   it("sem `params`, o caminho continua literal e o diagnóstico avisa", async () => {
-    const container = await mount("/orders", flowDefinition());
+    const container = await mount("/orders", walkthroughDefinition());
     await click(container.querySelector<HTMLButtonElement>(".ds-diagnostics__trigger")!);
     expect(container.querySelector(".ds-diagnostics__popover")?.textContent).toContain("/orders/:id");
   });
@@ -1726,7 +1726,7 @@ describe("0.9.3: a query da tela sobrevive ao painel", () => {
   };
 
   it("trocar persona e rede mantém a query da tela", async () => {
-    const container = await mount("/orders?aba=resumo&page=2", flowDefinition());
+    const container = await mount("/orders?aba=resumo&page=2", walkthroughDefinition());
     await choose(select(container, DEFAULT_LABELS.panel.persona), "requester");
     expect(new URLSearchParams(window.location.search).get("persona")).toBe("requester");
     expect(screenQuery()).toEqual({ aba: "resumo", page: "2" });
@@ -1737,7 +1737,7 @@ describe("0.9.3: a query da tela sobrevive ao painel", () => {
   });
 
   it("mudar um controle mantém a query e o quadro a recebe por mensagem", async () => {
-    const container = await mount("/orders?aba=resumo", flowDefinition());
+    const container = await mount("/orders?aba=resumo", walkthroughDefinition());
     const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
     const post = vi.spyOn(frame.contentWindow!, "postMessage");
 
@@ -1752,7 +1752,7 @@ describe("0.9.3: a query da tela sobrevive ao painel", () => {
   it("zoom, girar e viewport mantêm a query, junto com o recorte de handoff", async () => {
     const container = await mount(
       "/orders?aba=resumo&handoff=1&allowRoute=%2Forders",
-      flowDefinition(),
+      walkthroughDefinition(),
     );
     await click(button(container, DEFAULT_LABELS.viewport.mobile!));
     const params = new URLSearchParams(window.location.search);
@@ -1765,14 +1765,14 @@ describe("0.9.3: a query da tela sobrevive ao painel", () => {
   it("\"Copiar link\" leva a query da tela", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
-    const container = await mount("/orders?aba=resumo", flowDefinition());
+    const container = await mount("/orders?aba=resumo", walkthroughDefinition());
     await choose(select(container, DEFAULT_LABELS.panel.persona), "requester");
     await click(button(container, DEFAULT_LABELS.topbar.copyLink));
     expect(writeText).toHaveBeenCalledWith(expect.stringContaining("/orders?persona=requester&aba=resumo"));
   });
 
   it("trocar de tela pela lateral deixa a query da tela anterior para trás", async () => {
-    const container = await mount("/orders?aba=resumo&persona=requester", flowDefinition());
+    const container = await mount("/orders?aba=resumo&persona=requester", walkthroughDefinition());
     await click(button(container, "Order detail"));
     expect(window.location.pathname).toBe("/orders/:id");
     expect(window.location.search).not.toContain("aba");
@@ -1780,7 +1780,7 @@ describe("0.9.3: a query da tela sobrevive ao painel", () => {
 
   it("dentro do quadro, `setControl` mantém a query da tela no endereço e na mensagem ao pai", () =>
     withParent(async (parent) => {
-      const container = await mount(`/orders?scenario=orders.cancel&aba=resumo&${FRAME_PARAM}=1`, flowDefinition());
+      const container = await mount(`/orders?scenario=orders.cancel&aba=resumo&${FRAME_PARAM}=1`, walkthroughDefinition());
       await click(button(container, "close"));
       const params = new URLSearchParams(window.location.search);
       expect(params.get("aba")).toBe("resumo");
@@ -1808,7 +1808,7 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
 
   it("o quadro avisa o pai, que adota a query da tela", () =>
     withParent(async (parent) => {
-      await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, flowDefinition());
+      await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, walkthroughDefinition());
       await writeTab("list|history");
       expect(parent.postMessage).toHaveBeenLastCalledWith(
         {
@@ -1823,7 +1823,7 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
 
   it("`setControl` depois disso mantém a aba no endereço e na mensagem ao pai", () =>
     withParent(async (parent) => {
-      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, flowDefinition());
+      const container = await mount(`/orders?scenario=orders.cancel&${FRAME_PARAM}=1`, walkthroughDefinition());
       await writeTab("list|history");
       await click(button(container, "close"));
       expect(new URLSearchParams(window.location.search).get("list_tab")).toBe("list|history");
@@ -1840,7 +1840,7 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
 
   it("a tela não reescreve os parâmetros do motor nem tira o modo quadro", () =>
     withParent(async (parent) => {
-      await mount(`/orders?scenario=orders.cancel&persona=requester&${FRAME_PARAM}=1`, flowDefinition());
+      await mount(`/orders?scenario=orders.cancel&persona=requester&${FRAME_PARAM}=1`, walkthroughDefinition());
       await act(() => window.history.replaceState(null, "", "/orders?aba=resumo&persona=reviewer"));
       const params = new URLSearchParams(window.location.search);
       expect(params.get("persona")).toBe("requester");
@@ -1857,7 +1857,7 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
     }));
 
   it("no chrome, a aba adotada do quadro sobrevive a uma troca no painel", async () => {
-    const container = await mount("/orders?scenario=orders.cancel", flowDefinition());
+    const container = await mount("/orders?scenario=orders.cancel", walkthroughDefinition());
     const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
     await act(async () => {
       window.dispatchEvent(
@@ -2865,9 +2865,9 @@ describe("grupos de controles num componente do catálogo", () => {
   });
 });
 
-describe("fluxos desenhados", () => {
-  const f = DEFAULT_LABELS.flows;
-  const declared: ProductDefinition["flows"] = [
+describe("caminhos", () => {
+  const f = DEFAULT_LABELS.walkthroughs;
+  const declared: ProductDefinition["walkthroughs"] = [
     {
       id: "review",
       title: "Review a request",
@@ -2877,36 +2877,36 @@ describe("fluxos desenhados", () => {
       ],
     },
   ];
-  const flowsTab = (container: HTMLElement) =>
+  const walkthroughsTab = (container: HTMLElement) =>
     [...container.querySelectorAll<HTMLButtonElement>(".ds-sidebar [role='tab']")].find(
-      (tab) => tab.querySelector(".ds-tab__label")?.textContent === DEFAULT_LABELS.sidebar.flowsTab,
+      (tab) => tab.querySelector(".ds-tab__label")?.textContent === DEFAULT_LABELS.sidebar.walkthroughsTab,
     )!;
   const steps = (container: HTMLElement) =>
-    [...container.querySelectorAll(".ds-flow__steps .ds-item__title")].map((item) => item.textContent);
+    [...container.querySelectorAll(".ds-walkthrough__steps .ds-item__title")].map((item) => item.textContent);
 
-  afterEach(() => window.localStorage.removeItem("ds:flows:reference"));
+  afterEach(() => window.localStorage.removeItem("ds:walkthroughs:reference"));
 
-  it("a aba Fluxos lista os declarados, e abrir um passo abre a tela no cenário dele", async () => {
-    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
-    await click(flowsTab(container));
-    expect(container.querySelector(".ds-flow .ds-group-section__title")?.textContent).toBe("Review a request");
+  it("a aba Caminhos lista os declarados, e abrir um passo abre a tela no cenário dele", async () => {
+    const container = await mount("/requests?scenario=queue", product({ walkthroughs: declared }));
+    await click(walkthroughsTab(container));
+    expect(container.querySelector(".ds-walkthrough .ds-group-section__title")?.textContent).toBe("Review a request");
     expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
 
-    await click(container.querySelectorAll(".ds-flow__steps .ds-item")[1]!);
+    await click(container.querySelectorAll(".ds-walkthrough__steps .ds-item")[1]!);
     expect(window.location.pathname).toBe("/requests/REQ-1");
     const params = new URLSearchParams(window.location.search);
     expect(params.get("scenario")).toBe("detail");
-    expect(params.get("flowId")).toBe("review");
-    expect(params.get("flowStep")).toBe("2");
-    // O passo aberto fica marcado, e a aba continua a de Fluxos.
-    expect(container.querySelector(".ds-flow__steps [aria-current='true']")?.textContent).toContain("Request detail");
-    expect(flowsTab(container).getAttribute("aria-selected")).toBe("true");
+    expect(params.get("walkthroughId")).toBe("review");
+    expect(params.get("walkthroughStep")).toBe("2");
+    // O passo aberto fica marcado, e a aba continua a de Caminhos.
+    expect(container.querySelector(".ds-walkthrough__steps [aria-current='true']")?.textContent).toContain("Request detail");
+    expect(walkthroughsTab(container).getAttribute("aria-selected")).toBe("true");
   });
 
   /** No editor o número fica na bolinha; o nome vem sem ele. */
   const editorSteps = (container: HTMLElement) =>
-    [...container.querySelectorAll(".ds-flow-step")].map(
-      (item) => `${item.querySelector(".ds-flow-step__n")?.textContent}. ${item.querySelector(".ds-flow-step__name")?.textContent}`,
+    [...container.querySelectorAll(".ds-walkthrough-step")].map(
+      (item) => `${item.querySelector(".ds-walkthrough-step__n")?.textContent}. ${item.querySelector(".ds-walkthrough-step__name")?.textContent}`,
     );
   const menuOf = async (container: HTMLElement, title: string) => {
     await click(button(container, f.actions(title)));
@@ -2915,17 +2915,17 @@ describe("fluxos desenhados", () => {
   const menuItem = (menu: HTMLElement, name: string) =>
     [...menu.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find((item) => item.textContent === name)!;
 
-  it("Novo fluxo abre o editor gravando: a tela aberta é o passo 1, e cada tela aberta depois vira o próximo", async () => {
+  it("Novo caminho abre o editor gravando: a tela aberta é o passo 1, e cada tela aberta depois vira o próximo", async () => {
     const container = await mount("/requests?scenario=queue");
-    await click(flowsTab(container));
-    expect(container.querySelector(".ds-flows .ds-empty")?.textContent).toBe(f.empty);
+    await click(walkthroughsTab(container));
+    expect(container.querySelector(".ds-walkthroughs .ds-empty")?.textContent).toBe(f.empty);
 
-    await click(button(container, f.newFlow));
+    await click(button(container, f.newWalkthrough));
     // O editor toma a aba: nome em foco e selecionado, gravação ligada.
-    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    const name = container.querySelector<HTMLInputElement>(".ds-walkthrough-editor input")!;
     expect(name.value).toBe(f.untitled(1));
     expect(document.activeElement).toBe(name);
-    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBe("true");
+    expect(container.querySelector(".ds-walkthrough-rec")?.getAttribute("data-on")).toBe("true");
     expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue")]);
 
     // Gravando, abrir telas por outra aba: a aba não volta sozinha, e a faixa
@@ -2934,16 +2934,16 @@ describe("fluxos desenhados", () => {
     await click(button(container, "Request detail"));
     // Abrir a mesma tela de novo não repete o passo.
     await click(button(container, "Request detail"));
-    const bar = container.querySelector(".ds-flow-recording")!;
+    const bar = container.querySelector(".ds-walkthrough-recording")!;
     expect(bar.textContent).toContain(f.recording(f.untitled(1)));
     expect(bar.textContent).toContain(f.stepsSoFar(2));
-    await click(button(container, f.backToFlow));
-    expect(container.querySelector(".ds-flow-recording")).toBeNull();
+    await click(button(container, f.backToWalkthrough));
+    expect(container.querySelector(".ds-walkthrough-recording")).toBeNull();
     expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
 
     // Pausado, abrir uma tela não grava.
     await click(button(container, f.pause));
-    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
+    expect(container.querySelector(".ds-walkthrough-rec")?.getAttribute("data-on")).toBeNull();
     await click(button(container, DEFAULT_LABELS.sidebar.screensTab));
     // O item da fila leva a contagem de variações no texto.
     await click(
@@ -2951,14 +2951,14 @@ describe("fluxos desenhados", () => {
         (item) => item.querySelector(".ds-item__title")?.textContent === "Request queue",
       )!,
     );
-    expect(container.querySelector(".ds-flow-recording")).toBeNull();
-    await click(flowsTab(container));
+    expect(container.querySelector(".ds-walkthrough-recording")).toBeNull();
+    await click(walkthroughsTab(container));
     expect(editorSteps(container)).toHaveLength(2);
 
     await click(button(container, f.done));
-    expect(container.querySelector(".ds-flow-editor")).toBeNull();
+    expect(container.querySelector(".ds-walkthrough-editor")).toBeNull();
     expect(steps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
-    const stored = JSON.parse(window.localStorage.getItem("ds:flows:reference") ?? "[]");
+    const stored = JSON.parse(window.localStorage.getItem("ds:walkthroughs:reference") ?? "[]");
     expect(stored).toEqual([
       {
         id: "draft-1",
@@ -2972,31 +2972,31 @@ describe("fluxos desenhados", () => {
   });
 
   it("concluir um rascunho sem passos não deixa nada para trás", async () => {
-    const container = await mount("/?canvas=flows");
-    await click(flowsTab(container));
-    await click(button(container, f.newFlow));
-    // Do canvas de fluxos, gravar leva ao de telas; nada aberto, nada gravado.
+    const container = await mount("/?canvas=walkthroughs");
+    await click(walkthroughsTab(container));
+    await click(button(container, f.newWalkthrough));
+    // Do canvas de caminhos, gravar leva ao de telas; nada aberto, nada gravado.
     expect(new URLSearchParams(window.location.search).get("canvas")).toBe("screens");
-    expect(container.querySelector(".ds-flow-editor__empty")?.textContent).toBe(f.noStepsRecording);
+    expect(container.querySelector(".ds-walkthrough-editor__empty")?.textContent).toBe(f.noStepsRecording);
     await click(button(container, f.back));
-    expect(container.querySelector(".ds-flow-editor")).toBeNull();
-    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
+    expect(container.querySelector(".ds-walkthrough-editor")).toBeNull();
+    expect(window.localStorage.getItem("ds:walkthroughs:reference")).toBe("[]");
   });
 
   it("um rascunho se edita à mão e vira código para colar no produto", async () => {
     window.localStorage.setItem(
-      "ds:flows:reference",
+      "ds:walkthroughs:reference",
       JSON.stringify([{ id: "draft-1", title: "Draft", steps: [{ route: "/requests", scenario: "queue" }] }]),
     );
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     const container = await mount("/requests?scenario=queue");
-    await click(flowsTab(container));
+    await click(walkthroughsTab(container));
 
     await click(menuItem(await menuOf(container, "Draft"), f.edit));
     // Editar um rascunho que existe não liga a gravação.
-    expect(container.querySelector(".ds-flow-rec")?.getAttribute("data-on")).toBeNull();
-    const title = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    expect(container.querySelector(".ds-walkthrough-rec")?.getAttribute("data-on")).toBeNull();
+    const title = container.querySelector<HTMLInputElement>(".ds-walkthrough-editor input")!;
     await act(async () => setInputValue(title, "Decide a request"));
     await choose(container.querySelector<HTMLSelectElement>(`select[aria-label="${f.addStep}"]`)!, "/requests/:id");
     const via = container.querySelector<HTMLInputElement>(`input[aria-label="${f.viaField(2)}"]`)!;
@@ -3017,25 +3017,25 @@ describe("fluxos desenhados", () => {
         "},",
       ].join("\n"),
     );
-    expect(container.querySelector(".ds-flow-editor .ds-flow__notice")?.textContent).toBe(f.copied);
+    expect(container.querySelector(".ds-walkthrough-editor .ds-walkthrough__notice")?.textContent).toBe(f.copied);
 
     await click(button(container, f.done));
     expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
 
     // Apagar avisa e dá para desfazer.
     await click(menuItem(await menuOf(container, "Decide a request"), f.remove));
-    expect(window.localStorage.getItem("ds:flows:reference")).toBe("[]");
-    expect(container.querySelector(".ds-flow__undo")?.textContent).toContain(f.removed("Decide a request"));
+    expect(window.localStorage.getItem("ds:walkthroughs:reference")).toBe("[]");
+    expect(container.querySelector(".ds-walkthrough__undo")?.textContent).toContain(f.removed("Decide a request"));
     await click(button(container, f.undo));
     expect(steps(container)).toEqual([f.stepName(1, "Request detail"), f.stepName(2, "Request queue")]);
   });
 
-  it("as ações de um fluxo ficam num menu com texto, que se usa pelo teclado", async () => {
-    const container = await mount("/requests?scenario=queue", product({ flows: declared }));
-    await click(flowsTab(container));
+  it("as ações de um caminho ficam num menu com texto, que se usa pelo teclado", async () => {
+    const container = await mount("/requests?scenario=queue", product({ walkthroughs: declared }));
+    await click(walkthroughsTab(container));
     // Nenhuma fileira de ícones na lista: só o botão do menu, no canto do cabeçalho.
-    expect(container.querySelectorAll(".ds-flows .ds-flow > .ds-menu-anchor .ds-btn")).toHaveLength(1);
-    expect(container.querySelectorAll(".ds-flows .ds-btn--icon")).toHaveLength(1);
+    expect(container.querySelectorAll(".ds-walkthroughs .ds-walkthrough > .ds-menu-anchor .ds-btn")).toHaveLength(1);
+    expect(container.querySelectorAll(".ds-walkthroughs .ds-btn--icon")).toHaveLength(1);
 
     const trigger = button(container, f.actions("Review a request"));
     expect(trigger.getAttribute("aria-haspopup")).toBe("menu");
@@ -3066,7 +3066,7 @@ describe("fluxos desenhados", () => {
 
     // Duplicar abre a cópia no editor, com outro nome.
     await click(menuItem(await menuOf(container, "Review a request"), f.duplicate));
-    const name = container.querySelector<HTMLInputElement>(".ds-flow-editor input")!;
+    const name = container.querySelector<HTMLInputElement>(".ds-walkthrough-editor input")!;
     expect(name.value).toBe(f.copyOf("Review a request"));
     expect(editorSteps(container)).toEqual([f.stepName(1, "Request queue"), f.stepName(2, "Request detail")]);
   });

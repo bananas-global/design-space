@@ -143,7 +143,7 @@ Existe teste e2e para voltar e avançar.
 
 ### Ligações entre telas (ficam para depois)
 
-O pedido separou: fluxos desenhados — setas, ordem, ramificação — são um
+O pedido separou: caminhos — setas, ordem, ramificação — são um
 segundo momento. Nada foi implementado. O que foi pensado, para não fechar a
 porta:
 
@@ -266,7 +266,7 @@ medidos aqui.
 | Opção | O que resolveria | Custo |
 | --- | --- | --- |
 | Biblioteca de pan e zoom (só câmera) | Roda, pinça, limites, animação | Dezenas de kB e uma dependência de runtime para ~150 linhas de geometria que o motor agora testa. Não resolve seleção, arrasto nem `<iframe>`. |
-| Biblioteca de grafo de nós | Câmera, seleção, arrasto, e setas prontas para os fluxos | Centenas de kB com as dependências dela; traz estilo próprio, que teria de ser anulado para o chrome continuar preto e branco; o modelo de nó não conhece `<iframe>` que engole evento. Volta a fazer sentido **se** as ligações entre telas entrarem. |
+| Biblioteca de grafo de nós | Câmera, seleção, arrasto, e setas prontas para os caminhos | Centenas de kB com as dependências dela; traz estilo próprio, que teria de ser anulado para o chrome continuar preto e branco; o modelo de nó não conhece `<iframe>` que engole evento. Volta a fazer sentido **se** as ligações entre telas entrarem. |
 | Biblioteca de quadro branco completa | Tudo, inclusive desenho livre | Megabytes, licença com condições de uso comercial, e uma interface inteira que não é a do motor. |
 
 A regra do repositório — `react` e `react-dom` como peers e nada mais — pesou

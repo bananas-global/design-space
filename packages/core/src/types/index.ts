@@ -448,12 +448,12 @@ export type ProductDefinition = {
   /** Cada item pode ter seu próprio tipo de dados; o registry os trata como opacos. */
   components?: ComponentPreview<any>[];
   /**
-   * Fluxos desenhados: sequências de telas, na ordem em que alguém passa por
-   * elas. Aparecem na aba Fluxos e, no canvas, como telas ligadas por setas.
+   * Caminhos: sequências de telas, na ordem em que alguém passa por
+   * elas. Aparecem na aba Caminhos e, no canvas, como telas ligadas por setas.
    * Opcional; a aba também cria rascunhos que ficam no navegador e copia a
    * declaração para colar aqui. Proposta, ver a decisão 0023.
    */
-  flows?: FlowDefinition[];
+  walkthroughs?: WalkthroughDefinition[];
   theme?: ProductTheme;
   /**
    * Adapters de dados disponíveis. `fixtures` é o padrão (D-05); qualquer
@@ -654,15 +654,15 @@ export type ControlsState = {
    */
   camera?: string;
   /**
-   * O fluxo desenhado em que o item aberto é um passo: a aba Fluxos fica
+   * O caminho em que o item aberto é um passo: a aba Caminhos fica
    * aberta nele. Pode ser o id de um rascunho do navegador.
    */
-  flow?: string;
+  walkthrough?: string;
   /**
-   * O passo do fluxo, a partir de 1. Desempata quando a mesma tela aparece
-   * duas vezes no fluxo; sem ele, vale o primeiro passo que casa com a URL.
+   * O passo do caminho, a partir de 1. Desempata quando a mesma tela aparece
+   * duas vezes no caminho; sem ele, vale o primeiro passo que casa com a URL.
    */
-  flowStep?: number;
+  walkthroughStep?: number;
   /** Viewport girado: largura e altura trocadas quando o preset tem altura. */
   rotated?: boolean;
   /**
@@ -685,19 +685,19 @@ export type ControlsState = {
   componentControls?: Record<string, string>;
 };
 
-/** O que o canvas mostra: o catálogo de componentes, as telas ou os fluxos desenhados. */
-export type BoardKind = "components" | "screens" | "flows";
+/** O que o canvas mostra: o catálogo de componentes, as telas ou os caminhos. */
+export type BoardKind = "components" | "screens" | "walkthroughs";
 
 /**
- * Um passo de um fluxo desenhado: uma tela, aberta como o passo pede.
+ * Um passo de um caminho: uma tela, aberta como o passo pede.
  *
  * Sem `params` nem `scenario`, abre a tela como a lateral abriria — com os
  * exemplos de `route.params`, sem cenário.
  */
-export type FlowStep = {
+export type WalkthroughStep = {
   /** O `path` da rota, como em `RouteDefinition.path`: `/requests/:id`. */
   route: string;
-  /** Valores dos parâmetros do caminho que não são os de exemplo. */
+  /** Valores dos parâmetros da rota que não são os de exemplo. */
   params?: Record<string, string>;
   /** Cenário em que a tela abre. Precisa ser uma variação desta tela. */
   scenario?: string;
@@ -707,14 +707,14 @@ export type FlowStep = {
   via?: string;
 };
 
-/** Um fluxo desenhado: um caminho pelas telas, do começo ao fim. */
-export type FlowDefinition = {
+/** Um caminho: as telas por onde alguém passa, na ordem, do começo ao fim. */
+export type WalkthroughDefinition = {
   /** Único no produto, em kebab-case. */
   id: string;
   /** No vocabulário do negócio: "Aprovar uma solicitação". */
   title: string;
   description?: string;
-  steps: FlowStep[];
+  steps: WalkthroughStep[];
 };
 
 /** Abas do painel direito do chrome. */

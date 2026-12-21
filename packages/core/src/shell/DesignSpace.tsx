@@ -12,17 +12,17 @@
  * - **Quadro** — o documento do `<iframe>` (`ds-frame=1`): só a UI do produto.
  *
  * O centro do chrome tem duas visões: um item por vez (`Canvas.tsx`, o padrão)
- * e o canvas (`Board.tsx`, `canvas=components|screens|flows`), com todos os
+ * e o canvas (`Board.tsx`, `canvas=components|screens|walkthroughs`), com todos os
  * itens de uma vez. O item aberto, a lista e o painel são os mesmos nas duas.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { BoardKind, ControlsState, FlowDefinition, PanelTab, ProductDefinition } from "../types/index.js";
+import type { BoardKind, ControlsState, WalkthroughDefinition, PanelTab, ProductDefinition } from "../types/index.js";
 import { componentControlsOf, createRegistry, type Registry } from "../registry/index.js";
 import {
   boardLocation,
   componentLocation,
-  flowStepLocation,
+  walkthroughStepLocation,
   screenLocation,
   useDesignSpaceState,
 } from "../controls/state.js";
@@ -56,16 +56,16 @@ import {
 } from "./storage.js";
 import {
   DRAFT_PREFIX,
-  flowDraftsKey,
-  flowItemId,
+  walkthroughDraftsKey,
+  walkthroughItemId,
   newDraftId,
   openStepOf,
-  parseFlowDrafts,
-  parseFlowItemId,
+  parseWalkthroughDrafts,
+  parseWalkthroughItemId,
   sameStep,
-  serializeFlowDrafts,
+  serializeWalkthroughDrafts,
   stepFromLocation,
-} from "../flows/index.js";
+} from "../walkthroughs/index.js";
 import "./shell.css";
 
 export type DesignSpaceProps = {
@@ -169,38 +169,38 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     screen && scenario && screen.variations.some((item) => item.id === scenario.id)
       ? scenario
       : undefined;
-  /* --------------------------------------------- fluxos desenhados */
+  /* --------------------------------------------- caminhos */
 
-  const [drafts, setDrafts] = useFlowDrafts(product.id);
-  const declaredFlows = product.flows;
-  const flows = useMemo(() => [...(declaredFlows ?? []), ...drafts], [declaredFlows, drafts]);
-  const activeFlow = flows.find((flow) => flow.id === controls.flow);
+  const [drafts, setDrafts] = useWalkthroughDrafts(product.id);
+  const declaredWalkthroughs = product.walkthroughs;
+  const walkthroughs = useMemo(() => [...(declaredWalkthroughs ?? []), ...drafts], [declaredWalkthroughs, drafts]);
+  const activeWalkthrough = walkthroughs.find((walkthrough) => walkthrough.id === controls.walkthrough);
   const activeStep =
-    activeFlow && screen
+    activeWalkthrough && screen
       ? openStepOf(
           registry,
-          activeFlow,
+          activeWalkthrough,
           { path: location.path, scenario: controls.scenario },
-          controls.flowStep === undefined ? undefined : controls.flowStep - 1,
+          controls.walkthroughStep === undefined ? undefined : controls.walkthroughStep - 1,
         )
       : undefined;
-  /** O rascunho aberto no editor da aba Fluxos. */
+  /** O rascunho aberto no editor da aba Caminhos. */
   const [editing, setEditing] = useState<string>();
   /** Se o editor grava: cada tela aberta vira um passo do rascunho. */
   const [recordingOn, setRecordingOn] = useState(false);
-  const editingAlive = editing !== undefined && drafts.some((flow) => flow.id === editing);
+  const editingAlive = editing !== undefined && drafts.some((walkthrough) => walkthrough.id === editing);
   useEffect(() => {
     if (editing !== undefined && !editingAlive) setEditing(undefined);
   }, [editing, editingAlive]);
   const recording = editingAlive && recordingOn ? editing : undefined;
   /**
    * No canvas a aba da lateral é a do canvas. Com um rascunho no editor, a aba
-   * Fluxos fica presa nele enquanto o centro mostra as telas por onde se grava;
-   * escolher outra aba a solta, e "Ver o fluxo" prende de novo.
+   * Caminhos fica presa nele enquanto o centro mostra as telas por onde se grava;
+   * escolher outra aba a solta, e "Ver o caminho" prende de novo.
    */
-  const [flowsPinned, setFlowsPinned] = useState(false);
-  // No canvas de fluxos, abrir um passo é rever o fluxo, não andar por ele.
-  const recordable = recording !== undefined && board !== "flows" && !rootWithNothing;
+  const [walkthroughsPinned, setWalkthroughsPinned] = useState(false);
+  // No canvas de caminhos, abrir um passo é rever o caminho, não andar por ele.
+  const recordable = recording !== undefined && board !== "walkthroughs" && !rootWithNothing;
   useEffect(() => {
     if (!recordable || !recording) return;
     const step = stepFromLocation(registry, {
@@ -211,10 +211,10 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
     });
     if (!step) return;
     setDrafts((current) =>
-      current.map((flow) => {
-        if (flow.id !== recording) return flow;
-        const last = flow.steps[flow.steps.length - 1];
-        return last && sameStep(last, step) ? flow : { ...flow, steps: [...flow.steps, step] };
+      current.map((walkthrough) => {
+        if (walkthrough.id !== recording) return walkthrough;
+        const last = walkthrough.steps[walkthrough.steps.length - 1];
+        return last && sameStep(last, step) ? walkthrough : { ...walkthrough, steps: [...walkthrough.steps, step] };
       }),
     );
   }, [controls.component, controls.scenario, location.path, location.search, recordable, recording, registry, setDrafts]);
@@ -316,7 +316,7 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
   }, [onShortcut]);
 
   const onFrameNavigate = useCallback(
-    (url: string, replace: boolean, flowStep?: number) => {
+    (url: string, replace: boolean, walkthroughStep?: number) => {
       const { path, search } = fromFrameUrl(url);
       let merged = mergeChromeParams(search, locationRef.current.search);
       // No canvas, o quadro pode levar de um componente a uma tela: o canvas
@@ -324,17 +324,17 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       const params = new URLSearchParams(merged);
       const canvas = params.get(PARAM.canvas);
       const kind = params.has(PARAM.component) ? "components" : "screens";
-      // O canvas de fluxos mostra telas: continua nele.
-      if (canvas && canvas !== kind && !(canvas === "flows" && kind === "screens")) {
+      // O canvas de caminhos mostra telas: continua nele.
+      if (canvas && canvas !== kind && !(canvas === "walkthroughs" && kind === "screens")) {
         params.set(PARAM.canvas, kind);
         params.delete(PARAM.camera);
         merged = `?${params.toString()}`;
       }
-      if (params.get(PARAM.canvas) === "flows" && params.has(PARAM.flow)) {
-        // O canvas sabe para qual passo do fluxo o quadro foi: a mesma tela
-        // pode ser mais de um passo. Fora do fluxo, o passo de antes não vale.
-        if (flowStep === undefined) params.delete(PARAM.flowStep);
-        else params.set(PARAM.flowStep, String(flowStep + 1));
+      if (params.get(PARAM.canvas) === "walkthroughs" && params.has(PARAM.walkthrough)) {
+        // O canvas sabe para qual passo do caminho o quadro foi: a mesma tela
+        // pode ser mais de um passo. Fora do caminho, o passo de antes não vale.
+        if (walkthroughStep === undefined) params.delete(PARAM.walkthroughStep);
+        else params.set(PARAM.walkthroughStep, String(walkthroughStep + 1));
         merged = `?${params.toString()}`;
       }
       go(path, merged, { replace });
@@ -367,86 +367,86 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
       ? component?.id
       : board === "screens"
         ? screen?.id
-        : board === "flows" && activeFlow && activeStep !== undefined
-          ? flowItemId(activeFlow.id, activeStep)
+        : board === "walkthroughs" && activeWalkthrough && activeStep !== undefined
+          ? walkthroughItemId(activeWalkthrough.id, activeStep)
           : undefined;
 
-  const openFlowStep = (flowId: string, index: number, options?: { replace?: boolean; focus?: boolean }) => {
-    const step = flows.find((flow) => flow.id === flowId)?.steps[index];
-    const target = step && flowStepLocation(registry, controls, flowId, index, step);
+  const openWalkthroughStep = (walkthroughId: string, index: number, options?: { replace?: boolean; focus?: boolean }) => {
+    const step = walkthroughs.find((walkthrough) => walkthrough.id === walkthroughId)?.steps[index];
+    const target = step && walkthroughStepLocation(registry, controls, walkthroughId, index, step);
     if (!target) return;
     go(target.path, target.search, { replace: options?.replace });
-    if (options?.focus !== false) requestFocus(flowItemId(flowId, index));
+    if (options?.focus !== false) requestFocus(walkthroughItemId(walkthroughId, index));
   };
 
-  // Gravar é andar pelas telas: do canvas de fluxos, vai para o de telas.
+  // Gravar é andar pelas telas: do canvas de caminhos, vai para o de telas.
   const toScreensCanvas = () => {
-    if (board === "flows") {
-      setControls({ canvas: "screens", camera: undefined, flow: undefined, flowStep: undefined }, { push: true });
+    if (board === "walkthroughs") {
+      setControls({ canvas: "screens", camera: undefined, walkthrough: undefined, walkthroughStep: undefined }, { push: true });
     }
   };
   /** Um rascunho novo, aberto no editor e gravando: a tela aberta é o passo 1. */
-  const newFlow = () => {
-    const ids = flows.map((flow) => flow.id);
-    const titles = new Set(flows.map((flow) => flow.title));
+  const newWalkthrough = () => {
+    const ids = walkthroughs.map((walkthrough) => walkthrough.id);
+    const titles = new Set(walkthroughs.map((walkthrough) => walkthrough.title));
     let count = drafts.length + 1;
-    while (titles.has(labels.flows.untitled(count))) count += 1;
+    while (titles.has(labels.walkthroughs.untitled(count))) count += 1;
     const id = newDraftId(ids);
-    setDrafts((current) => [...current, { id, title: labels.flows.untitled(count), steps: [] }]);
+    setDrafts((current) => [...current, { id, title: labels.walkthroughs.untitled(count), steps: [] }]);
     setEditing(id);
     setRecordingOn(true);
-    setFlowsPinned(true);
+    setWalkthroughsPinned(true);
     toScreensCanvas();
   };
   /** Abrir um rascunho no editor não grava: quem quer gravar liga. */
-  const editFlow = (id: string) => {
+  const editWalkthrough = (id: string) => {
     setEditing(id);
     setRecordingOn(false);
-    setFlowsPinned(true);
+    setWalkthroughsPinned(true);
   };
   /** Sair do editor. Rascunho sem passo nenhum não tem o que guardar. */
-  const finishFlow = () => {
-    const flow = drafts.find((item) => item.id === editing);
-    if (flow && flow.steps.length === 0) removeDraft(flow.id);
+  const finishWalkthrough = () => {
+    const walkthrough = drafts.find((item) => item.id === editing);
+    if (walkthrough && walkthrough.steps.length === 0) removeDraft(walkthrough.id);
     setEditing(undefined);
     setRecordingOn(false);
-    setFlowsPinned(false);
-    // No canvas, concluir mostra o fluxo desenhado: o canvas de fluxos, com a
+    setWalkthroughsPinned(false);
+    // No canvas, concluir mostra o caminho: o canvas de caminhos, com a
     // câmera no primeiro passo dele.
     if (!board) return;
-    const first = flow?.steps[0];
+    const first = walkthrough?.steps[0];
     const target =
-      flow && first
-        ? flowStepLocation(registry, { ...controls, canvas: "flows", camera: undefined }, flow.id, 0, first)
+      walkthrough && first
+        ? walkthroughStepLocation(registry, { ...controls, canvas: "walkthroughs", camera: undefined }, walkthrough.id, 0, first)
         : undefined;
-    if (flow && target) {
+    if (walkthrough && target) {
       go(target.path, target.search);
-      requestFocus(flowItemId(flow.id, 0));
-    } else if (board !== "flows") {
-      showBoard("flows");
+      requestFocus(walkthroughItemId(walkthrough.id, 0));
+    } else if (board !== "walkthroughs") {
+      showBoard("walkthroughs");
     }
   };
-  const recordFlow = (on: boolean) => {
+  const recordWalkthrough = (on: boolean) => {
     setRecordingOn(on);
     if (on) toScreensCanvas();
   };
-  const changeDraft = (next: FlowDefinition) =>
-    setDrafts((current) => current.map((flow) => (flow.id === next.id ? next : flow)));
-  const removeDraft = (id: string) => setDrafts((current) => current.filter((flow) => flow.id !== id));
-  const restoreDraft = (flow: FlowDefinition) =>
-    setDrafts((current) => (current.some((item) => item.id === flow.id) ? current : [...current, flow]));
-  /** A cópia de um fluxo — declarado ou rascunho — abre no editor. */
-  const duplicateFlow = (id: string) => {
-    const source = flows.find((flow) => flow.id === id);
+  const changeDraft = (next: WalkthroughDefinition) =>
+    setDrafts((current) => current.map((walkthrough) => (walkthrough.id === next.id ? next : walkthrough)));
+  const removeDraft = (id: string) => setDrafts((current) => current.filter((walkthrough) => walkthrough.id !== id));
+  const restoreDraft = (walkthrough: WalkthroughDefinition) =>
+    setDrafts((current) => (current.some((item) => item.id === walkthrough.id) ? current : [...current, walkthrough]));
+  /** A cópia de um caminho — declarado ou rascunho — abre no editor. */
+  const duplicateWalkthrough = (id: string) => {
+    const source = walkthroughs.find((walkthrough) => walkthrough.id === id);
     if (!source) return;
     const copy = {
       ...source,
-      id: newDraftId(flows.map((flow) => flow.id)),
-      title: labels.flows.copyOf(source.title),
+      id: newDraftId(walkthroughs.map((walkthrough) => walkthrough.id)),
+      title: labels.walkthroughs.copyOf(source.title),
       steps: source.steps.map((step) => ({ ...step })),
     };
     setDrafts((current) => [...current, copy]);
-    editFlow(copy.id);
+    editWalkthrough(copy.id);
   };
 
   // Trocar de visão entra no histórico; mudar a seleção dentro do canvas, não.
@@ -564,11 +564,11 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
             handoff={handoff}
             activeScreen={screen?.id}
             activeComponent={component?.id}
-            tab={board && editingAlive && flowsPinned ? "flows" : board}
+            tab={board && editingAlive && walkthroughsPinned ? "walkthroughs" : board}
             onTab={(kind) => {
               if (editingAlive) {
-                setFlowsPinned(kind === "flows");
-                if (kind === "flows") return;
+                setWalkthroughsPinned(kind === "walkthroughs");
+                if (kind === "walkthroughs") return;
               }
               showBoard(kind);
             }}
@@ -583,25 +583,25 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               requestFocus(id);
               if (leftOpen) closeSide();
             }}
-            flows={{
-              flows,
-              activeFlow: activeFlow?.id,
+            walkthroughs={{
+              walkthroughs,
+              activeWalkthrough: activeWalkthrough?.id,
               activeStep,
               editing: editingAlive ? editing : undefined,
-              // No canvas de fluxos nada grava: abrir um passo é rever o fluxo.
-              recording: recording !== undefined && board !== "flows",
-              onNew: newFlow,
-              onEdit: editFlow,
-              onFinish: finishFlow,
-              onRecord: recordFlow,
-              onOpenStep: (flowId, index) => {
-                openFlowStep(flowId, index);
+              // No canvas de caminhos nada grava: abrir um passo é rever o caminho.
+              recording: recording !== undefined && board !== "walkthroughs",
+              onNew: newWalkthrough,
+              onEdit: editWalkthrough,
+              onFinish: finishWalkthrough,
+              onRecord: recordWalkthrough,
+              onOpenStep: (walkthroughId, index) => {
+                openWalkthroughStep(walkthroughId, index);
                 if (leftOpen) closeSide();
               },
               onChange: changeDraft,
               onRemove: removeDraft,
               onRestore: restoreDraft,
-              onDuplicate: duplicateFlow,
+              onDuplicate: duplicateWalkthrough,
             }}
             floating={sides.floatLeft}
             open={leftOpen}
@@ -632,11 +632,11 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
               camera={controls.camera}
               focusRequest={focusRequest}
               resizing={resizing}
-              flows={board === "flows" ? flows : undefined}
+              walkthroughs={board === "walkthroughs" ? walkthroughs : undefined}
               onOpen={(id) => {
-                if (board === "flows") {
-                  const item = parseFlowItemId(id);
-                  if (item) openFlowStep(item.flow, item.index, { replace: true, focus: false });
+                if (board === "walkthroughs") {
+                  const item = parseWalkthroughItemId(id);
+                  if (item) openWalkthroughStep(item.walkthrough, item.index, { replace: true, focus: false });
                 } else {
                   (board === "components" ? openComponent : openScreen)(id, { replace: true });
                 }
@@ -716,19 +716,19 @@ function Chrome({ product, registry }: { product: ProductDefinition; registry: R
 }
 
 /**
- * Os rascunhos de fluxo deste produto, no `localStorage`: cada mudança é
+ * Os rascunhos de caminho deste produto, no `localStorage`: cada mudança é
  * gravada na hora. Só ids de rascunho entram (`DRAFT_PREFIX`).
  */
-function useFlowDrafts(
+function useWalkthroughDrafts(
   productId: string,
-): [FlowDefinition[], (update: (current: FlowDefinition[]) => FlowDefinition[]) => void] {
-  const key = flowDraftsKey(productId);
-  const [drafts, setDrafts] = useState(() => parseFlowDrafts(readStored(key)));
+): [WalkthroughDefinition[], (update: (current: WalkthroughDefinition[]) => WalkthroughDefinition[]) => void] {
+  const key = walkthroughDraftsKey(productId);
+  const [drafts, setDrafts] = useState(() => parseWalkthroughDrafts(readStored(key)));
   const update = useCallback(
-    (change: (current: FlowDefinition[]) => FlowDefinition[]) =>
+    (change: (current: WalkthroughDefinition[]) => WalkthroughDefinition[]) =>
       setDrafts((current) => {
-        const next = change(current).filter((flow) => flow.id.startsWith(DRAFT_PREFIX));
-        writeStored(key, serializeFlowDrafts(next));
+        const next = change(current).filter((walkthrough) => walkthrough.id.startsWith(DRAFT_PREFIX));
+        writeStored(key, serializeWalkthroughDrafts(next));
         return next;
       }),
     [key],

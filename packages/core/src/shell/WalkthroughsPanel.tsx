@@ -1,25 +1,25 @@
 /**
- * A aba Fluxos da lateral: os fluxos desenhados — os que o produto declara e os
+ * A aba Caminhos da lateral: os caminhos — os que o produto declara e os
  * rascunhos deste navegador.
  *
  * Duas vistas, cada uma com um trabalho só:
  *
- * - **A lista** é para ler e abrir: cada fluxo com os passos, e clicar num passo
- *   abre a tela nele. As ações de um fluxo ficam num menu com texto ("⋯"), não
+ * - **A lista** é para ler e abrir: cada caminho com os passos, e clicar num passo
+ *   abre a tela nele. As ações de um caminho ficam num menu com texto ("⋯"), não
  *   numa fileira de ícones.
  * - **O editor** é para montar um rascunho: nome, gravação, passos com o que
- *   leva a cada um, ordem, tirar e pôr telas. "Novo fluxo" abre o editor já
+ *   leva a cada um, ordem, tirar e pôr telas. "Novo caminho" abre o editor já
  *   gravando — a tela aberta é o passo 1, e cada tela aberta depois vira o
  *   próximo, na navegação ou dentro do centro. "Concluir" volta à lista.
  *
  * Os declarados não se editam: são do repositório. Duplicar faz um rascunho, e
- * "Copiar código" leva um rascunho para `ProductDefinition.flows`.
+ * "Copiar código" leva um rascunho para `ProductDefinition.walkthroughs`.
  */
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import type { FlowDefinition, FlowStep, HandoffScope } from "../types/index.js";
+import type { WalkthroughDefinition, WalkthroughStep, HandoffScope } from "../types/index.js";
 import type { Registry } from "../registry/index.js";
-import { flowToCode, isDraft } from "../flows/index.js";
+import { walkthroughToCode, isDraft } from "../walkthroughs/index.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { tip } from "./Tip.js";
@@ -27,52 +27,52 @@ import { tip } from "./Tip.js";
 /** Quanto tempo um aviso (código copiado, rascunho apagado) fica à vista, em ms. */
 const NOTICE_MS = 6000;
 
-export type FlowsTabProps = {
+export type WalkthroughsTabProps = {
   /** Declarados primeiro, rascunhos depois. */
-  flows: FlowDefinition[];
-  activeFlow: string | undefined;
-  /** O passo aberto do fluxo ativo, a partir de 0. */
+  walkthroughs: WalkthroughDefinition[];
+  activeWalkthrough: string | undefined;
+  /** O passo aberto do caminho ativo, a partir de 0. */
   activeStep: number | undefined;
   /** O rascunho aberto no editor. */
   editing: string | undefined;
   /** Se o editor está gravando a navegação. */
   recording: boolean;
   onNew: () => void;
-  onEdit: (flowId: string) => void;
+  onEdit: (walkthroughId: string) => void;
   onFinish: () => void;
   onRecord: (on: boolean) => void;
-  onOpenStep: (flowId: string, index: number) => void;
+  onOpenStep: (walkthroughId: string, index: number) => void;
   /** Só rascunhos mudam. */
-  onChange: (flow: FlowDefinition) => void;
-  onRemove: (flowId: string) => void;
+  onChange: (walkthrough: WalkthroughDefinition) => void;
+  onRemove: (walkthroughId: string) => void;
   /** Desfaz o apagar. */
-  onRestore: (flow: FlowDefinition) => void;
-  onDuplicate: (flowId: string) => void;
+  onRestore: (walkthrough: WalkthroughDefinition) => void;
+  onDuplicate: (walkthroughId: string) => void;
 };
 
 /**
- * Faixa no alto da lateral enquanto o editor grava e a aba Fluxos não está à
+ * Faixa no alto da lateral enquanto o editor grava e a aba Caminhos não está à
  * vista: diz que cada tela aberta vira passo, e leva de volta ao editor.
  */
 export function RecordingBar({
-  flow,
+  walkthrough,
   onBack,
   onPause,
 }: {
-  flow: FlowDefinition;
+  walkthrough: WalkthroughDefinition;
   onBack: () => void;
   onPause: () => void;
 }) {
-  const f = useLabels().flows;
+  const f = useLabels().walkthroughs;
   return (
-    <div className="ds-flow-recording" role="status">
-      <span className="ds-flow-recording__dot" aria-hidden="true" />
-      <span className="ds-flow-recording__text">
-        <span className="ds-flow-recording__title">{f.recording(flow.title)}</span>
-        <span className="ds-item__hint">{f.stepsSoFar(flow.steps.length)}</span>
+    <div className="ds-walkthrough-recording" role="status">
+      <span className="ds-walkthrough-recording__dot" aria-hidden="true" />
+      <span className="ds-walkthrough-recording__text">
+        <span className="ds-walkthrough-recording__title">{f.recording(walkthrough.title)}</span>
+        <span className="ds-item__hint">{f.stepsSoFar(walkthrough.steps.length)}</span>
       </span>
       <button type="button" className="ds-btn ds-btn--small" onClick={onBack}>
-        {f.backToFlow}
+        {f.backToWalkthrough}
       </button>
       <button type="button" className="ds-btn ds-btn--icon ds-btn--small" {...tip(f.pause)} onClick={onPause}>
         <Icon name="pause" />
@@ -81,19 +81,19 @@ export function RecordingBar({
   );
 }
 
-export function FlowsPanel({
+export function WalkthroughsPanel({
   registry,
   handoff,
   ...props
-}: FlowsTabProps & { registry: Registry; handoff: HandoffScope | undefined }) {
-  const editing = props.editing ? props.flows.find((flow) => flow.id === props.editing) : undefined;
-  if (editing) return <FlowEditor registry={registry} handoff={handoff} flow={editing} {...props} />;
-  return <FlowList registry={registry} handoff={handoff} {...props} />;
+}: WalkthroughsTabProps & { registry: Registry; handoff: HandoffScope | undefined }) {
+  const editing = props.editing ? props.walkthroughs.find((walkthrough) => walkthrough.id === props.editing) : undefined;
+  if (editing) return <WalkthroughEditor registry={registry} handoff={handoff} walkthrough={editing} {...props} />;
+  return <WalkthroughList registry={registry} handoff={handoff} {...props} />;
 }
 
 /* ------------------------------------------------------------- copiar */
 
-/** Copia o código de um fluxo e diz como foi; sem permissão, mostra o código. */
+/** Copia o código de um caminho e diz como foi; sem permissão, mostra o código. */
 function useCopyCode() {
   const [copied, setCopied] = useState<{ id: string; ok: boolean }>();
   useEffect(() => {
@@ -101,31 +101,31 @@ function useCopyCode() {
     const timer = window.setTimeout(() => setCopied(undefined), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [copied]);
-  const copy = async (flow: FlowDefinition) => {
+  const copy = async (walkthrough: WalkthroughDefinition) => {
     try {
-      await navigator.clipboard.writeText(flowToCode(flow));
-      setCopied({ id: flow.id, ok: true });
+      await navigator.clipboard.writeText(walkthroughToCode(walkthrough));
+      setCopied({ id: walkthrough.id, ok: true });
     } catch {
       // Sem acesso à área de transferência: o código aparece para copiar à mão.
-      setCopied({ id: flow.id, ok: false });
+      setCopied({ id: walkthrough.id, ok: false });
     }
   };
   return { copied, copy };
 }
 
-function CopyResult({ flow, ok }: { flow: FlowDefinition; ok: boolean }) {
-  const f = useLabels().flows;
+function CopyResult({ walkthrough, ok }: { walkthrough: WalkthroughDefinition; ok: boolean }) {
+  const f = useLabels().walkthroughs;
   return (
     <>
-      <p className="ds-field__hint ds-flow__notice" role="status">
+      <p className="ds-field__hint ds-walkthrough__notice" role="status">
         {ok ? f.copied : f.copyFailed}
       </p>
       {!ok && (
         <textarea
-          className="ds-input ds-flow__code"
+          className="ds-input ds-walkthrough__code"
           readOnly
           aria-label={f.copyCode}
-          value={flowToCode(flow)}
+          value={walkthroughToCode(walkthrough)}
           onFocus={(event) => event.currentTarget.select()}
         />
       )}
@@ -135,11 +135,11 @@ function CopyResult({ flow, ok }: { flow: FlowDefinition; ok: boolean }) {
 
 /* -------------------------------------------------------------- lista */
 
-function FlowList({
+function WalkthroughList({
   registry,
   handoff,
-  flows,
-  activeFlow,
+  walkthroughs,
+  activeWalkthrough,
   activeStep,
   onNew,
   onEdit,
@@ -147,11 +147,11 @@ function FlowList({
   onRemove,
   onRestore,
   onDuplicate,
-}: FlowsTabProps & { registry: Registry; handoff: HandoffScope | undefined }) {
+}: WalkthroughsTabProps & { registry: Registry; handoff: HandoffScope | undefined }) {
   const labels = useLabels();
-  const f = labels.flows;
+  const f = labels.walkthroughs;
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const [removed, setRemoved] = useState<FlowDefinition>();
+  const [removed, setRemoved] = useState<WalkthroughDefinition>();
   const { copied, copy } = useCopyCode();
   const screens = registry.screensFor({ handoff });
   const screenName = (route: string) => screens.find((screen) => screen.id === route)?.name;
@@ -171,14 +171,14 @@ function FlowList({
     });
 
   return (
-    <div className="ds-flows">
-      <button type="button" className="ds-btn ds-btn--block ds-flows__new" onClick={onNew}>
+    <div className="ds-walkthroughs">
+      <button type="button" className="ds-btn ds-btn--block ds-walkthroughs__new" onClick={onNew}>
         <Icon name="plus" />
-        <span>{f.newFlow}</span>
+        <span>{f.newWalkthrough}</span>
       </button>
 
       {removed && (
-        <p className="ds-flow__undo" role="status">
+        <p className="ds-walkthrough__undo" role="status">
           <span>{f.removed(removed.title)}</span>
           <button
             type="button"
@@ -193,65 +193,65 @@ function FlowList({
         </p>
       )}
 
-      {flows.length === 0 && <p className="ds-empty">{f.empty}</p>}
+      {walkthroughs.length === 0 && <p className="ds-empty">{f.empty}</p>}
 
-      {flows.map((flow) => {
-        const draft = isDraft(flow);
-        const isCollapsed = collapsed.has(flow.id);
+      {walkthroughs.map((walkthrough) => {
+        const draft = isDraft(walkthrough);
+        const isCollapsed = collapsed.has(walkthrough.id);
         const actions: MenuAction[] = draft
           ? [
-              { icon: "edit", label: f.edit, run: () => onEdit(flow.id) },
+              { icon: "edit", label: f.edit, run: () => onEdit(walkthrough.id) },
               {
                 icon: "code",
                 label: f.copyCode,
-                disabled: flow.steps.length === 0,
-                run: () => void copy(flow),
+                disabled: walkthrough.steps.length === 0,
+                run: () => void copy(walkthrough),
               },
-              { icon: "copy", label: f.duplicate, run: () => onDuplicate(flow.id) },
+              { icon: "copy", label: f.duplicate, run: () => onDuplicate(walkthrough.id) },
               {
                 icon: "trash",
                 label: f.remove,
                 run: () => {
-                  onRemove(flow.id);
-                  setRemoved(flow);
+                  onRemove(walkthrough.id);
+                  setRemoved(walkthrough);
                 },
               },
             ]
           : [
-              { icon: "copy", label: f.duplicate, run: () => onDuplicate(flow.id) },
-              { icon: "code", label: f.copyCode, run: () => void copy(flow) },
+              { icon: "copy", label: f.duplicate, run: () => onDuplicate(walkthrough.id) },
+              { icon: "code", label: f.copyCode, run: () => void copy(walkthrough) },
             ];
         return (
-          <section key={flow.id} className="ds-group-section ds-flow">
-            <ActionsMenu label={f.actions(flow.title)} actions={actions} />
+          <section key={walkthrough.id} className="ds-group-section ds-walkthrough">
+            <ActionsMenu label={f.actions(walkthrough.title)} actions={actions} />
             <button
               type="button"
-              className="ds-group-section__head ds-flow__toggle"
+              className="ds-group-section__head ds-walkthrough__toggle"
               aria-expanded={!isCollapsed}
-              aria-label={labels.sidebar.toggleGroup(flow.title)}
-              onClick={() => toggle(flow.id)}
+              aria-label={labels.sidebar.toggleGroup(walkthrough.title)}
+              onClick={() => toggle(walkthrough.id)}
             >
               <Icon name="chevron" size={12} />
-              <span className="ds-group-section__title">{flow.title}</span>
+              <span className="ds-group-section__title">{walkthrough.title}</span>
               {draft && <span className="ds-tag">{f.draft}</span>}
-              <span className="ds-count ds-tag">{flow.steps.length}</span>
+              <span className="ds-count ds-tag">{walkthrough.steps.length}</span>
             </button>
 
             {!isCollapsed &&
-              (flow.steps.length === 0 ? (
+              (walkthrough.steps.length === 0 ? (
                 <p className="ds-empty">{f.noSteps}</p>
               ) : (
-                <ol className="ds-items ds-flow__steps">
-                  {flow.steps.map((step, index) => {
+                <ol className="ds-items ds-walkthrough__steps">
+                  {walkthrough.steps.map((step, index) => {
                     const name = screenName(step.route);
                     return (
                       <li key={index}>
                         <button
                           type="button"
                           className="ds-item ds-item--stacked"
-                          aria-current={flow.id === activeFlow && index === activeStep ? "true" : undefined}
+                          aria-current={walkthrough.id === activeWalkthrough && index === activeStep ? "true" : undefined}
                           disabled={!name}
-                          onClick={() => onOpenStep(flow.id, index)}
+                          onClick={() => onOpenStep(walkthrough.id, index)}
                         >
                           <span className="ds-item__title">
                             {name ? f.stepName(index + 1, name) : f.missingScreen(step.route)}
@@ -264,7 +264,7 @@ function FlowList({
                 </ol>
               ))}
 
-            {copied?.id === flow.id && <CopyResult flow={flow} ok={copied.ok} />}
+            {copied?.id === walkthrough.id && <CopyResult walkthrough={walkthrough} ok={copied.ok} />}
           </section>
         );
       })}
@@ -277,7 +277,7 @@ function FlowList({
 type MenuAction = { icon: IconName; label: string; run: () => void; disabled?: boolean };
 
 /**
- * O menu de ações de um fluxo: um botão "⋯" e uma lista de ações com texto.
+ * O menu de ações de um caminho: um botão "⋯" e uma lista de ações com texto.
  * Setas andam pelas ações, Esc fecha e devolve o foco ao botão, clique fora
  * fecha.
  */
@@ -382,16 +382,16 @@ function ActionsMenu({ label, actions }: { label: string; actions: MenuAction[] 
 
 /* ------------------------------------------------------------- editor */
 
-function FlowEditor({
+function WalkthroughEditor({
   registry,
   handoff,
-  flow,
+  walkthrough,
   recording,
   onFinish,
   onRecord,
   onChange,
-}: FlowsTabProps & { registry: Registry; handoff: HandoffScope | undefined; flow: FlowDefinition }) {
-  const f = useLabels().flows;
+}: WalkthroughsTabProps & { registry: Registry; handoff: HandoffScope | undefined; walkthrough: WalkthroughDefinition }) {
+  const f = useLabels().walkthroughs;
   const { copied, copy } = useCopyCode();
   const screens = registry.screensFor({ handoff });
   const screenName = (route: string) => screens.find((screen) => screen.id === route)?.name;
@@ -402,11 +402,11 @@ function FlowEditor({
   useEffect(() => {
     nameRef.current?.focus();
     nameRef.current?.select();
-  }, [flow.id]);
+  }, [walkthrough.id]);
 
-  const changeSteps = (steps: FlowStep[]) => onChange({ ...flow, steps });
+  const changeSteps = (steps: WalkthroughStep[]) => onChange({ ...walkthrough, steps });
   const move = (index: number, by: -1 | 1) => {
-    const steps = [...flow.steps];
+    const steps = [...walkthrough.steps];
     const [step] = steps.splice(index, 1);
     if (!step) return;
     steps.splice(index + by, 0, step);
@@ -415,7 +415,7 @@ function FlowEditor({
 
   return (
     <div
-      className="ds-flow-editor"
+      className="ds-walkthrough-editor"
       onKeyDown={(event) => {
         // Esc fora de um campo conclui, como o botão de voltar.
         if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -424,11 +424,11 @@ function FlowEditor({
         onFinish();
       }}
     >
-      <div className="ds-flow-editor__top">
+      <div className="ds-walkthrough-editor__top">
         <button type="button" className="ds-btn ds-btn--icon ds-btn--small ds-btn--quiet" {...tip(f.back)} onClick={onFinish}>
           <Icon name="back" />
         </button>
-        <span className="ds-flow-editor__kicker">{f.editingDraft}</span>
+        <span className="ds-walkthrough-editor__kicker">{f.editingDraft}</span>
       </div>
 
       <label className="ds-field">
@@ -436,15 +436,15 @@ function FlowEditor({
         <input
           ref={nameRef}
           className="ds-input"
-          value={flow.title}
-          onChange={(event) => onChange({ ...flow, title: event.target.value })}
+          value={walkthrough.title}
+          onChange={(event) => onChange({ ...walkthrough, title: event.target.value })}
         />
       </label>
 
-      <div className="ds-flow-rec" data-on={recording ? "true" : undefined}>
-        <div className="ds-flow-rec__line">
-          <span className="ds-flow-recording__dot" aria-hidden="true" />
-          <span className="ds-flow-recording__title" role="status">
+      <div className="ds-walkthrough-rec" data-on={recording ? "true" : undefined}>
+        <div className="ds-walkthrough-rec__line">
+          <span className="ds-walkthrough-recording__dot" aria-hidden="true" />
+          <span className="ds-walkthrough-recording__title" role="status">
             {recording ? f.recordingOn : f.recordingOff}
           </span>
           <button type="button" className="ds-btn ds-btn--small" aria-pressed={recording} onClick={() => onRecord(!recording)}>
@@ -452,31 +452,31 @@ function FlowEditor({
             <span>{recording ? f.pause : f.record}</span>
           </button>
         </div>
-        <p className="ds-flow-rec__hint">{recording ? f.recordingHint : f.pausedHint}</p>
+        <p className="ds-walkthrough-rec__hint">{recording ? f.recordingHint : f.pausedHint}</p>
       </div>
 
-      <div className="ds-flow-editor__section">
+      <div className="ds-walkthrough-editor__section">
         <span className="ds-field__label">{f.steps}</span>
-        {flow.steps.length === 0 ? (
-          <p className="ds-empty ds-flow-editor__empty">{recording ? f.noStepsRecording : f.noSteps}</p>
+        {walkthrough.steps.length === 0 ? (
+          <p className="ds-empty ds-walkthrough-editor__empty">{recording ? f.noStepsRecording : f.noSteps}</p>
         ) : (
-          <ol className="ds-flow-steps">
-            {flow.steps.map((step, index) => {
+          <ol className="ds-walkthrough-steps">
+            {walkthrough.steps.map((step, index) => {
               const name = screenName(step.route);
               // O cenário diz em que estado a tela abre; igual ao nome da tela, não diz nada.
               const scenarioTitle = step.scenario ? registry.scenario(step.scenario)?.title : undefined;
               const scenario = scenarioTitle !== name ? scenarioTitle : undefined;
               const number = index + 1;
               return (
-                <li key={index} className="ds-flow-step">
-                  <span className="ds-flow-step__n" aria-hidden="true">
+                <li key={index} className="ds-walkthrough-step">
+                  <span className="ds-walkthrough-step__n" aria-hidden="true">
                     {number}
                   </span>
-                  <div className="ds-flow-step__main">
-                    <div className="ds-flow-step__line">
+                  <div className="ds-walkthrough-step__main">
+                    <div className="ds-walkthrough-step__line">
                       {/* O número está na bolinha e na ordem da lista: o nome vai sem ele. */}
-                      <span className="ds-flow-step__name">{name ?? f.missingScreen(step.route)}</span>
-                      <span className="ds-flow-step__tools" role="group" aria-label={f.stepActions(number)}>
+                      <span className="ds-walkthrough-step__name">{name ?? f.missingScreen(step.route)}</span>
+                      <span className="ds-walkthrough-step__tools" role="group" aria-label={f.stepActions(number)}>
                         <button
                           type="button"
                           className="ds-btn ds-btn--icon ds-btn--small ds-btn--quiet"
@@ -490,7 +490,7 @@ function FlowEditor({
                           type="button"
                           className="ds-btn ds-btn--icon ds-btn--small ds-btn--quiet"
                           {...tip(f.moveDown(number))}
-                          disabled={index === flow.steps.length - 1}
+                          disabled={index === walkthrough.steps.length - 1}
                           onClick={() => move(index, 1)}
                         >
                           <Icon name="down" />
@@ -499,7 +499,7 @@ function FlowEditor({
                           type="button"
                           className="ds-btn ds-btn--icon ds-btn--small ds-btn--quiet"
                           {...tip(f.removeStep(number))}
-                          onClick={() => changeSteps(flow.steps.filter((_, at) => at !== index))}
+                          onClick={() => changeSteps(walkthrough.steps.filter((_, at) => at !== index))}
                         >
                           <Icon name="close" />
                         </button>
@@ -508,13 +508,13 @@ function FlowEditor({
                     {scenario && <span className="ds-item__hint">{scenario}</span>}
                     {index > 0 && (
                       <input
-                        className="ds-input ds-flow-step__via"
+                        className="ds-input ds-walkthrough-step__via"
                         value={step.via ?? ""}
                         placeholder={f.viaPlaceholder}
                         aria-label={f.viaField(number)}
                         onChange={(event) => {
                           const via = event.target.value;
-                          changeSteps(flow.steps.map((item, at) => (at === index ? { ...item, via: via || undefined } : item)));
+                          changeSteps(walkthrough.steps.map((item, at) => (at === index ? { ...item, via: via || undefined } : item)));
                         }}
                       />
                     )}
@@ -532,7 +532,7 @@ function FlowEditor({
             aria-label={f.addStep}
             onChange={(event) => {
               const route = event.target.value;
-              if (route) changeSteps([...flow.steps, { route }]);
+              if (route) changeSteps([...walkthrough.steps, { route }]);
             }}
           >
             <option value="" disabled>
@@ -548,13 +548,13 @@ function FlowEditor({
         </span>
       </div>
 
-      {copied && <CopyResult flow={flow} ok={copied.ok} />}
+      {copied && <CopyResult walkthrough={walkthrough} ok={copied.ok} />}
 
-      <div className="ds-flow-editor__footer">
+      <div className="ds-walkthrough-editor__footer">
         <button type="button" className="ds-btn ds-btn--primary" onClick={onFinish}>
           {f.done}
         </button>
-        <button type="button" className="ds-btn" disabled={flow.steps.length === 0} onClick={() => void copy(flow)}>
+        <button type="button" className="ds-btn" disabled={walkthrough.steps.length === 0} onClick={() => void copy(walkthrough)}>
           <Icon name="code" />
           <span>{f.copyCode}</span>
         </button>

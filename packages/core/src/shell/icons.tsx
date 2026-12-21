@@ -38,7 +38,7 @@ export type IconName =
   | "fit-selection"
   | "tidy"
   | "keyboard"
-  | "flows"
+  | "walkthroughs"
   | "record"
   | "trash"
   | "edit"
@@ -202,7 +202,7 @@ const PATHS: Record<IconName, ReactNode> = {
       <path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
     </>
   ),
-  flows: (
+  walkthroughs: (
     <>
       <rect x="3" y="4" width="6" height="6" rx="1.5" />
       <rect x="15" y="14" width="6" height="6" rx="1.5" />

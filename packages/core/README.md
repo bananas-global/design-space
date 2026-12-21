@@ -179,7 +179,7 @@ function OrderList({ context }: ScreenProps) {
 }
 ```
 
-Informações mostra rota, fluxo, descrição, os controles com o valor atual, o
+Informações mostra rota, grupo, descrição, os controles com o valor atual, o
 comportamento esperado (o do cenário ativo, senão `route.expected`) e os
 componentes (`route.components` mais os do cenário).
 
@@ -238,7 +238,7 @@ painel continuam vencendo. Id inexistente é erro de validação. Sem
 | Barra superior | Nome do produto; viewport (Celular 375, Tablet 768, Desktop 1280, Ajustar), girar, zoom 25–150%, revisão limpa, abrir em nova janela, copiar link, tema, painel e — quando a validação tem algo a dizer — o indicador de diagnóstico. |
 | Esquerda | **Telas** e **Componentes**, com contagem e busca sem acento nem caixa (nome, descrição, fluxo ou grupo, id e `source`). Telas agrupadas por fluxo (`route.group`), componentes por `group`. Redimensionável. |
 | Centro | O quadro do produto no tamanho do viewport, com zoom só de visualização — ou o [canvas](#o-canvas), com todos os componentes ou todas as telas. |
-| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um select por controle) e **Informações** (rota, fluxo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
+| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um select por controle) e **Informações** (rota, grupo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
 
 Sem Home: a raiz abre a primeira tela na primeira variação ou, sem telas, o
 primeiro componente. O tema segue o sistema, e a troca é lembrada.
@@ -365,15 +365,15 @@ animar. O que ficou de fora — guias e encaixe, ferramenta de mão fixa, toque,
 ligações entre telas — e os números de desempenho estão na
 [0022](../../docs/decisions/0022-canvas-no-centro.md).
 
-### Fluxos desenhados (proposta)
+### Caminhos (proposta)
 
-Um fluxo é o caminho de alguém pelas telas, na ordem, com o que leva de uma à
-outra. O produto declara em `flows`; cada passo é um endereço — a rota, os
-parâmetros do caminho, o cenário e os controles em que a tela abre — e `via`, o
+Um caminho é a passagem de alguém pelas telas, na ordem, com o que leva de uma à
+outra. O produto declara em `walkthroughs`; cada passo é um endereço — a rota, os
+parâmetros da rota, o cenário e os controles em que a tela abre — e `via`, o
 rótulo da seta que chega a ele:
 
 ```ts
-flows: [
+walkthroughs: [
   {
     id: "aprovar-uma-solicitacao",
     title: "Aprovar uma solicitação",
@@ -386,19 +386,19 @@ flows: [
 ],
 ```
 
-A aba **Fluxos** (com a etiqueta "beta" enquanto a proposta não é aceita), ao
-lado de Telas e Componentes, lista os fluxos e os passos;
-clicar num passo abre a tela nele. No canvas, a aba mostra um fluxo por linha,
-um quadro por passo, com setas. **Novo fluxo** abre o editor do rascunho,
+A aba **Caminhos** (com a etiqueta "beta" enquanto a proposta não é aceita), ao
+lado de Telas e Componentes, lista os caminhos e os passos;
+clicar num passo abre a tela nele. No canvas, a aba mostra um caminho por linha,
+um quadro por passo, com setas. **Novo caminho** abre o editor do rascunho,
 gravando: cada tela aberta depois dele — pela lista, pelo canvas ou dentro da
 UI do produto — vira um passo, até pausar. No editor também se dá nome,
 escreve o que leva a cada passo, reordena, tira e põe telas; **Concluir** volta
 à lista. O rascunho fica no navegador, e as ações dele (editar, copiar código,
-duplicar, apagar) ficam no menu "⋯" do fluxo; **Copiar código** escreve a
+duplicar, apagar) ficam no menu "⋯" do caminho; **Copiar código** escreve a
 declaração para colar aqui. Com
 acesso ao repositório do produto real, o caminho mais fiel é outro: um agente
-lê as navegações de lá e escreve `flows` direto. Ver a
-[0023](../../docs/decisions/0023-fluxos-desenhados.md), que ainda é proposta.
+lê as navegações de lá e escreve `walkthroughs` direto. Ver a
+[0023](../../docs/decisions/0023-caminhos.md), que ainda é proposta.
 
 ### Destacar componentes
 
@@ -480,10 +480,10 @@ rede declarados no cenário.
 | `zoom` | Zoom da visualização, 25–150. Omitido em 100. |
 | `theme`, `locale`, `source` | Variações declaradas pelo produto. `theme` e `locale` valem também com um componente aberto. |
 | `appearance` | Tema do chrome, `light` ou `dark`. Omitido: última escolha ou o sistema. |
-| `canvas` | `components`, `screens` ou `flows`: abre o [canvas](#o-canvas) no lugar da visão de um item. Só do chrome: não chega ao quadro. |
+| `canvas` | `components`, `screens` ou `walkthroughs`: abre o [canvas](#o-canvas) no lugar da visão de um item. Só do chrome: não chega ao quadro. |
 | `cam` | Câmera do canvas, `<x>_<y>_<zoom%>`: o ponto do plano no centro da vista e o zoom. Escrita sem criar entrada no histórico. Omitida: a última do navegador, ou tudo enquadrado. |
-| `flowId` | O [fluxo desenhado](#fluxos-desenhados-proposta) em que a tela aberta é um passo. Só do chrome. |
-| `flowStep` | O passo desse fluxo, a partir de 1: desempata a mesma tela duas vezes no fluxo. Só do chrome. |
+| `walkthroughId` | O [caminho](#caminhos-proposta) em que a tela aberta é um passo. Só do chrome. |
+| `walkthroughStep` | O passo desse caminho, a partir de 1: desempata a mesma tela duas vezes no caminho. Só do chrome. |
 | `chrome=0` | Revisão limpa: oculta o chrome do ambiente. |
 | `highlight=1` | Destaca os componentes do catálogo na tela. |
 | `panel=0` | Oculta o painel direito. |

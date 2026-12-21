@@ -82,29 +82,29 @@ export type Labels = {
     ungrouped: string;
     toggleGroup: (group: string) => string;
     resize: string;
-    /** A terceira aba: os fluxos desenhados. */
-    flowsTab: string;
+    /** A terceira aba: os caminhos. */
+    walkthroughsTab: string;
     /** Dica de uma aba fechada que tem etiqueta: o nome e a etiqueta. */
     tabTagged: (label: string, tag: string) => string;
   };
-  /** A aba Fluxos, o editor de rascunho e o canvas de fluxos. */
-  flows: {
+  /** A aba Caminhos, o editor de rascunho e o canvas de caminhos. */
+  walkthroughs: {
     region: string;
-    newFlow: string;
+    newWalkthrough: string;
     /** Nome de um rascunho novo, antes de alguém dar outro. */
     untitled: (n: number) => string;
-    /** Nome da cópia de um fluxo. */
+    /** Nome da cópia de um caminho. */
     copyOf: (title: string) => string;
     empty: string;
     emptyCanvas: string;
-    /** Etiqueta do fluxo que só existe neste navegador. */
+    /** Etiqueta do caminho que só existe neste navegador. */
     draft: string;
-    /** Etiqueta da aba Fluxos: a funcionalidade ainda está em teste e pode mudar. */
+    /** Etiqueta da aba Caminhos: a funcionalidade ainda está em teste e pode mudar. */
     beta: string;
-    /** Faixa no alto da lateral, gravando com a aba Fluxos fora da vista. */
+    /** Faixa no alto da lateral, gravando com a aba Caminhos fora da vista. */
     recording: (title: string) => string;
     stepsSoFar: (count: number) => string;
-    backToFlow: string;
+    backToWalkthrough: string;
     pause: string;
     record: string;
     recordingOn: string;
@@ -124,7 +124,7 @@ export type Labels = {
     removed: (title: string) => string;
     undo: string;
     duplicate: string;
-    /** Nome do menu de ações de um fluxo. */
+    /** Nome do menu de ações de um caminho. */
     actions: (title: string) => string;
     titleField: string;
     steps: string;
@@ -361,7 +361,7 @@ export const DEFAULT_LABELS: Labels = {
 
   sidebar: {
     region: "Navegação",
-    tabs: "Telas, componentes e fluxos",
+    tabs: "Telas, componentes e caminhos",
     screensTab: "Telas",
     componentsTab: "Componentes",
     searchPlaceholder: "Buscar",
@@ -374,22 +374,22 @@ export const DEFAULT_LABELS: Labels = {
     ungrouped: "Outros",
     toggleGroup: (group) => `Mostrar ou ocultar ${group}`,
     resize: "Redimensionar a navegação",
-    flowsTab: "Fluxos",
+    walkthroughsTab: "Caminhos",
     tabTagged: (label, tag) => `${label} (${tag})`,
   },
 
-  flows: {
-    region: "Canvas de fluxos",
-    newFlow: "Novo fluxo",
-    untitled: (n) => `Fluxo sem nome ${n}`,
+  walkthroughs: {
+    region: "Canvas de caminhos",
+    newWalkthrough: "Novo caminho",
+    untitled: (n) => `Caminho sem nome ${n}`,
     copyOf: (title) => `${title} (cópia)`,
-    empty: "Nenhum fluxo ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
-    emptyCanvas: "Nenhum fluxo com passos. Crie um na aba Fluxos.",
+    empty: "Nenhum caminho ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
+    emptyCanvas: "Nenhum caminho com passos. Crie um na aba Caminhos.",
     draft: "rascunho",
     beta: "beta",
     recording: (title) => `Gravando "${title}"`,
     stepsSoFar: (count) => (count === 1 ? "1 passo até agora" : `${count} passos até agora`),
-    backToFlow: "Ver o fluxo",
+    backToWalkthrough: "Ver o caminho",
     pause: "Pausar",
     record: "Gravar",
     recordingOn: "Gravando a navegação",
@@ -398,17 +398,17 @@ export const DEFAULT_LABELS: Labels = {
     pausedHint: "Navegue sem gravar, ou adicione telas abaixo.",
     edit: "Editar",
     editingDraft: "Editando rascunho",
-    back: "Voltar aos fluxos",
+    back: "Voltar aos caminhos",
     done: "Concluir",
     copyCode: "Copiar código",
-    copied: "Código copiado. Cole em flows, na definição do produto.",
+    copied: "Código copiado. Cole em walkthroughs, na definição do produto.",
     copyFailed: "Não deu para copiar. Selecione o código e copie à mão.",
     remove: "Apagar rascunho",
     removed: (title) => `"${title}" apagado.`,
     undo: "Desfazer",
     duplicate: "Duplicar como rascunho",
     actions: (title) => `Ações de ${title}`,
-    titleField: "Nome do fluxo",
+    titleField: "Nome do caminho",
     steps: "Passos",
     stepActions: (step) => `Ações do passo ${step}`,
     viaField: (step) => `O que leva ao passo ${step}`,
@@ -479,7 +479,7 @@ export const DEFAULT_LABELS: Labels = {
     rules: "Regras",
     components: "Componentes usados",
     ticket: "Ticket",
-    flow: "Fluxo",
+    flow: "Grupo",
     controls: "Controles",
   },
 
@@ -637,7 +637,7 @@ export const EN_US_LABELS: Labels = {
 
   sidebar: {
     region: "Navigation",
-    tabs: "Screens, components and flows",
+    tabs: "Screens, components and walkthroughs",
     screensTab: "Screens",
     componentsTab: "Components",
     searchPlaceholder: "Search",
@@ -650,22 +650,22 @@ export const EN_US_LABELS: Labels = {
     ungrouped: "Other",
     toggleGroup: (group) => `Show or hide ${group}`,
     resize: "Resize navigation",
-    flowsTab: "Flows",
+    walkthroughsTab: "Walkthroughs",
     tabTagged: (label, tag) => `${label} (${tag})`,
   },
 
-  flows: {
-    region: "Flows canvas",
-    newFlow: "New flow",
-    untitled: (n) => `Untitled flow ${n}`,
+  walkthroughs: {
+    region: "Walkthroughs canvas",
+    newWalkthrough: "New walkthrough",
+    untitled: (n) => `Untitled walkthrough ${n}`,
     copyOf: (title) => `${title} (copy)`,
-    empty: "No flows yet. Create one by recording a walk through the screens, or by building it by hand.",
-    emptyCanvas: "No flow has steps. Create one in the Flows tab.",
+    empty: "No walkthroughs yet. Create one by recording a walk through the screens, or by building it by hand.",
+    emptyCanvas: "No walkthrough has steps. Create one in the Walkthroughs tab.",
     draft: "draft",
     beta: "beta",
     recording: (title) => `Recording "${title}"`,
     stepsSoFar: (count) => (count === 1 ? "1 step so far" : `${count} steps so far`),
-    backToFlow: "View flow",
+    backToWalkthrough: "View walkthrough",
     pause: "Pause",
     record: "Record",
     recordingOn: "Recording navigation",
@@ -674,17 +674,17 @@ export const EN_US_LABELS: Labels = {
     pausedHint: "Browse without recording, or add screens below.",
     edit: "Edit",
     editingDraft: "Editing draft",
-    back: "Back to flows",
+    back: "Back to walkthroughs",
     done: "Done",
     copyCode: "Copy code",
-    copied: "Code copied. Paste it into flows, in the product definition.",
+    copied: "Code copied. Paste it into walkthroughs, in the product definition.",
     copyFailed: "Could not copy. Select the code and copy it by hand.",
     remove: "Delete draft",
     removed: (title) => `"${title}" deleted.`,
     undo: "Undo",
     duplicate: "Duplicate as a draft",
     actions: (title) => `${title} actions`,
-    titleField: "Flow name",
+    titleField: "Walkthrough name",
     steps: "Steps",
     stepActions: (step) => `Step ${step} actions`,
     viaField: (step) => `What leads to step ${step}`,
@@ -755,7 +755,7 @@ export const EN_US_LABELS: Labels = {
     rules: "Rules",
     components: "Components used",
     ticket: "Ticket",
-    flow: "Flow",
+    flow: "Group",
     controls: "Controls",
   },
 

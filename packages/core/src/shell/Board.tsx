@@ -1,8 +1,8 @@
 /**
  * Canvas: a segunda visão do centro. Em vez de um item por vez, todos os
- * componentes do catálogo — ou todas as telas, ou os fluxos desenhados — de uma
+ * componentes do catálogo — ou todas as telas, ou os caminhos — de uma
  * vez, cada um num quadro com o preview vivo do produto, num plano que se move
- * e se amplia. No de fluxos, cada fluxo é uma linha de passos, com setas.
+ * e se amplia. No de caminhos, cada caminho é uma linha de passos, com setas.
  *
  * Como funciona, em quatro partes:
  *
@@ -67,12 +67,12 @@ import {
   type BoardLayoutGroup,
 } from "../board/layout.js";
 import { MOUNT_CONCURRENCY, planMounts } from "../board/mounts.js";
-import { flowArrow, type Arrow } from "../board/arrows.js";
-import { flowItemId, isDraft, nextStepOf, parseFlowItemId } from "../flows/index.js";
+import { walkthroughArrow, type Arrow } from "../board/arrows.js";
+import { walkthroughItemId, isDraft, nextStepOf, parseWalkthroughItemId } from "../walkthroughs/index.js";
 import { boardStoreKey, parseBoardStore, serializeBoardStore, sizeKey } from "../board/store.js";
 import {
   componentLocation,
-  flowStepLocation,
+  walkthroughStepLocation,
   screenLocation,
   type DesignSpaceLocation,
 } from "../controls/state.js";
@@ -86,7 +86,7 @@ import {
 } from "../frame/index.js";
 import type { Registry } from "../registry/index.js";
 import { PARAM } from "../controls/params.js";
-import type { BoardKind, ControlsState, FlowDefinition, FlowStep, ViewportSetting } from "../types/index.js";
+import type { BoardKind, ControlsState, WalkthroughDefinition, WalkthroughStep, ViewportSetting } from "../types/index.js";
 import { useAreaSize } from "./Canvas.js";
 import { useFrameSync } from "./frameSync.js";
 import { Icon } from "./icons.js";
@@ -110,15 +110,15 @@ export type BoardProps = {
   focusRequest: { id: string; nonce: number } | undefined;
   /** Desliga o ponteiro nos quadros enquanto uma lateral é arrastada. */
   resizing: boolean;
-  /** Só no canvas de fluxos: os fluxos, declarados e rascunhos. */
-  flows?: FlowDefinition[];
+  /** Só no canvas de caminhos: os caminhos, declarados e rascunhos. */
+  walkthroughs?: WalkthroughDefinition[];
   onOpen: (id: string) => void;
   /** Fecha o item aberto: nada selecionado. */
   onClose: () => void;
   /** A câmera parou em outro lugar; vai para a URL. */
   onCamera: (camera: string) => void;
-  /** `flowStep`: no canvas de fluxos, o passo (a partir de 0) para onde o quadro foi. */
-  onFrameNavigate: (url: string, replace: boolean, flowStep?: number) => void;
+  /** `walkthroughStep`: no canvas de caminhos, o passo (a partir de 0) para onde o quadro foi. */
+  onFrameNavigate: (url: string, replace: boolean, walkthroughStep?: number) => void;
   onShortcut: (key: FrameShortcut) => void;
   onHighlightCounts: (counts: HighlightCounts | undefined) => void;
   /** O `<iframe>` do item aberto: "Abrir em nova janela" lê o endereço dele. */
@@ -154,8 +154,8 @@ const GROWTH_WINDOW = 1500;
 const SAVE_MS = 300;
 /** Quanto as setas movem a seleção com Shift, em px do plano. */
 const NUDGE_LARGE = 10;
-/** Entre os passos de um fluxo: cabe a seta e o rótulo dela. */
-const FLOW_GAP = 240;
+/** Entre os passos de um caminho: cabe a seta e o rótulo dela. */
+const WALKTHROUGH_GAP = 240;
 /** Altura, em px, que a barra do canvas toma na base: o enquadramento não põe nada embaixo dela. */
 const BAR_INSET = 40;
 
@@ -203,27 +203,27 @@ export function Board(props: BoardProps) {
   /* ------------------------------------------------------------- itens */
 
   const handoff = controls.handoff;
-  const flows = props.flows;
-  /** O passo de cada quadro do canvas de fluxos. */
+  const walkthroughs = props.walkthroughs;
+  /** O passo de cada quadro do canvas de caminhos. */
   const steps = useMemo(() => {
-    const map = new Map<string, { flow: string; index: number; step: FlowStep }>();
-    if (kind !== "flows") return map;
-    for (const flow of flows ?? []) {
-      flow.steps.forEach((step, index) => map.set(flowItemId(flow.id, index), { flow: flow.id, index, step }));
+    const map = new Map<string, { walkthrough: string; index: number; step: WalkthroughStep }>();
+    if (kind !== "walkthroughs") return map;
+    for (const walkthrough of walkthroughs ?? []) {
+      walkthrough.steps.forEach((step, index) => map.set(walkthroughItemId(walkthrough.id, index), { walkthrough: walkthrough.id, index, step }));
     }
     return map;
-  }, [flows, kind]);
+  }, [walkthroughs, kind]);
   const groups = useMemo(() => {
-    if (kind === "flows") {
+    if (kind === "walkthroughs") {
       const screens = new Map(registry.screensFor({ handoff }).map((screen) => [screen.id, screen.name]));
-      return (flows ?? []).map((flow) => ({
-        key: `flows:${flow.id}`,
-        title: flow.title,
-        tags: isDraft(flow) ? [labels.flows.draft] : [],
+      return (walkthroughs ?? []).map((walkthrough) => ({
+        key: `walkthroughs:${walkthrough.id}`,
+        title: walkthrough.title,
+        tags: isDraft(walkthrough) ? [labels.walkthroughs.draft] : [],
         // Passo de uma tela fora deste branch não tem quadro.
-        items: flow.steps.flatMap((step, index) => {
+        items: walkthrough.steps.flatMap((step, index) => {
           const name = screens.get(step.route);
-          return name ? [{ id: flowItemId(flow.id, index), name: labels.flows.stepName(index + 1, name) }] : [];
+          return name ? [{ id: walkthroughItemId(walkthrough.id, index), name: labels.walkthroughs.stepName(index + 1, name) }] : [];
         }),
       }));
     }
@@ -235,13 +235,13 @@ export function Board(props: BoardProps) {
         items: group.items.map((component) => ({ id: component.id, name: component.name })),
       }));
     }
-    return registry.flows({ handoff }).map((flow) => ({
-      key: `flow:${flow.name ?? ""}`,
-      title: flow.name ?? "",
+    return registry.flows({ handoff }).map((group) => ({
+      key: `flow:${group.name ?? ""}`,
+      title: group.name ?? "",
       tags: [] as string[],
-      items: flow.screens.map((screen) => ({ id: screen.id, name: screen.name })),
+      items: group.screens.map((screen) => ({ id: screen.id, name: screen.name })),
     }));
-  }, [flows, handoff, kind, labels.flows, labels.sidebar.ungrouped, registry]);
+  }, [walkthroughs, handoff, kind, labels.walkthroughs, labels.sidebar.ungrouped, registry]);
   const order = useMemo(() => groups.flatMap((group) => group.items.map((item) => item.id)), [groups]);
   const names = useMemo(
     () => new Map(groups.flatMap((group) => group.items.map((item) => [item.id, item.name] as const))),
@@ -268,7 +268,7 @@ export function Board(props: BoardProps) {
         kind === "components"
           ? componentLocation(registry, stableControls, id)
           : step
-            ? flowStepLocation(registry, stableControls, step.flow, step.index, step.step)
+            ? walkthroughStepLocation(registry, stableControls, step.walkthrough, step.index, step.step)
             : screenLocation(registry, stableControls, id);
       if (target) map.set(id, toFrameUrl(target.path, target.search));
     }
@@ -372,7 +372,7 @@ export function Board(props: BoardProps) {
       }
       wrap = wrapRef.current.value;
     }
-    return withPositions(layoutBoard(sized, { wrap, gap: kind === "flows" ? FLOW_GAP : undefined }), positions);
+    return withPositions(layoutBoard(sized, { wrap, gap: kind === "walkthroughs" ? WALKTHROUGH_GAP : undefined }), positions);
   }, [frameWidth, groups, kind, order, positions, sizeOf, unmeasured.length]);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
@@ -721,17 +721,17 @@ export function Board(props: BoardProps) {
         // Só o item aberto conduz a URL. Os outros mostram o estado inicial.
         if (id !== openRef.current) return;
         const current = propsRef.current;
-        let flowStep: number | undefined;
+        let walkthroughStep: number | undefined;
         if (current.kind !== "components") {
           const { path, search } = fromFrameUrl(url);
           let target: string | undefined;
-          if (current.kind === "flows") {
-            // No fluxo, o quadro vai para o passo seguinte que é aquela tela.
-            const item = parseFlowItemId(id);
-            const flow = item && current.flows?.find((candidate) => candidate.id === item.flow);
+          if (current.kind === "walkthroughs") {
+            // No caminho, o quadro vai para o passo seguinte que é aquela tela.
+            const item = parseWalkthroughItemId(id);
+            const walkthrough = item && current.walkthroughs?.find((candidate) => candidate.id === item.walkthrough);
             const scenario = new URLSearchParams(search).get(PARAM.scenario) ?? undefined;
-            flowStep = item && flow ? nextStepOf(current.registry, flow, item.index, { path, scenario }) : undefined;
-            target = item && flowStep !== undefined ? flowItemId(item.flow, flowStep) : undefined;
+            walkthroughStep = item && walkthrough ? nextStepOf(current.registry, walkthrough, item.index, { path, scenario }) : undefined;
+            target = item && walkthroughStep !== undefined ? walkthroughItemId(item.walkthrough, walkthroughStep) : undefined;
           } else {
             target = current.registry.screenForPath(path)?.id;
           }
@@ -753,7 +753,7 @@ export function Board(props: BoardProps) {
             }
           }
         }
-        current.onFrameNavigate(url, replace, flowStep);
+        current.onFrameNavigate(url, replace, walkthroughStep);
       },
       ready: (id) => {
         growth.current.delete(id);
@@ -1232,11 +1232,11 @@ export function Board(props: BoardProps) {
   const hasPositions = order.some((id) => positions[id] !== undefined);
   const anchors = new Map(layout.groups.map((group) => [group.key, group]));
   const frameKind = kind === "components" ? "component" : "screen";
-  // As setas ligam os passos que têm quadro, na ordem do fluxo.
+  // As setas ligam os passos que têm quadro, na ordem do caminho.
   const arrows = useMemo(() => {
     const list: { key: string; arrow: Arrow; via: string | undefined; active: boolean }[] = [];
-    if (kind !== "flows") return list;
-    const openFlow = openId ? parseFlowItemId(openId)?.flow : undefined;
+    if (kind !== "walkthroughs") return list;
+    const openWalkthrough = openId ? parseWalkthroughItemId(openId)?.walkthrough : undefined;
     for (const group of groups) {
       for (let index = 1; index < group.items.length; index += 1) {
         const from = layout.rects[group.items[index - 1]!.id];
@@ -1246,9 +1246,9 @@ export function Board(props: BoardProps) {
         if (!from || !to || !step) continue;
         list.push({
           key: toId,
-          arrow: flowArrow(from, to),
+          arrow: walkthroughArrow(from, to),
           via: step.step.via,
-          active: step.flow === openFlow,
+          active: step.walkthrough === openWalkthrough,
         });
       }
     }
@@ -1260,7 +1260,7 @@ export function Board(props: BoardProps) {
       ref={rootRef}
       className="ds-board"
       role="application"
-      aria-label={kind === "components" ? b.componentsRegion : kind === "flows" ? labels.flows.region : b.screensRegion}
+      aria-label={kind === "components" ? b.componentsRegion : kind === "walkthroughs" ? labels.walkthroughs.region : b.screensRegion}
       aria-activedescendant={openId !== undefined && order.includes(openId) ? itemDomId(domId, order.indexOf(openId)) : undefined}
       tabIndex={0}
       data-ready={ready ? "true" : undefined}
@@ -1418,8 +1418,8 @@ export function Board(props: BoardProps) {
         <p className="ds-board__empty ds-muted">
           {kind === "components"
             ? labels.sidebar.emptyComponents
-            : kind === "flows"
-              ? labels.flows.emptyCanvas
+            : kind === "walkthroughs"
+              ? labels.walkthroughs.emptyCanvas
               : labels.sidebar.emptyScreens}
         </p>
       )}

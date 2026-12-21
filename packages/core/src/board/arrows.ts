@@ -1,5 +1,5 @@
 /**
- * A seta entre dois quadros de um fluxo, em coordenadas do plano. Pura.
+ * A seta entre dois quadros de um caminho, em coordenadas do plano. Pura.
  *
  * Sai do lado de `from` que olha para `to` e entra no lado de `to` que olha
  * para `from`, numa curva que começa e termina perpendicular aos lados: na
@@ -25,7 +25,7 @@ type Side = "left" | "right" | "top" | "bottom";
 /** Quanto, no mínimo, a curva sai reta de cada lado, em px do plano. */
 const MIN_REACH = 40;
 
-export function flowArrow(from: Rect, to: Rect): Arrow {
+export function walkthroughArrow(from: Rect, to: Rect): Arrow {
   const a = center(from);
   const b = center(to);
   const dx = b.x - a.x;

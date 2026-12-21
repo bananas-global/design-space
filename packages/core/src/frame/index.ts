@@ -51,8 +51,8 @@ export const CHROME_ONLY_PARAMS: readonly string[] = [
   PARAM.rotated,
   PARAM.canvas,
   PARAM.camera,
-  PARAM.flow,
-  PARAM.flowStep,
+  PARAM.walkthrough,
+  PARAM.walkthroughStep,
 ];
 
 /**

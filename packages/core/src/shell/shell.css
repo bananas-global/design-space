@@ -473,7 +473,7 @@
 }
 
 /* Botões menores e sem borda, para ações dentro de uma linha: o menu "⋯" de
-   um fluxo, as ferramentas de um passo, voltar do editor. */
+   um caminho, as ferramentas de um passo, voltar do editor. */
 .ds-btn--small {
   height: 28px;
   padding: 0 8px;
@@ -502,34 +502,34 @@
   color: var(--ds-bg);
 }
 
-/* Aba Fluxos, lista: criar no alto; cada fluxo é um cabeçalho de grupo com o
+/* Aba Caminhos, lista: criar no alto; cada caminho é um cabeçalho de grupo com o
    menu de ações ao lado, e os passos embaixo, como os itens de um grupo. */
-.ds-flows__new.ds-btn {
+.ds-walkthroughs__new.ds-btn {
   margin: 4px 0 10px;
 }
 
 /* O menu fica no canto do cabeçalho, por cima dele: antes no documento, para
    o cabeçalho continuar logo antes dos passos (a linha-guia do grupo). */
-.ds-flow {
+.ds-walkthrough {
   position: relative;
 }
 
-.ds-flow > .ds-menu-anchor {
+.ds-walkthrough > .ds-menu-anchor {
   position: absolute;
   top: 2px;
   right: 0;
   z-index: 2;
 }
 
-.ds-group-section__head.ds-flow__toggle {
+.ds-group-section__head.ds-walkthrough__toggle {
   padding-right: 34px;
 }
 
-.ds-flow__notice {
+.ds-walkthrough__notice {
   padding: 2px 8px 6px 28px;
 }
 
-.ds-flow__undo {
+.ds-walkthrough__undo {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -542,7 +542,7 @@
   font-size: var(--ds-fs-sm);
 }
 
-.ds-flow__code.ds-input {
+.ds-walkthrough__code.ds-input {
   height: 160px;
   padding: 8px;
   font-family: var(--ds-mono);
@@ -551,7 +551,7 @@
   resize: vertical;
 }
 
-.ds-flow__steps {
+.ds-walkthrough__steps {
   padding-left: 0;
 }
 
@@ -609,36 +609,36 @@
 
 /* Editor de rascunho: uma coluna, de cima para baixo — voltar, nome,
    gravação, passos, ações. */
-.ds-flow-editor {
+.ds-walkthrough-editor {
   display: grid;
   gap: 14px;
   padding: 4px 2px 12px;
 }
 
-.ds-flow-editor__top {
+.ds-walkthrough-editor__top {
   display: flex;
   align-items: center;
   gap: 4px;
   margin-left: -4px;
 }
 
-.ds-flow-editor__kicker {
+.ds-walkthrough-editor__kicker {
   color: var(--ds-muted);
   font-size: var(--ds-fs-sm);
 }
 
-.ds-flow-editor__section {
+.ds-walkthrough-editor__section {
   display: grid;
   gap: 8px;
 }
 
-.ds-flow-editor__empty.ds-empty {
+.ds-walkthrough-editor__empty.ds-empty {
   padding: 10px;
   border: 1px dashed var(--ds-tint);
   border-radius: var(--ds-radius);
 }
 
-.ds-flow-editor__footer {
+.ds-walkthrough-editor__footer {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -646,7 +646,7 @@
 
 /* Gravação: uma caixa com o estado e o botão que o troca. Ligada, borda e
    ponto cheios; pausada, apagados. */
-.ds-flow-rec {
+.ds-walkthrough-rec {
   display: grid;
   gap: 4px;
   padding: 8px 8px 10px 10px;
@@ -654,27 +654,27 @@
   border-radius: var(--ds-radius);
 }
 
-.ds-flow-rec__line {
+.ds-walkthrough-rec__line {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.ds-flow-rec__line > .ds-flow-recording__title {
+.ds-walkthrough-rec__line > .ds-walkthrough-recording__title {
   flex: 1;
   min-width: 0;
 }
 
-.ds-flow-rec[data-on="true"] {
+.ds-walkthrough-rec[data-on="true"] {
   border-color: var(--ds-fg);
 }
 
-.ds-flow-rec:not([data-on="true"]) .ds-flow-recording__dot {
+.ds-walkthrough-rec:not([data-on="true"]) .ds-walkthrough-recording__dot {
   background: none;
   box-shadow: inset 0 0 0 1.5px var(--ds-muted);
 }
 
-.ds-flow-rec__hint {
+.ds-walkthrough-rec__hint {
   margin: 0;
   padding-left: 16px;
   color: var(--ds-muted);
@@ -684,21 +684,21 @@
 
 /* Passos no editor: número numa bolinha, ligada à do próximo por um traço;
    ao lado, o nome, o cenário e o campo do que leva até ali. */
-.ds-flow-steps {
+.ds-walkthrough-steps {
   display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.ds-flow-step {
+.ds-walkthrough-step {
   position: relative;
   display: flex;
   gap: 10px;
   padding-bottom: 12px;
 }
 
-.ds-flow-step:not(:last-child)::before {
+.ds-walkthrough-step:not(:last-child)::before {
   content: "";
   position: absolute;
   top: 24px;
@@ -708,7 +708,7 @@
   background: var(--ds-tint);
 }
 
-.ds-flow-step__n {
+.ds-walkthrough-step__n {
   display: grid;
   flex: none;
   place-items: center;
@@ -722,21 +722,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ds-flow-step__main {
+.ds-walkthrough-step__main {
   display: grid;
   flex: 1;
   gap: 4px;
   min-width: 0;
 }
 
-.ds-flow-step__line {
+.ds-walkthrough-step__line {
   display: flex;
   align-items: center;
   gap: 4px;
   min-height: 28px;
 }
 
-.ds-flow-step__name {
+.ds-walkthrough-step__name {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -748,24 +748,24 @@
 
 /* As ferramentas do passo aparecem com o ponteiro ou o foco na linha; sem
    ponteiro que paire, ficam sempre à vista. */
-.ds-flow-step__tools {
+.ds-walkthrough-step__tools {
   display: flex;
   flex: none;
 }
 
 @media (hover: hover) {
-  .ds-flow-step:not(:hover):not(:focus-within) .ds-flow-step__tools {
+  .ds-walkthrough-step:not(:hover):not(:focus-within) .ds-walkthrough-step__tools {
     opacity: 0;
   }
 }
 
-.ds-flow-step__via.ds-input {
+.ds-walkthrough-step__via.ds-input {
   height: 30px;
   font-size: var(--ds-fs-sm);
 }
 
 /* Gravando: uma faixa entre a busca e as abas, à vista em qualquer aba. */
-.ds-flow-recording {
+.ds-walkthrough-recording {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -776,7 +776,7 @@
   flex: none;
 }
 
-.ds-flow-recording__dot {
+.ds-walkthrough-recording__dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -784,13 +784,13 @@
   flex: none;
 }
 
-.ds-flow-recording__text {
+.ds-walkthrough-recording__text {
   display: grid;
   flex: 1;
   min-width: 0;
 }
 
-.ds-flow-recording__title {
+.ds-walkthrough-recording__title {
   overflow: hidden;
   color: var(--ds-fg);
   font-size: var(--ds-fs);
@@ -1667,7 +1667,7 @@
   touch-action: none;
   overscroll-behavior: none;
   /* O inverso do zoom, com piso: o que precisa ter o mesmo tamanho na tela em
-     qualquer zoom — a ponta e o rótulo das setas dos fluxos. */
+     qualquer zoom — a ponta e o rótulo das setas dos caminhos. */
   --ds-board-ink: calc(1 / max(var(--ds-board-zoom, 1), 0.2));
 }
 
@@ -1799,8 +1799,8 @@
   transform-origin: 0 100%;
 }
 
-/* Setas dos fluxos: atrás dos quadros, no plano. O traço tem a mesma espessura
-   na tela em qualquer zoom; a do fluxo aberto fica na cor do texto. */
+/* Setas dos caminhos: atrás dos quadros, no plano. O traço tem a mesma espessura
+   na tela em qualquer zoom; a do caminho aberto fica na cor do texto. */
 .ds-board__arrows {
   position: absolute;
   top: 0;

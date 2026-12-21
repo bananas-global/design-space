@@ -21,7 +21,7 @@ import type {
   BoardKind,
   ChromeTheme,
   ControlsState,
-  FlowStep,
+  WalkthroughStep,
   NavigateOptions,
   NetworkState,
   PanelTab,
@@ -163,8 +163,8 @@ export function parseControls(search: string, registry: Registry, path?: string)
     zoom: clampZoom(params.get(PARAM.zoom)),
     canvas,
     camera: canvas ? parseCameraParam(params.get(PARAM.camera)) : undefined,
-    flow: component ? undefined : params.get(PARAM.flow) || undefined,
-    flowStep: component || !params.get(PARAM.flow) ? undefined : parseFlowStep(params.get(PARAM.flowStep)),
+    walkthrough: component ? undefined : params.get(PARAM.walkthrough) || undefined,
+    walkthroughStep: component || !params.get(PARAM.walkthrough) ? undefined : parseWalkthroughStep(params.get(PARAM.walkthroughStep)),
     rotated: params.get(PARAM.rotated) === "1",
     highlight: params.get(PARAM.highlight) === "1",
     screenControls,
@@ -267,9 +267,9 @@ export function serializeControls(
     const camera = parseCameraParam(state.camera ?? null);
     if (camera) params.set(PARAM.camera, camera);
   }
-  if (state.flow && !state.component) {
-    params.set(PARAM.flow, state.flow);
-    if (state.flowStep !== undefined) params.set(PARAM.flowStep, String(state.flowStep));
+  if (state.walkthrough && !state.component) {
+    params.set(PARAM.walkthrough, state.walkthrough);
+    if (state.walkthroughStep !== undefined) params.set(PARAM.walkthroughStep, String(state.walkthroughStep));
   }
   if (state.rotated) params.set(PARAM.rotated, "1");
   if (state.highlight) params.set(PARAM.highlight, "1");
@@ -531,8 +531,8 @@ export function useDesignSpaceState(
         componentControls: undefined,
         canvas: controls.canvas ? "screens" : undefined,
         camera: controls.canvas === "screens" ? controls.camera : undefined,
-        flow: undefined,
-        flowStep: undefined,
+        walkthrough: undefined,
+        walkthroughStep: undefined,
       };
       push(scenario.route, serializeControls(next, registry, scenario.route), false);
     },
@@ -606,8 +606,8 @@ export function componentLocation(
     canvas: controls.canvas ? "components" : undefined,
     // A câmera é de cada canvas: vindo do de telas, ela não vale aqui.
     camera: controls.canvas === "components" ? controls.camera : undefined,
-    flow: undefined,
-    flowStep: undefined,
+    walkthrough: undefined,
+    walkthroughStep: undefined,
   };
   return { path: "/", search: serializeControls(next, registry) };
 }
@@ -638,8 +638,8 @@ export function screenLocation(
     componentControls: undefined,
     canvas: controls.canvas ? "screens" : undefined,
     camera: controls.canvas === "screens" ? controls.camera : undefined,
-    flow: undefined,
-    flowStep: undefined,
+    walkthrough: undefined,
+    walkthroughStep: undefined,
   };
   const path = first?.route ?? screen.href;
   return { path, search: serializeControls(next, registry, path) };
@@ -666,24 +666,24 @@ export function boardLocation(
     canvas: kind,
     // A câmera é de cada canvas: trocar de um para o outro não a leva junto.
     camera: controls.canvas === kind ? controls.camera : undefined,
-    flow: kind === "flows" ? controls.flow : undefined,
-    flowStep: undefined,
+    walkthrough: kind === "walkthroughs" ? controls.walkthrough : undefined,
+    walkthroughStep: undefined,
   };
   return { path: "/", search: serializeControls(next, registry, "/") };
 }
 
 /**
- * O endereço que abre um passo de um fluxo desenhado: a tela do passo, no
- * cenário, nos parâmetros e nos controles que ele pede, com o fluxo marcado.
- * No canvas de telas ou de fluxos, continua no mesmo canvas. `undefined` para
+ * O endereço que abre um passo de um caminho: a tela do passo, no
+ * cenário, nos parâmetros e nos controles que ele pede, com o caminho marcado.
+ * No canvas de telas ou de caminhos, continua no mesmo canvas. `undefined` para
  * tela que não existe ou está fora do handoff. Pura.
  */
-export function flowStepLocation(
+export function walkthroughStepLocation(
   registry: Registry,
   controls: ControlsState,
-  flowId: string,
+  walkthroughId: string,
   index: number,
-  step: FlowStep,
+  step: WalkthroughStep,
 ): DesignSpaceLocation | undefined {
   const screen = registry.screensFor({ handoff: controls.handoff }).find((s) => s.id === step.route);
   if (!screen) return undefined;
@@ -703,8 +703,8 @@ export function flowStepLocation(
     componentControls: undefined,
     canvas,
     camera: canvas === controls.canvas ? controls.camera : undefined,
-    flow: flowId,
-    flowStep: index + 1,
+    walkthrough: walkthroughId,
+    walkthroughStep: index + 1,
   };
   return { path, search: serializeControls(next, registry, path) };
 }
@@ -863,7 +863,7 @@ export function clampZoom(value: string | null): number {
  * valem como estão; qualquer outro valor não vazio (`canvas=1`) fica com o que
  * o endereço abre. Com um componente aberto, o canvas é sempre o do catálogo.
  */
-function parseFlowStep(value: string | null): number | undefined {
+function parseWalkthroughStep(value: string | null): number | undefined {
   const step = Number(value);
   return value && Number.isInteger(step) && step >= 1 ? step : undefined;
 }
@@ -875,7 +875,7 @@ function parseBoardKind(
 ): BoardKind | undefined {
   if (!value || value === "0") return undefined;
   if (hasComponent) return "components";
-  if (value === "components" || value === "screens" || value === "flows") return value;
+  if (value === "components" || value === "screens" || value === "walkthroughs") return value;
   return registry.screens.length > 0 ? "screens" : "components";
 }
 

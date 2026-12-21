@@ -167,7 +167,7 @@ describe("parseControls", () => {
 
   it("ignora parâmetros removidos na 0.7 e na 0.8", () => {
     const controls = parseControls(
-      "?view=ported&showPorted=1&kb=1&motion=1&scale=2&module=requests&flow=decide&step=2",
+      "?view=ported&showPorted=1&kb=1&motion=1&scale=2&module=requests&walkthrough=decide&step=2",
       registry,
     );
     expect(serializeControls(controls, registry)).toBe("");

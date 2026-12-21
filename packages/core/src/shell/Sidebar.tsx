@@ -1,5 +1,5 @@
 /**
- * Lateral esquerda: Telas, Componentes e Fluxos.
+ * Lateral esquerda: Telas, Componentes e Caminhos.
  *
  * Uma tela é uma rota, e as telas se agrupam por fluxo (`route.group`) como os
  * componentes se agrupam por `group`. Um componente é uma referência do
@@ -13,7 +13,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { groupScreens, groupTagsOf, type Registry, type ScreenNode } from "../registry/index.js";
 import type { BoardKind, ComponentPreview, HandoffScope } from "../types/index.js";
-import { FlowsPanel, RecordingBar, type FlowsTabProps } from "./FlowsPanel.js";
+import { WalkthroughsPanel, RecordingBar, type WalkthroughsTabProps } from "./WalkthroughsPanel.js";
 import { Icon, type IconName } from "./icons.js";
 import { useLabels } from "./labels.js";
 import { Resizer } from "./Resizer.js";
@@ -38,8 +38,8 @@ export type SidebarProps = {
   activeComponent: string | undefined;
   onOpenScreen: (screenId: string) => void;
   onOpenComponent: (componentId: string) => void;
-  /** A aba Fluxos: os fluxos desenhados, a gravação e os rascunhos. */
-  flows?: FlowsTabProps;
+  /** A aba Caminhos: os caminhos, a gravação e os rascunhos. */
+  walkthroughs?: WalkthroughsTabProps;
   /** Fora do fluxo, por cima do centro: janela estreita. */
   floating?: boolean;
   /** Só vale com `floating`: a navegação está à vista. */
@@ -61,7 +61,7 @@ export function Sidebar({
   activeComponent,
   onOpenScreen,
   onOpenComponent,
-  flows: flowsTab,
+  walkthroughs: walkthroughsTab,
   floating = false,
   open = true,
   onReveal,
@@ -92,19 +92,19 @@ export function Sidebar({
   // A aba segue o item aberto: um link de componente abre em Componentes. As
   // duas abas aparecem sempre, mesmo vazias — a aba vazia diz onde as telas
   // entram.
-  // Um passo de fluxo aberto fica na aba Fluxos. Com um rascunho no editor, a
+  // Um passo de caminho aberto fica na aba Caminhos. Com um rascunho no editor, a
   // aba não muda sozinha: gravar é abrir telas, e cada uma tiraria o editor da
   // vista.
   // Lido por ref: abrir e fechar o editor não é motivo para trocar de aba.
-  const activeFlow = flowsTab?.activeFlow;
-  const editingFlow = useRef(flowsTab?.editing);
-  editingFlow.current = flowsTab?.editing;
+  const activeWalkthrough = walkthroughsTab?.activeWalkthrough;
+  const editingWalkthrough = useRef(walkthroughsTab?.editing);
+  editingWalkthrough.current = walkthroughsTab?.editing;
   useEffect(() => {
-    if (editingFlow.current) return;
+    if (editingWalkthrough.current) return;
     if (activeComponent && hasComponents) setTab("components");
-    else if (activeFlow && activeScreen) setTab("flows");
+    else if (activeWalkthrough && activeScreen) setTab("walkthroughs");
     else if (activeScreen && hasScreens) setTab("screens");
-  }, [activeComponent, activeFlow, activeScreen, hasComponents, hasScreens]);
+  }, [activeComponent, activeWalkthrough, activeScreen, hasComponents, hasScreens]);
   const currentTab = controlledTab ?? tab;
   // Trocar de aba pelo clique: com a aba do chrome, é ele que troca.
   const selectTab = (next: SidebarTab) => {
@@ -113,10 +113,10 @@ export function Sidebar({
   };
 
   const hidden = floating && !open;
-  // Gravando com a aba Fluxos fora da vista: a faixa diz e leva de volta.
-  const recordingFlow =
-    flowsTab?.recording && currentTab !== "flows"
-      ? flowsTab.flows.find((flow) => flow.id === flowsTab.editing)
+  // Gravando com a aba Caminhos fora da vista: a faixa diz e leva de volta.
+  const recordingWalkthrough =
+    walkthroughsTab?.recording && currentTab !== "walkthroughs"
+      ? walkthroughsTab.walkthroughs.find((walkthrough) => walkthrough.id === walkthroughsTab.editing)
       : undefined;
   const onRevealRef = useRef(onReveal);
   onRevealRef.current = onReveal;
@@ -148,7 +148,7 @@ export function Sidebar({
     [handoff, query, registry],
   );
   const groups = useMemo(() => groupComponents(components, s.ungrouped), [components, s.ungrouped]);
-  const flows = useMemo(() => groupScreens(screens), [screens]);
+  const screenGroups = useMemo(() => groupScreens(screens), [screens]);
   const searching = query.trim().length > 0;
 
   // O item aberto fica à vista: um link direto para um item longe na lista
@@ -165,14 +165,14 @@ export function Sidebar({
   // campo, para dar para ver antes de apertar.
   const candidate = useMemo((): { tab: SidebarTab; id: string } | undefined => {
     if (!searching) return undefined;
-    const screen = flows[0]?.screens[0];
+    const screen = screenGroups[0]?.screens[0];
     const component = groups[0]?.items[0];
     const found: { tab: SidebarTab; id: string }[] = [];
     if (screen) found.push({ tab: "screens", id: screen.id });
     if (component) found.push({ tab: "components", id: component.id });
-    // A busca não olha os fluxos: da aba Fluxos, Enter abre o primeiro resultado das outras.
+    // A busca não olha os caminhos: da aba Caminhos, Enter abre o primeiro resultado das outras.
     return found.find((item) => item.tab === currentTab) ?? found[0];
-  }, [currentTab, flows, groups, searching]);
+  }, [currentTab, screenGroups, groups, searching]);
   const openCandidate = () => {
     if (!candidate) return;
     setTab(candidate.tab);
@@ -209,11 +209,11 @@ export function Sidebar({
         onEnter={openCandidate}
       />
 
-      {recordingFlow && flowsTab && (
+      {recordingWalkthrough && walkthroughsTab && (
         <RecordingBar
-          flow={recordingFlow}
-          onBack={() => selectTab("flows")}
-          onPause={() => flowsTab.onRecord(false)}
+          walkthrough={recordingWalkthrough}
+          onBack={() => selectTab("walkthroughs")}
+          onPause={() => walkthroughsTab.onRecord(false)}
         />
       )}
 
@@ -236,15 +236,15 @@ export function Sidebar({
           count={searching ? components.length : undefined}
           onSelect={() => selectTab("components")}
         />
-        {flowsTab && (
+        {walkthroughsTab && (
           <TabButton
-            id={tabId("flows")}
+            id={tabId("walkthroughs")}
             controls={listId}
-            icon="flows"
-            selected={currentTab === "flows"}
-            label={s.flowsTab}
-            tag={labels.flows.beta}
-            onSelect={() => selectTab("flows")}
+            icon="walkthroughs"
+            selected={currentTab === "walkthroughs"}
+            label={s.walkthroughsTab}
+            tag={labels.walkthroughs.beta}
+            onSelect={() => selectTab("walkthroughs")}
           />
         )}
       </div>
@@ -258,18 +258,18 @@ export function Sidebar({
         aria-labelledby={tabId(currentTab)}
         data-searching={searching ? "true" : undefined}
       >
-        {currentTab === "flows" && flowsTab ? (
-          <FlowsPanel registry={registry} handoff={handoff} {...flowsTab} />
-        ) : currentTab === "screens" || currentTab === "flows" ? (
+        {currentTab === "walkthroughs" && walkthroughsTab ? (
+          <WalkthroughsPanel registry={registry} handoff={handoff} {...walkthroughsTab} />
+        ) : currentTab === "screens" || currentTab === "walkthroughs" ? (
           !hasScreens ? (
             <p className="ds-empty">{s.emptyScreens}</p>
           ) : screens.length === 0 ? (
             <p className="ds-empty">{s.noMatch(query)}</p>
           ) : (
-            flows.map((flow) => {
+            screenGroups.map((group) => {
               const list = (
                 <ul className="ds-items">
-                  {flow.screens.map((screen) => (
+                  {group.screens.map((screen) => (
                     <ScreenItem
                       key={screen.id}
                       screen={screen}
@@ -281,16 +281,16 @@ export function Sidebar({
                 </ul>
               );
               // Telas sem fluxo: no topo, sem título.
-              if (flow.name === undefined) return <div key="" className="ds-group-section">{list}</div>;
-              const key = `screens:${flow.name}`;
+              if (group.name === undefined) return <div key="" className="ds-group-section">{list}</div>;
+              const key = `screens:${group.name}`;
               const isCollapsed = collapsed.has(key) && !searching;
               return (
                 <section key={key} className="ds-group-section">
                   <GroupHead
-                    name={flow.name}
-                    count={flow.screens.length}
+                    name={group.name}
+                    count={group.screens.length}
                     expanded={!isCollapsed}
-                    label={s.toggleGroup(flow.name)}
+                    label={s.toggleGroup(group.name)}
                     onToggle={() => toggleGroup(key)}
                   />
                   {!isCollapsed && list}
@@ -430,7 +430,7 @@ function TabButton({
       aria-selected={selected}
       aria-controls={controls}
       tabIndex={selected ? 0 : -1}
-      // Com etiqueta, o nome diz as duas com separação ("Fluxos (beta)"), em vez
+      // Com etiqueta, o nome diz as duas com separação ("Caminhos (beta)"), em vez
       // do texto colado dos dois.
       aria-label={tag ? tipText : undefined}
       {...{ [TIP_ATTRIBUTE]: selected ? undefined : tipText }}

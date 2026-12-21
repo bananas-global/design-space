@@ -261,7 +261,7 @@ protocolo do quadro (`highlight`).
   global do produto costuma reforçar `hidden`. O chrome passa a garantir isso
   sozinho. Há regra e trava.
 
-## 0.15.0 (2026-12-17) — não publicada
+## 0.15.0 (2026-12-21)
 
 **Minor.** Um campo opcional em `ComponentPreview`, dois campos em
 `ComponentPreviewProps` e o cartão Contexto com um componente aberto. Nenhum

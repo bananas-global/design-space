@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## 0.15.0 (2026-12-17) — não publicada
+## 0.15.0 (2026-12-21)
 
 **Minor.** Um campo opcional em `ComponentPreview`, dois campos em
 `ComponentPreviewProps` e o cartão Contexto com um componente aberto. Nenhum

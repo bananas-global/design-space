@@ -82,6 +82,63 @@ export type Labels = {
     ungrouped: string;
     toggleGroup: (group: string) => string;
     resize: string;
+    /** A terceira aba: os fluxos desenhados. */
+    flowsTab: string;
+    /** Dica de uma aba fechada que tem etiqueta: o nome e a etiqueta. */
+    tabTagged: (label: string, tag: string) => string;
+  };
+  /** A aba Fluxos, o editor de rascunho e o canvas de fluxos. */
+  flows: {
+    region: string;
+    newFlow: string;
+    /** Nome de um rascunho novo, antes de alguém dar outro. */
+    untitled: (n: number) => string;
+    /** Nome da cópia de um fluxo. */
+    copyOf: (title: string) => string;
+    empty: string;
+    emptyCanvas: string;
+    /** Etiqueta do fluxo que só existe neste navegador. */
+    draft: string;
+    /** Etiqueta da aba Fluxos: a funcionalidade ainda está em teste e pode mudar. */
+    beta: string;
+    /** Faixa no alto da lateral, gravando com a aba Fluxos fora da vista. */
+    recording: (title: string) => string;
+    stepsSoFar: (count: number) => string;
+    backToFlow: string;
+    pause: string;
+    record: string;
+    recordingOn: string;
+    recordingOff: string;
+    recordingHint: string;
+    pausedHint: string;
+    edit: string;
+    /** Sobre o editor: o que está aberto nele. */
+    editingDraft: string;
+    /** Voltar do editor para a lista (conclui). */
+    back: string;
+    done: string;
+    copyCode: string;
+    copied: string;
+    copyFailed: string;
+    remove: string;
+    removed: (title: string) => string;
+    undo: string;
+    duplicate: string;
+    /** Nome do menu de ações de um fluxo. */
+    actions: (title: string) => string;
+    titleField: string;
+    steps: string;
+    stepActions: (step: number) => string;
+    viaField: (step: number) => string;
+    viaPlaceholder: string;
+    moveUp: (step: number) => string;
+    moveDown: (step: number) => string;
+    removeStep: (step: number) => string;
+    addStep: string;
+    stepName: (step: number, screen: string) => string;
+    missingScreen: (route: string) => string;
+    noSteps: string;
+    noStepsRecording: string;
   };
   panel: {
     region: string;
@@ -205,6 +262,37 @@ export type Labels = {
     /** @deprecated Sem uso desde a 0.14. */
     defaultOption?: string;
   };
+  board: {
+    /** Nome da área do canvas, por o que ele mostra. */
+    componentsRegion: string;
+    screensRegion: string;
+    /** Os dois botões da barra que trocam a visão do centro. */
+    viewGroup: string;
+    focusView: string;
+    canvasView: string;
+    zoomGroup: string;
+    zoomIn: string;
+    zoomOut: string;
+    zoomReset: string;
+    fitAll: string;
+    fitSelection: string;
+    /** Desfaz as posições escolhidas à mão. */
+    tidy: string;
+    /** Nome do grupo de enquadrar e organizar, na barra do canvas. */
+    arrangeGroup: string;
+    /** Nome acessível do botão do zoom: começa pelo valor escrito nele. */
+    zoomResetAt: (percent: number) => string;
+    /** Botão que abre a lista de gestos e atalhos. */
+    help: string;
+    /** Nome do `<iframe>` de um quadro. */
+    frameTitle: (name: string) => string;
+    /** Mais de um quadro selecionado. */
+    selectedCount: (count: number) => string;
+    /** O quadro em que se está interagindo, e como sair. */
+    entered: (name: string) => string;
+    /** Os gestos e atalhos, na ordem da lista: o que fazer e o que acontece. */
+    gestures: readonly { keys: string; action: string }[];
+  };
   shell: {
     restoreChrome: string;
     frameTitle: (product: string) => string;
@@ -273,7 +361,7 @@ export const DEFAULT_LABELS: Labels = {
 
   sidebar: {
     region: "Navegação",
-    tabs: "Telas e componentes",
+    tabs: "Telas, componentes e fluxos",
     screensTab: "Telas",
     componentsTab: "Componentes",
     searchPlaceholder: "Buscar",
@@ -286,6 +374,53 @@ export const DEFAULT_LABELS: Labels = {
     ungrouped: "Outros",
     toggleGroup: (group) => `Mostrar ou ocultar ${group}`,
     resize: "Redimensionar a navegação",
+    flowsTab: "Fluxos",
+    tabTagged: (label, tag) => `${label} (${tag})`,
+  },
+
+  flows: {
+    region: "Canvas de fluxos",
+    newFlow: "Novo fluxo",
+    untitled: (n) => `Fluxo sem nome ${n}`,
+    copyOf: (title) => `${title} (cópia)`,
+    empty: "Nenhum fluxo ainda. Crie um gravando a navegação pelas telas, ou montando à mão.",
+    emptyCanvas: "Nenhum fluxo com passos. Crie um na aba Fluxos.",
+    draft: "rascunho",
+    beta: "beta",
+    recording: (title) => `Gravando "${title}"`,
+    stepsSoFar: (count) => (count === 1 ? "1 passo até agora" : `${count} passos até agora`),
+    backToFlow: "Ver o fluxo",
+    pause: "Pausar",
+    record: "Gravar",
+    recordingOn: "Gravando a navegação",
+    recordingOff: "Gravação pausada",
+    recordingHint: "Cada tela que você abrir, aqui ou dentro do centro, vira o próximo passo.",
+    pausedHint: "Navegue sem gravar, ou adicione telas abaixo.",
+    edit: "Editar",
+    editingDraft: "Editando rascunho",
+    back: "Voltar aos fluxos",
+    done: "Concluir",
+    copyCode: "Copiar código",
+    copied: "Código copiado. Cole em flows, na definição do produto.",
+    copyFailed: "Não deu para copiar. Selecione o código e copie à mão.",
+    remove: "Apagar rascunho",
+    removed: (title) => `"${title}" apagado.`,
+    undo: "Desfazer",
+    duplicate: "Duplicar como rascunho",
+    actions: (title) => `Ações de ${title}`,
+    titleField: "Nome do fluxo",
+    steps: "Passos",
+    stepActions: (step) => `Ações do passo ${step}`,
+    viaField: (step) => `O que leva ao passo ${step}`,
+    viaPlaceholder: "O que leva até aqui?",
+    moveUp: (step) => `Subir o passo ${step}`,
+    moveDown: (step) => `Descer o passo ${step}`,
+    removeStep: (step) => `Tirar o passo ${step}`,
+    addStep: "Adicionar uma tela",
+    stepName: (step, screen) => `${step}. ${screen}`,
+    missingScreen: (route) => `Tela fora deste branch: ${route}`,
+    noSteps: "Sem passos ainda.",
+    noStepsRecording: "Abra uma tela para ela virar o passo 1.",
   },
 
   panel: {
@@ -395,6 +530,45 @@ export const DEFAULT_LABELS: Labels = {
     truncated: "Fora deste bloco por tamanho (veja no preview)",
   },
 
+  board: {
+    componentsRegion: "Canvas de componentes",
+    screensRegion: "Canvas de telas",
+    viewGroup: "Visão do centro",
+    focusView: "Um item por vez",
+    canvasView: "Canvas",
+    zoomGroup: "Zoom do canvas",
+    zoomIn: "Aproximar (+)",
+    zoomOut: "Afastar (-)",
+    zoomReset: "Zoom em 100% (Shift+0)",
+    fitAll: "Enquadrar tudo (Shift+1)",
+    fitSelection: "Enquadrar a seleção (Shift+2)",
+    tidy: "Voltar ao arranjo automático",
+    arrangeGroup: "Enquadrar e organizar",
+    zoomResetAt: (percent) => `${percent}%. Voltar o zoom para 100% (Shift+0)`,
+    help: "Gestos e atalhos do canvas",
+    frameTitle: (name) => `Quadro de ${name}`,
+    selectedCount: (count) => `${count} quadros selecionados`,
+    entered: (name) => `Interagindo com ${name}. Esc sai do quadro.`,
+    gestures: [
+      { keys: "Rolar", action: "Mover a vista" },
+      { keys: "Espaço + arrastar, ou botão do meio", action: "Mover a vista" },
+      { keys: "Pinça, ou Cmd/Ctrl + rolar", action: "Zoom no ponto sob o cursor" },
+      { keys: "+ e -", action: "Aproximar e afastar" },
+      { keys: "Shift+0", action: "Zoom em 100%" },
+      { keys: "Shift+1", action: "Enquadrar tudo" },
+      { keys: "Shift+2", action: "Enquadrar a seleção" },
+      { keys: "Clique", action: "Selecionar um quadro" },
+      { keys: "Shift + clique", action: "Somar à seleção ou tirar dela" },
+      { keys: "Arrastar no vazio", action: "Selecionar o que o laço tocar" },
+      { keys: "Arrastar um quadro", action: "Mover; Shift prende a um eixo" },
+      { keys: "Setas", action: "Mover a seleção 1px; com Shift, 10px" },
+      { keys: "N e Shift+N", action: "Próximo quadro e anterior" },
+      { keys: "Cmd/Ctrl+A", action: "Selecionar todos" },
+      { keys: "Duplo clique, ou Enter", action: "Interagir dentro do quadro" },
+      { keys: "Esc", action: "Sair do quadro; desfazer o arrasto; limpar a seleção" },
+    ],
+  },
+
   shell: {
     restoreChrome: "Mostrar o chrome (Shift+C)",
     frameTitle: (product) => `Pré-visualização de ${product}`,
@@ -463,7 +637,7 @@ export const EN_US_LABELS: Labels = {
 
   sidebar: {
     region: "Navigation",
-    tabs: "Screens and components",
+    tabs: "Screens, components and flows",
     screensTab: "Screens",
     componentsTab: "Components",
     searchPlaceholder: "Search",
@@ -476,6 +650,53 @@ export const EN_US_LABELS: Labels = {
     ungrouped: "Other",
     toggleGroup: (group) => `Show or hide ${group}`,
     resize: "Resize navigation",
+    flowsTab: "Flows",
+    tabTagged: (label, tag) => `${label} (${tag})`,
+  },
+
+  flows: {
+    region: "Flows canvas",
+    newFlow: "New flow",
+    untitled: (n) => `Untitled flow ${n}`,
+    copyOf: (title) => `${title} (copy)`,
+    empty: "No flows yet. Create one by recording a walk through the screens, or by building it by hand.",
+    emptyCanvas: "No flow has steps. Create one in the Flows tab.",
+    draft: "draft",
+    beta: "beta",
+    recording: (title) => `Recording "${title}"`,
+    stepsSoFar: (count) => (count === 1 ? "1 step so far" : `${count} steps so far`),
+    backToFlow: "View flow",
+    pause: "Pause",
+    record: "Record",
+    recordingOn: "Recording navigation",
+    recordingOff: "Recording paused",
+    recordingHint: "Every screen you open, here or inside the center, becomes the next step.",
+    pausedHint: "Browse without recording, or add screens below.",
+    edit: "Edit",
+    editingDraft: "Editing draft",
+    back: "Back to flows",
+    done: "Done",
+    copyCode: "Copy code",
+    copied: "Code copied. Paste it into flows, in the product definition.",
+    copyFailed: "Could not copy. Select the code and copy it by hand.",
+    remove: "Delete draft",
+    removed: (title) => `"${title}" deleted.`,
+    undo: "Undo",
+    duplicate: "Duplicate as a draft",
+    actions: (title) => `${title} actions`,
+    titleField: "Flow name",
+    steps: "Steps",
+    stepActions: (step) => `Step ${step} actions`,
+    viaField: (step) => `What leads to step ${step}`,
+    viaPlaceholder: "What leads here?",
+    moveUp: (step) => `Move step ${step} up`,
+    moveDown: (step) => `Move step ${step} down`,
+    removeStep: (step) => `Remove step ${step}`,
+    addStep: "Add a screen",
+    stepName: (step, screen) => `${step}. ${screen}`,
+    missingScreen: (route) => `Screen not on this branch: ${route}`,
+    noSteps: "No steps yet.",
+    noStepsRecording: "Open a screen to make it step 1.",
   },
 
   panel: {
@@ -583,6 +804,45 @@ export const EN_US_LABELS: Labels = {
     removedScenarios: "Removed scenarios",
     removedScreens: "Removed screens",
     truncated: "Left out of this block for size (see the preview)",
+  },
+
+  board: {
+    componentsRegion: "Components canvas",
+    screensRegion: "Screens canvas",
+    viewGroup: "Center view",
+    focusView: "One item at a time",
+    canvasView: "Canvas",
+    zoomGroup: "Canvas zoom",
+    zoomIn: "Zoom in (+)",
+    zoomOut: "Zoom out (-)",
+    zoomReset: "Zoom to 100% (Shift+0)",
+    fitAll: "Zoom to fit (Shift+1)",
+    fitSelection: "Zoom to selection (Shift+2)",
+    tidy: "Back to the automatic arrangement",
+    arrangeGroup: "Fit and arrange",
+    zoomResetAt: (percent) => `${percent}%. Zoom to 100% (Shift+0)`,
+    help: "Canvas gestures and shortcuts",
+    frameTitle: (name) => `${name} frame`,
+    selectedCount: (count) => `${count} frames selected`,
+    entered: (name) => `Interacting with ${name}. Esc leaves the frame.`,
+    gestures: [
+      { keys: "Scroll", action: "Pan the view" },
+      { keys: "Space + drag, or middle button", action: "Pan the view" },
+      { keys: "Pinch, or Cmd/Ctrl + scroll", action: "Zoom at the point under the cursor" },
+      { keys: "+ and -", action: "Zoom in and out" },
+      { keys: "Shift+0", action: "Zoom to 100%" },
+      { keys: "Shift+1", action: "Zoom to fit" },
+      { keys: "Shift+2", action: "Zoom to selection" },
+      { keys: "Click", action: "Select a frame" },
+      { keys: "Shift + click", action: "Add to the selection or remove from it" },
+      { keys: "Drag on empty space", action: "Select what the marquee touches" },
+      { keys: "Drag a frame", action: "Move; Shift locks to one axis" },
+      { keys: "Arrow keys", action: "Move the selection 1px; with Shift, 10px" },
+      { keys: "N and Shift+N", action: "Next and previous frame" },
+      { keys: "Cmd/Ctrl+A", action: "Select all" },
+      { keys: "Double click, or Enter", action: "Interact inside the frame" },
+      { keys: "Esc", action: "Leave the frame; undo the drag; clear the selection" },
+    ],
   },
 
   shell: {

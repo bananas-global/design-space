@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — chrome revisto, destaque, etiquetas e grupos de controles
+## Não lançada — chrome revisto, destaque, etiquetas, grupos de controles, canvas e fluxos desenhados
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
 URL muda de sentido, e produto que não declara nada novo continua igual. O
@@ -20,16 +20,98 @@ chrome continua preto e branco, claro e escuro. O que é novo para o produto:
 - rótulos novos, todos com padrão e sobrescrevíveis por `theme.labels`:
   `topbar.copyFailed`, `topbar.highlightOutside`, `topbar.highlightNone`,
   `sidebar.searchClear`, `panel.searchClear`, `shell.frameSize` e
-  `highlight.noProps`. Só quem monta um objeto `Labels` inteiro, em vez de
-  `LabelsOverride`, precisa incluí-los;
+  `highlight.noProps`, e o grupo `board` inteiro (o canvas). Só quem monta um
+  objeto `Labels` inteiro, em vez de `LabelsOverride`, precisa incluí-los;
+- dois parâmetros de URL, só do chrome: `canvas` e `cam`. `ControlsState`
+  ganha os campos opcionais `canvas` e `camera`;
+- fluxos desenhados (protótipo, proposta 0023): o campo opcional
+  `ProductDefinition.flows`, os tipos `FlowDefinition` e `FlowStep` (ainda não
+  exportados), o valor `flows` em `canvas` e em `BoardKind`, os parâmetros do
+  chrome `flowId` e `flowStep` (`ControlsState.flow` e `flowStep`), e os
+  rótulos `sidebar.flowsTab`, `sidebar.tabTagged` e o grupo `flows`;
 - classes do chrome que deixaram de existir — `ds-vcards__action`,
   `ds-vcard__field--labeled` e `ds-visually-hidden` — e o token `--ds-hover`.
   Não são contrato, mas um teste de produto que as procure precisa mudar.
 
-O resto é comportamento e aparência do chrome, e uma mensagem interna nova no
-protocolo do quadro (`highlight`).
+O resto é comportamento e aparência do chrome, e mensagens internas novas no
+protocolo do quadro (`highlight`; `size`, `zoom` e `exit`, só de um quadro que
+está num canvas).
 
 ### Adicionado
+
+- **Canvas: uma segunda visão do centro.** A barra superior ganha a troca
+  entre "Um item por vez" (o padrão, como sempre foi) e "Canvas": um plano com
+  zoom e pan onde cada componente — ou cada tela, conforme a aba da navegação —
+  é um quadro com a UI viva do produto, num `<iframe>` próprio no mesmo
+  endereço da visão de um item. Componentes ficam do tamanho do conteúdo,
+  agrupados pelo `group`; telas, do tamanho do viewport escolhido, uma linha
+  por fluxo. Nenhum campo novo no contrato: produto existente não muda uma
+  linha, e nenhum preview precisa declarar tamanho.
+
+  - **Câmera.** Rolar move a vista nos dois eixos; espaço + arrastar e o botão
+    do meio também. Pinça e Cmd/Ctrl + rolar dão zoom no ponto do cursor, de
+    2% a 800%, e o navegador não dá zoom na página. `+`/`-`, `Shift+0` (100%),
+    `Shift+1` (enquadrar tudo) e `Shift+2` (enquadrar a seleção), também por
+    botões na barra do canvas. A câmera vai para a URL (`cam`) sem criar
+    entrada no histórico, e o navegador lembra a última.
+  - **Seleção.** Clicar num quadro abre o item — URL, lista e painel
+    acompanham —, e clicar na lista leva a câmera ao quadro. `Shift` + clique,
+    laço, `Cmd/Ctrl+A`, `N`/`Shift+N` e `Esc`; `Esc` no meio de um arrasto ou
+    do laço desfaz o gesto. Contorno e nome com espessura e tamanho constantes
+    na tela. Canvas sem nada aberto é um estado válido: a raiz não redireciona,
+    nem quando o produto tem uma tela em `/`. Trocar de visão entra no
+    histórico do navegador; selecionar dentro do canvas, não.
+  - **Variações.** O painel continua igual e vale para o quadro aberto; os
+    outros ficam no estado inicial. A matriz faz o quadro do componente
+    crescer, e os vizinhos andam.
+  - **Organizar.** Arrastar um quadro ou vários (`Shift` prende a um eixo;
+    setas movem 1 px, 10 com `Shift`). A posição fica no navegador, por
+    produto; "Voltar ao arranjo automático" apaga.
+  - **Entrar no quadro.** Fora de uso o quadro é inerte: não recebe ponteiro,
+    foco nem leitor de tela. Duplo clique ou `Enter` entra, e a UI do produto
+    responde; `Esc` — mesmo com o foco dentro do quadro, a menos que a UI do
+    produto já o tenha usado, para fechar um diálogo dela — ou um clique fora,
+    ou o foco indo para a lateral, sai. A medida que o componente manda
+    enquanto está em uso vale quando ele sai. Um componente em uso abre até o viewport. Numa tela em uso, navegar
+    pela UI do produto leva a seleção e a câmera ao quadro da outra tela, e
+    voltar e avançar do navegador desfazem.
+  - **Catálogo grande.** Só são montados os quadros perto da vista e legíveis
+    no zoom atual, até 64 por vez e 4 carregando ao mesmo tempo; o tamanho
+    medido é lembrado. Com 55 componentes, tudo montado em ~1,2 s e 60 fps em
+    pan e zoom; com 201, nunca mais de 64 documentos vivos.
+  - **Acesso.** Tudo o que o ponteiro faz tem teclado; entrar, sair e o
+    tamanho da seleção são anunciados; `prefers-reduced-motion` tira a
+    animação da câmera; a lista de gestos abre por um botão.
+
+  Sem dependência nova. Ficaram de fora, e registrados: guias e encaixe, ferramenta de mão fixa, toque e
+  arranjo num arquivo versionado. Não verificado: pinça física de trackpad,
+  Safari e leitor de tela. Ver a
+  [0022](../../docs/decisions/0022-canvas-no-centro.md), que ainda é proposta:
+  traz a tabela de gestos estudados, as alternativas ao `<iframe>` por quadro,
+  os números e o que pede decisão de quem mantém o motor.
+
+- **Fluxos desenhados (protótipo).** Um fluxo é o caminho de alguém pelas
+  telas, na ordem: `ProductDefinition.flows`, cada passo um endereço — rota,
+  parâmetros do caminho, cenário e controles — e `via`, o rótulo da seta que
+  chega a ele. A lateral ganha a terceira aba, **Fluxos**, com a etiqueta
+  "beta" e os passos de cada fluxo; clicar num passo abre a tela nele. O canvas ganha
+  `canvas=flows`: um fluxo por linha, um quadro por passo, setas com o rótulo
+  no meio, de traço e texto constantes na tela; navegar dentro de um passo em
+  uso leva ao passo seguinte que é aquela tela.
+
+  **Novo fluxo** abre o editor de um rascunho, gravando: cada tela aberta
+  depois dele — pela lista, pelo canvas ou dentro da UI do produto — vira um
+  passo, até pausar. No editor também se dá nome, escreve o que leva a cada
+  passo, reordena, tira e põe telas; "Concluir" volta à lista. O rascunho fica
+  no navegador, por produto; as ações de um fluxo ficam num menu "⋯" com texto
+  (editar, copiar código, duplicar, apagar com "Desfazer"), e **Copiar
+  código** escreve a declaração para colar em `flows`.
+  Validação nova: fluxo sem id, id repetido, sem título, passo com rota ou
+  cenário que não existe, ou cenário de outra tela (erros); fluxo sem passos
+  (aviso). O template declara dois fluxos. Ver a
+  [0023](../../docs/decisions/0023-fluxos-desenhados.md), que ainda é
+  proposta: o nome colide com o "fluxo" de `route.group`, e o critério dos dois
+  produtos não está cumprido.
 
 - **Grupos de controles num componente do catálogo.** Um item de
   `ComponentPreview.controls` pode ser um grupo — `{ id, title, controls,

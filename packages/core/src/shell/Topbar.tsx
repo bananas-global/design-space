@@ -66,6 +66,13 @@ export type TopbarProps = {
   /** Abre o quadro sozinho numa janela própria, para ferramenta de captura. */
   onOpenFrame: () => void;
   onToggleTheme: () => void;
+  /**
+   * O centro em canvas. Com ele, o zoom da barra sai: o canvas tem o próprio,
+   * junto dele. Ausente, a barra não oferece a troca.
+   */
+  canvas?: { active: boolean; onChange: (active: boolean) => void };
+  /** Sem item aberto no canvas não há quadro para abrir numa janela. */
+  openFrameDisabled?: boolean;
   /** Só existem quando a lateral correspondente não cabe na janela. */
   navToggle?: SideToggle;
   panelToggle?: SideToggle;
@@ -89,6 +96,8 @@ export function Topbar({
   onCleanReview,
   onOpenFrame,
   onToggleTheme,
+  canvas,
+  openFrameDisabled = false,
   navToggle,
   panelToggle,
 }: TopbarProps) {
@@ -153,6 +162,29 @@ export function Topbar({
       </div>
 
       <div className="ds-topbar__view">
+        {canvas && (
+          <div className="ds-group" role="group" aria-label={labels.board.viewGroup}>
+            <button
+              type="button"
+              className="ds-btn ds-btn--icon"
+              aria-pressed={!canvas.active}
+              {...tip(labels.board.focusView)}
+              onClick={() => canvas.onChange(false)}
+            >
+              <Icon name="frame" />
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--icon"
+              aria-pressed={canvas.active}
+              {...tip(labels.board.canvasView)}
+              onClick={() => canvas.onChange(true)}
+            >
+              <Icon name="board" />
+            </button>
+          </div>
+        )}
+
         <div className="ds-group" role="group" aria-label={t.viewportGroup}>
           {PRESETS.map((preset) => {
             const label = labels.viewport[preset.id] ?? preset.id;
@@ -181,34 +213,36 @@ export function Topbar({
           </button>
         </div>
 
-        <div className="ds-group" role="group">
-          <button
-            type="button"
-            className="ds-btn ds-btn--icon"
-            {...tip(t.zoomOut)}
-            disabled={zoom <= ZOOM_MIN}
-            onClick={() => onZoom(nextZoom(zoom, -1))}
-          >
-            <Icon name="minus" />
-          </button>
-          <button
-            type="button"
-            className="ds-btn ds-btn--zoom"
-            {...tip(t.zoomReset)}
-            onClick={() => onZoom(ZOOM_DEFAULT)}
-          >
-            {t.zoomValue(zoom)}
-          </button>
-          <button
-            type="button"
-            className="ds-btn ds-btn--icon"
-            {...tip(t.zoomIn)}
-            disabled={zoom >= ZOOM_MAX}
-            onClick={() => onZoom(nextZoom(zoom, 1))}
-          >
-            <Icon name="plus" />
-          </button>
-        </div>
+        {!canvas?.active && (
+          <div className="ds-group" role="group">
+            <button
+              type="button"
+              className="ds-btn ds-btn--icon"
+              {...tip(t.zoomOut)}
+              disabled={zoom <= ZOOM_MIN}
+              onClick={() => onZoom(nextZoom(zoom, -1))}
+            >
+              <Icon name="minus" />
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--zoom"
+              {...tip(t.zoomReset)}
+              onClick={() => onZoom(ZOOM_DEFAULT)}
+            >
+              {t.zoomValue(zoom)}
+            </button>
+            <button
+              type="button"
+              className="ds-btn ds-btn--icon"
+              {...tip(t.zoomIn)}
+              disabled={zoom >= ZOOM_MAX}
+              onClick={() => onZoom(nextZoom(zoom, 1))}
+            >
+              <Icon name="plus" />
+            </button>
+          </div>
+        )}
 
         <button
           type="button"
@@ -237,6 +271,7 @@ export function Topbar({
           type="button"
           className="ds-btn ds-btn--icon"
           {...tip(t.openFrame)}
+          disabled={openFrameDisabled}
           onClick={onOpenFrame}
         >
           <Icon name="external" />

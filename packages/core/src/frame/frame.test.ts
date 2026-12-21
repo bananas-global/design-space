@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BOARD_ATTRIBUTE,
   FRAME_PARAM,
   acceptFrameMessage,
+  boardFrameKind,
   frameKey,
   fromFrameUrl,
   isFrameMode,
@@ -189,5 +191,61 @@ describe("modo quadro", () => {
     const win = { location: { search: "?scenario=a" }, frameElement: null } as unknown as Window;
     expect(isFrameMode(win)).toBe(false);
     expect(isFrameMode(undefined)).toBe(false);
+  });
+});
+
+describe("quadro num canvas", () => {
+  it("canvas e câmera são do chrome: não chegam ao endereço do quadro", () => {
+    expect(toFrameUrl("/", "?component=actions.button&canvas=components&cam=10_20_50")).toBe(
+      `/?component=actions.button&${FRAME_PARAM}=1`,
+    );
+  });
+
+  it("uma navegação vinda do quadro não derruba o canvas nem a câmera do chrome", () => {
+    expect(mergeChromeParams("?scenario=queue", "?scenario=detail&canvas=screens&cam=10_20_50")).toBe(
+      "?scenario=queue&canvas=screens&cam=10_20_50",
+    );
+  });
+
+  it("o quadro sabe que está num canvas pelo `<iframe>` que o contém", () => {
+    const inside = (value: string | null) =>
+      ({ frameElement: { getAttribute: (name: string) => (name === BOARD_ATTRIBUTE ? value : null) } }) as unknown as Window;
+    expect(boardFrameKind(inside("component"))).toBe("component");
+    expect(boardFrameKind(inside("screen"))).toBe("screen");
+    expect(boardFrameKind(inside("outra-coisa"))).toBeUndefined();
+    expect(boardFrameKind(inside(null))).toBeUndefined();
+    // Janela própria, e quadro em outra origem (ler `frameElement` lança).
+    expect(boardFrameKind({ frameElement: null } as unknown as Window)).toBeUndefined();
+    const foreign = Object.defineProperty({}, "frameElement", {
+      get() {
+        throw new Error("cross-origin");
+      },
+    }) as Window;
+    expect(boardFrameKind(foreign)).toBeUndefined();
+  });
+
+  describe("mensagens do canvas", () => {
+    const source = {} as MessageEventSource;
+    const expected = { origin: "https://review.example.test", source };
+    const accept = (data: unknown) => acceptFrameMessage({ origin: expected.origin, source, data }, expected);
+
+    it("aceita o tamanho do conteúdo só com números finitos e não negativos", () => {
+      expect(accept({ ds: 1, type: "size", x: 0, y: 12, width: 320, height: 96 })).toBeDefined();
+      for (const patch of [{ width: -1 }, { height: Number.NaN }, { x: "0" }, { y: undefined }, { width: Infinity }]) {
+        expect(accept({ ds: 1, type: "size", x: 0, y: 0, width: 10, height: 10, ...patch })).toBeUndefined();
+      }
+    });
+
+    it("aceita a pinça vinda de dentro do quadro, nos dois sentidos", () => {
+      expect(accept({ ds: 1, type: "zoom", deltaY: -4.5, x: 100, y: 40 })).toBeDefined();
+      expect(accept({ ds: 1, type: "zoom", deltaY: 12, x: 0, y: 0 })).toBeDefined();
+      expect(accept({ ds: 1, type: "zoom", deltaY: "4", x: 0, y: 0 })).toBeUndefined();
+      expect(accept({ ds: 1, type: "zoom", deltaY: 4 })).toBeUndefined();
+    });
+
+    it("aceita o pedido de saída e recusa tipo desconhecido", () => {
+      expect(accept({ ds: 1, type: "exit" })).toEqual({ ds: 1, type: "exit" });
+      expect(accept({ ds: 1, type: "enter" })).toBeUndefined();
+    });
   });
 });

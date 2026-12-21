@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { parseControls, resolveViewport, serializeControls } from "./state.js";
+import {
+  boardLocation,
+  componentLocation,
+  parseCameraParam,
+  parseControls,
+  resolveViewport,
+  screenLocation,
+  serializeControls,
+} from "./state.js";
 import { createRegistry } from "../registry/index.js";
 import type { ProductDefinition, RouteDefinition } from "../types/index.js";
 
@@ -257,5 +265,80 @@ describe("resolveViewport", () => {
       id: "custom",
       width: 640,
     });
+  });
+});
+
+describe("canvas na URL", () => {
+  it("sem o parâmetro, a visão é a de um item, como sempre foi", () => {
+    const controls = parseControls("?scenario=requests.approve-blocked", registry);
+    expect(controls.canvas).toBeUndefined();
+    expect(controls.camera).toBeUndefined();
+    expect(serializeControls(controls, registry)).toBe("?scenario=requests.approve-blocked");
+  });
+
+  it("lê qual canvas, e com `1` ou valor desconhecido deduz pelo que está aberto", () => {
+    expect(parseControls("?canvas=components", registry).canvas).toBe("components");
+    expect(parseControls("?canvas=screens", registry).canvas).toBe("screens");
+    expect(parseControls("?canvas=1", registry).canvas).toBe("screens");
+    expect(parseControls("?canvas=1&component=actions.button", registry).canvas).toBe("components");
+    expect(parseControls("?canvas=0", registry).canvas).toBeUndefined();
+    expect(parseControls("?canvas=", registry).canvas).toBeUndefined();
+  });
+
+  it("componente aberto vence o canvas de telas pedido na mesma URL", () => {
+    expect(parseControls("?canvas=screens&component=actions.button", registry).canvas).toBe("components");
+  });
+
+  it("a câmera só existe com o canvas, e malformada é ignorada", () => {
+    expect(parseControls("?canvas=components&cam=120_-40_50", registry).camera).toBe("120_-40_50");
+    expect(parseControls("?cam=120_-40_50", registry).camera).toBeUndefined();
+    expect(parseControls("?canvas=components&cam=perto", registry).camera).toBeUndefined();
+    expect(parseCameraParam("1_2_0")).toBeUndefined();
+    expect(parseCameraParam(null)).toBeUndefined();
+  });
+
+  it("faz round-trip de canvas e câmera, sem escapar a câmera", () => {
+    const search = "?component=actions.button&fixture=disabled&canvas=components&cam=120_-40_50";
+    const controls = parseControls(search, registry);
+    expect(serializeControls(controls, registry)).toBe(search);
+    expect(parseControls(serializeControls(controls, registry), registry)).toEqual(controls);
+  });
+
+  it("abrir um item no canvas continua no canvas dele e guarda a câmera só do mesmo canvas", () => {
+    const inComponents = parseControls("?canvas=components&cam=1_2_50&appearance=dark", registry);
+    const component = componentLocation(registry, inComponents, "actions.button")!;
+    expect(component.path).toBe("/");
+    expect(component.search).toBe("?component=actions.button&fixture=disabled&appearance=dark&canvas=components&cam=1_2_50");
+
+    const screen = screenLocation(registry, inComponents, "/requests/:id")!;
+    const opened = parseControls(screen.search, registry, screen.path);
+    expect(opened.canvas).toBe("screens");
+    expect(opened.camera).toBeUndefined();
+    expect(screen.search).toContain("appearance=dark");
+  });
+
+  it("fora do canvas, abrir um item não entra nele", () => {
+    const plain = parseControls("", registry);
+    expect(componentLocation(registry, plain, "actions.button")!.search).not.toContain("canvas");
+    expect(screenLocation(registry, plain, "/requests/:id")!.search).not.toContain("canvas");
+  });
+
+  it("o canvas sem item aberto fica na raiz, sem cenário nem componente, e guarda o ambiente", () => {
+    const open = parseControls(
+      "?component=actions.button&canvas=components&cam=1_2_50&viewport=mobile",
+      registry,
+    );
+    expect(boardLocation(registry, open, "components")).toEqual({
+      path: "/",
+      search: "?viewport=mobile&canvas=components&cam=1_2_50",
+    });
+    // Trocar de canvas não leva a câmera do outro.
+    expect(boardLocation(registry, open, "screens").search).toBe("?viewport=mobile&canvas=screens");
+  });
+
+  it("item que não existe ou fora do handoff não tem endereço", () => {
+    const controls = parseControls("?canvas=components", registry);
+    expect(componentLocation(registry, controls, "nao.existe")).toBeUndefined();
+    expect(screenLocation(registry, controls, "/nao/existe")).toBeUndefined();
   });
 });

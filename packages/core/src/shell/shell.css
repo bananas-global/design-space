@@ -472,6 +472,332 @@
   border-left: 1px solid var(--ds-border);
 }
 
+/* Botões menores e sem borda, para ações dentro de uma linha: o menu "⋯" de
+   um fluxo, as ferramentas de um passo, voltar do editor. */
+.ds-btn--small {
+  height: 28px;
+  padding: 0 8px;
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-btn--small.ds-btn--icon {
+  width: 28px;
+  padding: 0;
+}
+
+.ds-btn--quiet {
+  border-color: transparent;
+  color: var(--ds-muted);
+}
+
+.ds-btn--quiet:hover:not(:disabled) {
+  color: var(--ds-fg);
+}
+
+/* A ação principal de uma vista: cheio na cor do texto. */
+.ds-btn--primary,
+.ds-btn--primary:hover:not(:disabled) {
+  border-color: var(--ds-fg);
+  background: var(--ds-fg);
+  color: var(--ds-bg);
+}
+
+/* Aba Fluxos, lista: criar no alto; cada fluxo é um cabeçalho de grupo com o
+   menu de ações ao lado, e os passos embaixo, como os itens de um grupo. */
+.ds-flows__new.ds-btn {
+  margin: 4px 0 10px;
+}
+
+/* O menu fica no canto do cabeçalho, por cima dele: antes no documento, para
+   o cabeçalho continuar logo antes dos passos (a linha-guia do grupo). */
+.ds-flow {
+  position: relative;
+}
+
+.ds-flow > .ds-menu-anchor {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  z-index: 2;
+}
+
+.ds-group-section__head.ds-flow__toggle {
+  padding-right: 34px;
+}
+
+.ds-flow__notice {
+  padding: 2px 8px 6px 28px;
+}
+
+.ds-flow__undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-flow__code.ds-input {
+  height: 160px;
+  padding: 8px;
+  font-family: var(--ds-mono);
+  font-size: var(--ds-fs-sm);
+  white-space: pre;
+  resize: vertical;
+}
+
+.ds-flow__steps {
+  padding-left: 0;
+}
+
+/* Menu de ações: abre embaixo do botão, alinhado à direita, por cima da lista. */
+.ds-menu-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
+.ds-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: grid;
+  min-width: 200px;
+  padding: 4px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+}
+
+.ds-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ds-row-h);
+  padding: 0 8px;
+  border: 0;
+  border-radius: calc(var(--ds-radius) - 2px);
+  background: none;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ds-menu__item .ds-icon {
+  color: var(--ds-muted);
+}
+
+.ds-menu__item:hover:not(:disabled),
+.ds-menu__item:focus-visible {
+  background: var(--ds-tint-hover);
+  outline: 0;
+}
+
+.ds-menu__item:disabled {
+  color: var(--ds-muted);
+  cursor: default;
+  opacity: 0.5;
+}
+
+/* Editor de rascunho: uma coluna, de cima para baixo — voltar, nome,
+   gravação, passos, ações. */
+.ds-flow-editor {
+  display: grid;
+  gap: 14px;
+  padding: 4px 2px 12px;
+}
+
+.ds-flow-editor__top {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -4px;
+}
+
+.ds-flow-editor__kicker {
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-flow-editor__section {
+  display: grid;
+  gap: 8px;
+}
+
+.ds-flow-editor__empty.ds-empty {
+  padding: 10px;
+  border: 1px dashed var(--ds-tint);
+  border-radius: var(--ds-radius);
+}
+
+.ds-flow-editor__footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Gravação: uma caixa com o estado e o botão que o troca. Ligada, borda e
+   ponto cheios; pausada, apagados. */
+.ds-flow-rec {
+  display: grid;
+  gap: 4px;
+  padding: 8px 8px 10px 10px;
+  border: 1px solid var(--ds-tint);
+  border-radius: var(--ds-radius);
+}
+
+.ds-flow-rec__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ds-flow-rec__line > .ds-flow-recording__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-flow-rec[data-on="true"] {
+  border-color: var(--ds-fg);
+}
+
+.ds-flow-rec:not([data-on="true"]) .ds-flow-recording__dot {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--ds-muted);
+}
+
+.ds-flow-rec__hint {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+  line-height: 1.4;
+}
+
+/* Passos no editor: número numa bolinha, ligada à do próximo por um traço;
+   ao lado, o nome, o cenário e o campo do que leva até ali. */
+.ds-flow-steps {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-flow-step {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.ds-flow-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  top: 24px;
+  bottom: 2px;
+  left: 10px;
+  width: 1px;
+  background: var(--ds-tint);
+}
+
+.ds-flow-step__n {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 21px;
+  height: 21px;
+  margin-top: 4px;
+  border: 1px solid var(--ds-tint);
+  border-radius: 50%;
+  color: var(--ds-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-flow-step__main {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ds-flow-step__line {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+}
+
+.ds-flow-step__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* As ferramentas do passo aparecem com o ponteiro ou o foco na linha; sem
+   ponteiro que paire, ficam sempre à vista. */
+.ds-flow-step__tools {
+  display: flex;
+  flex: none;
+}
+
+@media (hover: hover) {
+  .ds-flow-step:not(:hover):not(:focus-within) .ds-flow-step__tools {
+    opacity: 0;
+  }
+}
+
+.ds-flow-step__via.ds-input {
+  height: 30px;
+  font-size: var(--ds-fs-sm);
+}
+
+/* Gravando: uma faixa entre a busca e as abas, à vista em qualquer aba. */
+.ds-flow-recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 10px 0;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--ds-fg);
+  border-radius: var(--ds-radius);
+  flex: none;
+}
+
+.ds-flow-recording__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ds-fg);
+  flex: none;
+}
+
+.ds-flow-recording__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-flow-recording__title {
+  overflow: hidden;
+  color: var(--ds-fg);
+  font-size: var(--ds-fs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Lateral que não cabe na janela: sai do fluxo e abre por cima do centro,
    pelo botão dela na barra. O véu cobre só o centro (`.ds-main`) e fecha com
    um clique. */
@@ -685,6 +1011,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A etiqueta da aba ("beta"): não encolhe antes do rótulo. A aba que tem
+   etiqueta leva as duas no nome acessível (`aria-label`), então fechada a
+   etiqueta pode sair de vez. */
+.ds-tab__tag {
+  flex: none;
+}
+
+.ds-tab:not([aria-selected="true"]) .ds-tab__tag {
+  display: none;
 }
 
 /* Fora da aba aberta o rótulo sai da vista, mas continua sendo o nome
@@ -1308,6 +1645,311 @@
 .ds-chrome-empty__title {
   font-size: 15px;
   font-weight: 600;
+}
+
+/* ------------------------------------------------------------ canvas
+
+   A segunda visão do centro: todos os itens de uma vez, cada um num quadro,
+   num plano que se move e se amplia. O plano é `.ds-board__world`, com um
+   `transform` que o script escreve a cada gesto. O zoom fica em
+   `--ds-board-zoom`, no elemento do canvas, e é com ele que o que precisa ter
+   tamanho fixo na tela — o nome do quadro, o contorno — desfaz a escala. */
+
+.ds-board {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+  /* O inverso do zoom, com piso: o que precisa ter o mesmo tamanho na tela em
+     qualquer zoom — a ponta e o rótulo das setas dos fluxos. */
+  --ds-board-ink: calc(1 / max(var(--ds-board-zoom, 1), 0.2));
+}
+
+/* O anel de foco vai para dentro: o canvas encosta nas laterais. */
+.ds-board:focus-visible {
+  outline-offset: -2px;
+}
+
+.ds-board[data-hand="true"] {
+  cursor: grab;
+}
+
+.ds-board[data-panning="true"] {
+  cursor: grabbing;
+}
+
+.ds-board__world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Antes da primeira câmera os quadros estariam na origem, fora do lugar. */
+.ds-board:not([data-ready]) .ds-board__world {
+  visibility: hidden;
+}
+
+.ds-board__item {
+  position: absolute;
+}
+
+.ds-board__item[data-selected="true"] {
+  z-index: 1;
+}
+
+.ds-board__item[data-moving="true"],
+.ds-board__item[data-entered="true"] {
+  z-index: 2;
+}
+
+/* O quadro recorta o documento do produto. O contorno tem 1px na tela em
+   qualquer zoom; selecionado, 2px na cor do texto. */
+.ds-board__frame {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ds-frame-bg);
+  outline: calc(1px / var(--ds-board-zoom, 1)) solid var(--ds-border);
+}
+
+/* Quadro sem o documento montado — longe da vista, ou além do teto de quadros
+   montados: fica no lugar, com o nome e o tamanho, num tom que diz que falta. */
+.ds-board__frame:empty {
+  background: var(--ds-tint);
+}
+
+.ds-board__item:hover .ds-board__frame {
+  outline-color: var(--ds-muted);
+}
+
+.ds-board__item[data-selected="true"] .ds-board__frame {
+  outline: calc(2px / var(--ds-board-zoom, 1)) solid var(--ds-fg);
+}
+
+/* Em uso, o contorno se afasta do quadro: o que está dentro é do produto. */
+.ds-board__item[data-entered="true"] .ds-board__frame {
+  outline-offset: calc(3px / var(--ds-board-zoom, 1));
+}
+
+/* Fora de uso o quadro não recebe ponteiro: o gesto é do canvas. */
+.ds-board__iframe {
+  position: absolute;
+  display: block;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: var(--ds-frame-bg);
+  color-scheme: normal;
+  pointer-events: none;
+}
+
+.ds-board__item[data-entered="true"] .ds-board__iframe {
+  pointer-events: auto;
+}
+
+/* Nome do quadro: em cima dele, do mesmo tamanho em qualquer zoom, cortado na
+   largura que o quadro tem na tela. Abaixo de 20% de zoom ele passa a encolher
+   com o plano: é onde a distância entre as linhas deixa de comportá-lo. */
+.ds-board__name {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  max-width: calc(var(--ds-board-w) * max(var(--ds-board-zoom, 1), 0.2) * 1px);
+  padding-bottom: 6px;
+  overflow: hidden;
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: scale(calc(1 / max(var(--ds-board-zoom, 1), 0.2)));
+  transform-origin: 0 100%;
+}
+
+.ds-board__item:hover .ds-board__name,
+.ds-board__item[data-selected="true"] .ds-board__name {
+  color: var(--ds-fg);
+}
+
+/* Título do grupo: apoiado na primeira linha de quadros dele, acima dos nomes.
+   Também de tamanho fixo: o elemento fica com a base na linha e o respiro de
+   baixo é em px de tela, para o título nunca cair em cima de um nome. Abaixo
+   de 15% de zoom ele encolhe com o plano, pelo mesmo motivo do nome. */
+.ds-board__title {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 26px;
+  color: var(--ds-fg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+  transform: translateY(-100%) scale(calc(1 / max(var(--ds-board-zoom, 1), 0.15)));
+  transform-origin: 0 100%;
+}
+
+/* Setas dos fluxos: atrás dos quadros, no plano. O traço tem a mesma espessura
+   na tela em qualquer zoom; a do fluxo aberto fica na cor do texto. */
+.ds-board__arrows {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.ds-board__arrow,
+.ds-board__arrow-head {
+  fill: none;
+  stroke: var(--ds-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.ds-board__arrows [data-active="true"] > .ds-board__arrow,
+.ds-board__arrows [data-active="true"] > .ds-board__arrow-head {
+  stroke: var(--ds-fg);
+}
+
+/* O que leva de um passo ao outro, no meio da seta, de tamanho fixo. */
+.ds-board__via {
+  position: absolute;
+  max-width: 220px;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  color: var(--ds-muted);
+  font-size: 11px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) scale(var(--ds-board-ink));
+  pointer-events: none;
+}
+
+.ds-board__via[data-active="true"] {
+  border-color: var(--ds-fg);
+  color: var(--ds-fg);
+}
+
+.ds-board__marquee {
+  position: absolute;
+  border: 1px solid var(--ds-fg);
+  background: var(--ds-tint);
+  pointer-events: none;
+}
+
+.ds-board__empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
+/* O que o leitor de tela ouve ao entrar num quadro e ao selecionar vários. À
+   vista, fica no canto de cima. */
+.ds-board__status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: block;
+  max-width: calc(100% - 24px);
+  padding: 4px 8px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  color: var(--ds-fg);
+  font-size: var(--ds-fs-sm);
+  pointer-events: none;
+}
+
+.ds-board__status:empty {
+  display: none;
+}
+
+/* Barra do canvas: zoom, enquadrar, arranjo e atalhos, embaixo e no meio. */
+.ds-board__bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border: 1px solid var(--ds-border);
+  border-radius: calc(var(--ds-radius) + 6px);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+  cursor: default;
+  transform: translateX(-50%);
+}
+
+.ds-board__bar > .ds-btn {
+  border: 0;
+  color: var(--ds-soft);
+}
+
+.ds-board__help {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: min(60vh, 420px);
+  overflow: auto;
+  padding: 6px 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.08);
+}
+
+.ds-board__gestures {
+  margin: 0;
+}
+
+.ds-board__gesture {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 12px;
+  padding: 6px 0;
+  font-size: var(--ds-fs-sm);
+}
+
+.ds-board__gesture + .ds-board__gesture {
+  border-top: 1px solid var(--ds-border);
+}
+
+.ds-board__gesture dt {
+  color: var(--ds-fg);
+  font-weight: 500;
+}
+
+.ds-board__gesture dd {
+  margin: 0;
+  color: var(--ds-muted);
+}
+
+.ds-root[data-chrome="hidden"] .ds-board__bar,
+.ds-root[data-chrome="hidden"] .ds-board__status {
+  display: none;
 }
 
 /* ----------------------------------------------------- revisão limpa */

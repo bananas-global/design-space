@@ -27,6 +27,12 @@ export const PARAM = {
   inspector: "panel",
   panelTab: "tab",
   zoom: "zoom",
+  canvas: "canvas",
+  camera: "cam",
+  // Não `flow`: era o parâmetro da jornada removida na 0.8 (ver 0013), e um
+  // link antigo com ele não pode passar a abrir outra coisa.
+  flow: "flowId",
+  flowStep: "flowStep",
   rotated: "rotate",
   highlight: "highlight",
 } as const satisfies Record<

@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — chrome revisto, destaque, etiquetas, grupos de controles, canvas e caminhos
+## 0.16.0 (2026-12-21) — chrome revisto, destaque, etiquetas, grupos de controles, canvas e caminhos
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de
 URL muda de sentido, e produto que não declara nada novo continua igual. O

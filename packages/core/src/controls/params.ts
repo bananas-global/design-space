@@ -29,14 +29,27 @@ export const PARAM = {
   zoom: "zoom",
   rotated: "rotate",
   highlight: "highlight",
-} as const satisfies Record<Exclude<keyof ControlsState, "handoff" | "screenControls">, string>;
+} as const satisfies Record<
+  Exclude<keyof ControlsState, "handoff" | "screenControls" | "componentControls">,
+  string
+>;
 
 /**
- * Prefixo dos controles da tela na URL: `c.<id>=<value>`. O prefixo separa os
- * controles declarados pelo produto dos parâmetros do motor, então um controle
- * chamado `persona` não colide com a persona.
+ * Prefixo dos controles na URL: `c.<id>=<value>`. Vale para os controles da tela
+ * aberta e para os do componente aberto — só um dos dois existe por endereço. O
+ * prefixo separa os controles declarados pelo produto dos parâmetros do motor,
+ * então um controle chamado `persona` não colide com a persona.
  */
 export const CONTROL_PARAM_PREFIX = "c.";
+
+/**
+ * "Todos os valores" de um controle de componente: `c.<id>=*` na URL e o mesmo
+ * `"*"` em `ControlsState.componentControls`. Reservado — opção de controle de
+ * componente não pode ter esse `value` (é erro de validação). Só existe no
+ * catálogo: controle de tela sempre tem um valor. `*` não é escapado numa query,
+ * então o link continua legível.
+ */
+export const ANY_CONTROL_VALUE = "*";
 
 const ENGINE_PARAMS: ReadonlySet<string> = new Set([
   ...Object.values(PARAM),
@@ -95,13 +108,14 @@ export function applyOverrides(
       applyHandoffScope(params, value as ControlsState["handoff"]);
       continue;
     }
-    if (key === "screenControls") {
+    if (key === "screenControls" || key === "componentControls") {
       for (const [id, control] of Object.entries(value as Record<string, string>)) {
         params.set(`${CONTROL_PARAM_PREFIX}${id}`, control);
       }
       continue;
     }
-    const param = PARAM[key as Exclude<keyof ControlsState, "handoff" | "screenControls">];
+    const param =
+      PARAM[key as Exclude<keyof ControlsState, "handoff" | "screenControls" | "componentControls">];
     if (!param) continue;
     params.set(param, serializeValue(value));
   }

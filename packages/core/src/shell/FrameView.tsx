@@ -13,7 +13,8 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { ProductDefinition, ScenarioContext } from "../types/index.js";
-import type { Registry } from "../registry/index.js";
+import { componentControlsOf, controlDefault, type Registry } from "../registry/index.js";
+import { ANY_CONTROL_VALUE } from "../controls/params.js";
 import { useDesignSpaceState } from "../controls/state.js";
 import { resolveRoute } from "../router/index.js";
 import { fixtureAdapter } from "../adapters/index.js";
@@ -172,6 +173,27 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
   // mesmo handler se acumulam em vez de a última apagar as outras.
   const screenControls = controls.screenControls;
   const values = useMemo(() => screenControls ?? {}, [screenControls]);
+  // Controles do componente aberto: o preview só lê. Quem muda é o painel. O
+  // estado guarda `"*"` no controle em "todos os valores"; o preview nunca vê
+  // esse valor. Ele recebe o mapa completo — o controle solto com o padrão
+  // dele — e, ao lado, os ids dos soltos.
+  const componentControls = controls.componentControls;
+  const previewControls = useMemo(() => {
+    const values: Record<string, string> = {};
+    for (const control of componentControlsOf(component)) {
+      const value = componentControls?.[control.id];
+      values[control.id] =
+        value === undefined || value === ANY_CONTROL_VALUE ? controlDefault(control) : value;
+    }
+    return values;
+  }, [component, componentControls]);
+  const freeControls = useMemo(
+    () =>
+      componentControlsOf(component)
+        .map((control) => control.id)
+        .filter((id) => componentControls?.[id] === ANY_CONTROL_VALUE),
+    [component, componentControls],
+  );
   const setControl = useCallback(
     (id: string, value: string) => setScreenControls({ [id]: value }),
     [setScreenControls],
@@ -235,6 +257,8 @@ export function FrameView({ product, registry }: { product: ProductDefinition; r
       viewport={viewport}
       themeMode={controls.themeMode ?? "default"}
       locale={controls.locale ?? "default"}
+      controls={previewControls}
+      freeControls={freeControls}
     />
   ) : match ? (
     <match.definition.screen params={match.params} context={context} />

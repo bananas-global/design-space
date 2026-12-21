@@ -359,3 +359,147 @@ test.describe("fluxos e controles", () => {
     await expect(page.locator(".ds-diagnostics__popover")).toContainText("Control `rows` has no option `todas`");
   });
 });
+
+test.describe("controles de componente", () => {
+  const primary = (page: Page) => app(page).getByRole("button", { name: "Confirmar" });
+
+  test("o cartão do componente traz as fixtures e um select por controle", async ({ page }) => {
+    await page.goto("/?component=actions.buttons");
+    const panel = page.locator(".ds-panel");
+    await expect(panel.locator("[data-ds-filter-title]")).toHaveText(["Botões"]);
+    await expect(panel.getByRole("combobox", { name: "Component variations" })).toHaveValue("default");
+    await expect(panel.getByRole("combobox", { name: "Variante" })).toHaveValue("primary");
+    await expect(panel.getByRole("combobox", { name: "Tamanho" })).toHaveValue("md");
+    // Cada select do cartão do componente tem o rótulo visível, em cima dele.
+    const labels = panel.locator(".ds-vcard__field--labeled > .ds-field__label");
+    await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho"]);
+    for (const label of await labels.all()) await expect(label).toBeVisible();
+  });
+
+  test("escolher Perigo e Grande muda o preview, vai para a URL e não recarrega o quadro", async ({ page }) => {
+    await page.goto("/?component=actions.buttons");
+    await expect(primary(page)).toHaveCSS("background-color", "rgb(67, 56, 202)"); // brand-600
+    await expect(primary(page)).toHaveCSS("font-size", "14px");
+    const frame = await frameOf(page);
+    await frame.evaluate(() => {
+      (window as unknown as { __marker: number }).__marker = 1;
+    });
+
+    const panel = page.locator(".ds-panel");
+    await panel.getByRole("combobox", { name: "Variante" }).selectOption("danger");
+    await expect(page).toHaveURL(/c\.variant=danger/);
+    await expect(primary(page)).toHaveCSS("background-color", "rgb(185, 28, 28)"); // err-600
+
+    await panel.getByRole("combobox", { name: "Tamanho" }).selectOption("lg");
+    await expect(page).toHaveURL(/c\.variant=danger&c\.size=lg/);
+    await expect(primary(page)).toHaveCSS("font-size", "16px");
+    expect(await frame.evaluate(() => (window as unknown as { __marker?: number }).__marker)).toBe(1);
+
+    // A fixture troca o conteúdo e mantém as propriedades escolhidas.
+    await panel.getByRole("combobox", { name: "Component variations" }).selectOption("disabled");
+    await expect(page).toHaveURL(/fixture=disabled&c\.variant=danger&c\.size=lg/);
+    await expect(primary(page)).toBeDisabled();
+    await expect(primary(page)).toHaveCSS("background-color", "rgb(185, 28, 28)");
+
+    // O link reabre a mesma combinação.
+    await page.goto(page.url());
+    await expect(primary(page)).toHaveCSS("font-size", "16px");
+    await expect(page.locator(".ds-panel").getByRole("combobox", { name: "Variante" })).toHaveValue("danger");
+
+    // Voltar ao padrão tira o parâmetro.
+    await page.locator(".ds-panel").getByRole("combobox", { name: "Tamanho" }).selectOption("md");
+    await expect(page).not.toHaveURL(/c\.size/);
+  });
+
+  test("trocar de componente deixa os controles do anterior para trás", async ({ page }) => {
+    await page.goto("/?component=actions.buttons&c.variant=danger&c.size=lg");
+    await page.locator(".ds-sidebar").getByRole("button", { name: "Status" }).click();
+    await expect(page).toHaveURL(/component=feedback\.status/);
+    await expect(page).not.toHaveURL(/c\./);
+    await expect(app(page).getByRole("heading", { name: "Status" })).toBeVisible();
+  });
+
+  test("abrir em nova janela leva a combinação para o quadro sozinho", async ({ page, context }) => {
+    await page.goto("/?component=actions.buttons&c.variant=danger&c.size=lg&zoom=75");
+    await expect(primary(page)).toBeVisible();
+    const [popup] = await Promise.all([
+      context.waitForEvent("page"),
+      page.getByRole("button", { name: "Open in new window" }).click(),
+    ]);
+    await popup.waitForLoadState();
+    const url = new URL(popup.url());
+    expect(url.searchParams.get("c.variant")).toBe("danger");
+    expect(url.searchParams.get("c.size")).toBe("lg");
+    expect(url.searchParams.has("zoom")).toBe(false);
+    await expect(popup.getByRole("button", { name: "Confirmar" })).toHaveCSS("background-color", "rgb(185, 28, 28)");
+  });
+
+  test("valor inválido na URL cai no padrão e aparece no diagnóstico", async ({ page }) => {
+    await page.goto("/?component=actions.buttons&c.size=xl");
+    await expect(primary(page)).toHaveCSS("font-size", "14px");
+    await expect(page.locator(".ds-panel").getByRole("combobox", { name: "Tamanho" })).toHaveValue("md");
+    await page.locator(".ds-diagnostics__trigger").click();
+    await expect(page.locator(".ds-diagnostics__popover")).toContainText("Control `size` has no option `xl`");
+  });
+
+  test("Informações do componente listam os controles com o valor atual", async ({ page }) => {
+    await page.goto("/?component=actions.buttons&c.variant=danger&tab=info");
+    const panel = page.locator(".ds-panel");
+    await expect(panel).toContainText("Perigo");
+    await expect(panel).toContainText("c.variant=danger");
+    await expect(panel).toContainText("c.size=md");
+  });
+});
+
+test.describe("matriz de um componente", () => {
+  const cells = (page: Page) => app(page).getByRole("list", { name: "Matriz de combinações" }).getByRole("listitem");
+
+  test("o botão do topo abre a matriz completa, e fixar uma propriedade a filtra", async ({ page }) => {
+    await page.goto("/?component=actions.buttons");
+    await expect(app(page).getByRole("button", { name: "Confirmar" })).toHaveCount(1);
+    const frame = await frameOf(page);
+    await frame.evaluate(() => {
+      (window as unknown as { __marker: number }).__marker = 1;
+    });
+
+    // Primeiro item do painel, acima do cartão do componente.
+    const panel = page.locator(".ds-panel");
+    const full = panel.getByRole("button", { name: "View full matrix" });
+    await expect(panel.locator(".ds-panel__body .ds-vcards > *").first()).toContainText("View full matrix");
+    await expect(full).toBeEnabled();
+    await full.click();
+    await expect(full).toBeDisabled();
+    await expect(page).toHaveURL(/c\.variant=\*&c\.size=\*/);
+    await expect(cells(page)).toHaveCount(12); // 4 variantes × 3 tamanhos
+    await expect(cells(page).first()).toContainText("Primária · Pequeno");
+    expect(await frame.evaluate(() => (window as unknown as { __marker?: number }).__marker)).toBe(1);
+
+    // Fixar a variante deixa só os tamanhos, e reabilita o botão.
+    const variant = panel.getByRole("combobox", { name: "Variante" });
+    await expect(variant.locator("option").first()).toHaveText("All values");
+    await expect(variant).toHaveValue("*");
+    await variant.selectOption("danger");
+    await expect(page).toHaveURL(/c\.variant=danger&c\.size=\*/);
+    await expect(full).toBeEnabled();
+    await expect(cells(page)).toHaveCount(3);
+    await expect(cells(page).getByRole("button").first()).toHaveCSS("background-color", "rgb(185, 28, 28)");
+
+    // O link reabre a mesma visão.
+    await page.goto(page.url());
+    await expect(cells(page)).toHaveCount(3);
+
+    // Fixar a outra também volta a uma combinação só.
+    await page.locator(".ds-panel").getByRole("combobox", { name: "Tamanho" }).selectOption("lg");
+    await expect(app(page).getByRole("list", { name: "Matriz de combinações" })).toHaveCount(0);
+    await expect(app(page).getByRole("button", { name: "Confirmar" })).toHaveCount(1);
+    await expect(page).toHaveURL(/c\.variant=danger&c\.size=lg/);
+  });
+
+  test("trocar de componente não leva a matriz", async ({ page }) => {
+    await page.goto("/?component=actions.buttons&c.variant=*&c.size=*");
+    await expect(cells(page)).toHaveCount(12);
+    await page.locator(".ds-sidebar").getByRole("button", { name: "Status" }).click();
+    await expect(page).toHaveURL(/component=feedback\.status/);
+    await expect(page).not.toHaveURL(/c\./);
+  });
+});

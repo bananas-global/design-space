@@ -708,7 +708,8 @@
 }
 
 /* Variações: um cartão por componente, com o título numa linha e os selects
-   embaixo. Sem acordeão, sem contagem, sem rótulo visível. */
+   embaixo. Sem acordeão, sem contagem. Nas telas, sem rótulo visível; no cartão
+   de um componente do catálogo, cada select tem o rótulo em cima. */
 .ds-vcards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -764,6 +765,18 @@
 .ds-vcard__field {
   display: block;
   min-width: 0;
+}
+
+/* Com rótulo visível: o mesmo rótulo pequeno de `.ds-field__label`, sobre o select. */
+.ds-vcard__field--labeled {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+/* Ação do painel acima dos cartões: ocupa a largura do painel, como um cartão. */
+.ds-vcards__action.ds-btn {
+  width: 100%;
 }
 
 .ds-vcard__field .ds-select {

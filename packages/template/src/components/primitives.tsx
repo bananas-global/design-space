@@ -12,8 +12,12 @@ import type { RequestStatus } from "../contracts/index.js";
 
 /* ------------------------------------------------------------------ botão */
 
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonSize = "sm" | "md" | "lg";
+
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   /**
    * Motivo pelo qual a ação está indisponível. Quando presente, o botão fica
    * desabilitado e o motivo é anunciado — em vez de simplesmente sumir.
@@ -26,23 +30,30 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 export function Button({
   variant = "secondary",
+  size = "md",
   unavailableReason,
   children,
   ...props
 }: ButtonProps) {
   const base =
-    "inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
+    "inline-flex items-center gap-2 rounded-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60";
   const styles = {
     primary: "bg-brand-600 text-white hover:bg-brand-700",
     secondary: "border border-ink-100 bg-surface text-ink-900 hover:bg-ink-50",
     ghost: "text-ink-700 hover:bg-ink-50",
+    danger: "bg-err-600 text-white hover:bg-err-600/90",
+  } as const;
+  const sizes = {
+    sm: "px-2.5 py-1.5 text-xs",
+    md: "px-3.5 py-2 text-sm",
+    lg: "px-5 py-3 text-base",
   } as const;
 
   return (
     <span className="inline-flex flex-col items-start gap-1">
       <button
         type="button"
-        className={`${base} ${styles[variant]}`}
+        className={`${base} ${sizes[size]} ${styles[variant]}`}
         disabled={props.disabled || Boolean(unavailableReason)}
         aria-describedby={unavailableReason ? `${props.id ?? "action"}-reason` : undefined}
         {...props}

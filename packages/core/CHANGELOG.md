@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançada — controle booleano é toggle
+## 0.17.0 (2026-12-23) — controle booleano é toggle
 
 **Minor.** Nenhum campo, tipo ou export novo, e nada muda na URL, em
 `ControlsState` nem no que o preview recebe.

@@ -6,6 +6,38 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## Não lançada — controle booleano é toggle
+
+**Minor.** Nenhum campo, tipo ou export novo, e nada muda na URL, em
+`ControlsState` nem no que o preview recebe.
+
+### Alterado
+
+- **Controle com os valores `false` e `true` é toggle no painel Variações**, de
+  componente ou de tela, sem nada para configurar
+  ([decisão 0024](../../docs/decisions/0024-controle-booleano-e-toggle.md)). A
+  regra olha só os `value` das opções, em qualquer ordem; todo outro controle
+  continua select. Revê o "só selects" da 0.9.2.
+  - Uma linha: o rótulo, o valor em texto (o `label` da opção) e o toggle.
+  - Num componente, "todos os valores" é o estado do meio, com um traço. Dali o
+    clique leva a `true`; o texto do valor, quando há um fixado, é o botão que
+    volta a "todos". Numa tela o toggle tem só dois estados.
+  - `role="checkbox"`, com `aria-checked="mixed"` no meio, e o `label` do
+    controle como nome.
+- O filtro do painel acha um toggle também pelos valores que não estão à vista,
+  como já fazia com as opções de um select.
+
+### Adicionado
+
+- Rótulos `panel.matrixAnyShort` ("todos") e `panel.matrixRelease` (o nome do
+  texto que volta a "todos"), com padrão e sobrescrevíveis por `theme.labels`.
+  Só quem monta um objeto `Labels` inteiro precisa incluí-los.
+
+### Migração
+
+Nenhuma no produto. Um teste que procure o campo de um controle desses como
+`combobox` (ou `select`) precisa procurar `checkbox`.
+
 ## 0.16.0 (2026-12-21) — chrome revisto, destaque, etiquetas, grupos de controles, canvas e caminhos
 
 **Minor.** Nada incompatível: nenhum campo, rótulo existente ou parâmetro de

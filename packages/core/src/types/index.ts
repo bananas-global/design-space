@@ -160,6 +160,10 @@ export type ControlOption = { value: string; label: string };
  * Um controle: uma dimensão de variação de um componente — de um componente da
  * tela (`ControlGroup.controls`) ou de um componente do catálogo
  * (`ComponentPreview.controls`).
+ *
+ * O painel o desenha como select, ou como toggle quando os `value` das opções
+ * são exatamente `"false"` e `"true"`, em qualquer ordem. Não há o que
+ * configurar. Ver a decisão 0024.
  */
 export type Control = {
   /**
@@ -197,7 +201,7 @@ export type ComponentControlGroup = {
    * `false` deixa os controles do grupo fora do "Ver matriz completa": o botão
    * não os põe em "todos os valores" e não olha para eles para saber se a
    * matriz já está completa. É para o que não é propriedade do componente, e
-   * sim de como vê-lo. Cada select continua oferecendo "todos os valores" para
+   * sim de como vê-lo. Cada campo continua oferecendo "todos os valores" para
    * quem escolher à mão. Padrão: `true`.
    */
   matrix?: boolean;
@@ -352,8 +356,8 @@ export type ComponentPreview<T = unknown> = {
   defaultFixture?: string;
   /**
    * Controles do componente: uma dimensão de variação por controle (variante,
-   * tamanho, estado…), que se combinam. O painel Variações mostra um select para
-   * cada um, e o preview recebe os valores em `ComponentPreviewProps.controls`.
+   * tamanho, estado…), que se combinam. O painel Variações mostra um campo para
+   * cada um (ver `Control`), e o preview recebe os valores em `ComponentPreviewProps.controls`.
    * Na URL, `c.<id>` só quando difere do padrão. Ver a decisão 0019.
    *
    * Um item da lista também pode ser um grupo (`ComponentControlGroup`), que dá

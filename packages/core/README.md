@@ -135,8 +135,10 @@ routes: [
   cartão fica numa linha só; com `component`, uma seta ↗ ao lado abre o
   componente no catálogo, e a `note` do grupo aparece só como dica (`title`) do
   cabeçalho. **Todo controle é um select**, com o `label` visível em cima
-  dele, no Contexto e nos cartões de grupo; a `description` vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
-  desde a 0.15, um select por controle do componente — ver
+  dele, **ou um toggle**, com o `label` ao lado, quando os valores são `false` e
+  `true` — ver [Controle booleano](#controle-booleano-toggle); a `description`
+  vira dica. Num componente, o cartão tem o nome dele, um select das fixtures e,
+  desde a 0.15, um campo por controle do componente — ver
   [Catálogo de componentes](#catálogo-de-componentes).
   O filtro (`Cmd`/`Ctrl` + `F`) alcança grupos, controles e opções.
 - **Na URL:** cada controle fora do padrão vai como `c.<id>=<value>`. Valor
@@ -238,7 +240,7 @@ painel continuam vencendo. Id inexistente é erro de validação. Sem
 | Barra superior | Nome do produto; viewport (Celular 375, Tablet 768, Desktop 1280, Ajustar), girar, zoom 25–150%, revisão limpa, abrir em nova janela, copiar link, tema, painel e — quando a validação tem algo a dizer — o indicador de diagnóstico. |
 | Esquerda | **Telas** e **Componentes**, com contagem e busca sem acento nem caixa (nome, descrição, fluxo ou grupo, id e `source`). Telas agrupadas por fluxo (`route.group`), componentes por `group`. Redimensionável. |
 | Centro | O quadro do produto no tamanho do viewport, com zoom só de visualização — ou o [canvas](#o-canvas), com todos os componentes ou todas as telas. |
-| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um select por controle) e **Informações** (rota, grupo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
+| Direita | **Variações** (contexto no topo, controles da tela por componente e os cenários como atalhos; num componente, tema e idioma quando o produto declara mais de um, e o cartão dele com as fixtures e um campo por controle) e **Informações** (rota, grupo, controles, intenção, pré-condições, ações, comportamento esperado, regras e componentes usados; num componente, origem, controles e onde é usado). Redimensionável. |
 
 Sem Home: a raiz abre a primeira tela na primeira variação ou, sem telas, o
 primeiro componente. O tema segue o sistema, e a troca é lembrada.
@@ -807,11 +809,11 @@ const button: ComponentPreview<ButtonData> = {
 ```
 
 - **No painel Variações**, o cartão do componente tem o select das fixtures
-  (quando ele declara fixtures) e, embaixo, um select por controle. Como em
-  todo cartão do painel, **cada select tem o rótulo visível**, em cima dele: o
+  (quando ele declara fixtures) e, embaixo, um campo por controle. Como em
+  todo cartão do painel, **cada campo tem o rótulo visível**: o
   `label` do controle (e "Variações do componente" no das fixtures). As
   propriedades ficam uma embaixo da outra, e opções como "padrão" ou "md" não
-  dizem de qual são. O `label` é também o nome do select para o leitor de tela
+  dizem de qual são. O `label` é também o nome do campo para o leitor de tela
   e o filtro, e a `description`, a dica. Componente só com `controls`, sem
   fixtures, tem o cartão do mesmo jeito. Sem fixtures nem controles, o painel
   diz que o componente não declara variações, como antes.
@@ -845,7 +847,8 @@ const button: ComponentPreview<ButtonData> = {
 
 Não existe um modo separado. Todo select de controle de componente tem, além
 das opções declaradas, uma primeira opção "Todos os valores"
-(`labels.panel.matrixAny`). O que o preview mostra sai só dos selects:
+(`labels.panel.matrixAny`); num toggle, é o estado do meio. O que o preview
+mostra sai só dos campos:
 
 - todo controle em "todos os valores": a **matriz completa**;
 - um ou mais com valor escolhido: a matriz **filtrada** por eles;
@@ -854,7 +857,7 @@ das opções declaradas, uma primeira opção "Todos os valores"
 No cabeçalho da seção do componente, ao lado do nome dele, fica o botão **Ver
 matriz completa** (`labels.panel.matrix`). Ele põe todos os
 controles em "todos os valores", e fica desabilitado quando já estão. Não é um
-alternador: para sair da matriz, escolhe-se um valor nos selects. Um grupo de
+alternador: para sair da matriz, escolhe-se um valor nos campos. Um grupo de
 controles pode ficar fora do botão — ver "Grupos de controles", abaixo.
 
 O motor não desenha a grade — isso é aparência, e é do preview. Ele entrega:
@@ -903,9 +906,35 @@ então é o valor fixado que vai para a URL (`c.variant=primary`).
 
 A fixture não entra na matriz: continua sendo uma por vez.
 
+##### Controle booleano: toggle
+
+Um controle cujas opções têm exatamente os valores `false` e `true`, em qualquer
+ordem, aparece como toggle, numa linha só. É automático, e vale também para os
+controles de uma tela
+([decisão 0024](../../docs/decisions/0024-controle-booleano-e-toggle.md)):
+
+```ts
+{
+  id: "disabled",
+  label: "disabled",
+  default: "*", // opcional: abre em "todos os valores", no meio
+  options: [
+    { value: "false", label: "false" },
+    { value: "true", label: "true" },
+  ],
+}
+```
+
+- Ligado é `true`, desligado é `false`. O texto ao lado é o `label` da opção.
+- Num componente, "todos os valores" é o estado do meio, com um traço e o texto
+  "todos" (`labels.panel.matrixAnyShort`). Dali, o clique leva a `true`. Com um
+  valor fixado, clicar no texto volta a "todos". Numa tela não há esse estado.
+- Os valores continuam textos: `c.disabled=true` na URL, e
+  `controls.disabled === "true"` no preview e na tela.
+
 ##### Grupos de controles
 
-Um componente com muitos controles vira uma pilha de selects, e a pilha não diz
+Um componente com muitos controles vira uma pilha de campos, e a pilha não diz
 quais propriedades mudam juntas nem quais controles não são propriedade
 nenhuma. Um item de `controls` pode ser um **grupo**
 (`ComponentControlGroup`), que dá um título a um bloco
@@ -929,7 +958,7 @@ const button: ComponentPreview<ButtonData> = {
 ```
 
 - **No painel**, cada grupo é uma seção própria, com o `title` (a `note` é a
-  dica dele) e um select por controle, cada um com o rótulo. As seções dos
+  dica dele) e um campo por controle, cada um com o rótulo. As seções dos
   grupos vêm depois da seção do componente, na ordem declarada. Controle fora
   de grupo continua na seção do componente, com as fixtures. Com todos os
   controles em grupos e sem fixture, a seção do componente é só o cabeçalho: o
@@ -942,7 +971,7 @@ const button: ComponentPreview<ButtonData> = {
 - **`matrix: false`** deixa o grupo fora do **Ver matriz completa**: o botão
   não põe esses controles em "todos os valores" — eles ficam no valor em que
   estão — e fica desabilitado quando todos os *outros* já estão, sem olhar para
-  esses. Cada select continua oferecendo "Todos os valores" para quem escolher
+  esses. Cada campo continua oferecendo "todos os valores" para quem escolher
   à mão. Componente sem nenhum controle na matriz não tem o botão.
 - **Validação:** `id` e `title` do grupo obrigatórios, `id` de grupo único no
   componente, `matrix` booleano, e nada de grupo dentro de grupo. Grupo sem

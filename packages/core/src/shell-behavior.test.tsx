@@ -7,6 +7,7 @@ import { DEFAULT_LABELS } from "./shell/labels.js";
 import { TIP_DELAY } from "./shell/Tip.js";
 import { FRAME_PARAM } from "./frame/index.js";
 import type {
+  ComponentPreview,
   ComponentPreviewProps,
   Control,
   ProductDefinition,
@@ -2663,6 +2664,209 @@ describe("matriz de um componente: \"todos os valores\" em cada controle", () =>
       );
       expect(container.textContent).toBe(JSON.stringify({ controls: {}, freeControls: [] }));
     });
+  });
+});
+
+describe("controle booleano é toggle", () => {
+  const ALL = "*";
+  const p = DEFAULT_LABELS.panel;
+  const bool = (id: string, extra: Partial<Control> = {}): Control => ({
+    id,
+    label: id,
+    options: [
+      { value: "false", label: "false" },
+      { value: "true", label: "true" },
+    ],
+    ...extra,
+  });
+  const flat = bool("flat", { default: ALL, description: "No shadow." });
+  const rounded = bool("rounded");
+  const withControls = (...controls: NonNullable<ComponentPreview["controls"]>) =>
+    catalogDefinition({
+      components: [{ id: "actions.button", name: "Button", preview: TunableButtonPreview, controls }],
+    });
+  const url = "/?component=actions.button";
+
+  const rows = (container: HTMLElement) => [
+    ...container.querySelectorAll<HTMLElement>(".ds-panel .ds-vcard__toggle"),
+  ];
+  const row = (container: HTMLElement, name: string) => {
+    const found = rows(container).find((item) => item.querySelector("label")?.textContent === name);
+    if (!found) throw new Error(`Toggle não encontrado: ${name}`);
+    return found;
+  };
+  const toggle = (container: HTMLElement, name: string) =>
+    row(container, name).querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+  const state = (container: HTMLElement, name: string) => ({
+    checked: toggle(container, name).getAttribute("aria-checked"),
+    text: row(container, name).querySelector(".ds-toggle__value")!.textContent,
+  });
+  const release = (container: HTMLElement, name: string) =>
+    row(container, name).querySelector<HTMLButtonElement>("button.ds-toggle__value");
+
+  it("a regra é só os valores: `false` e `true`, em qualquer ordem, com qualquer rótulo", async () => {
+    const options = (...values: string[]) => values.map((value) => ({ value, label: value }));
+    const container = await mount(
+      url,
+      withControls(
+        flat,
+        bool("reversed", { options: options("true", "false") }),
+        bool("named", {
+          options: [
+            { value: "false", label: "Off" },
+            { value: "true", label: "On" },
+          ],
+        }),
+        bool("three", { options: options("false", "true", "auto") }),
+        bool("one", { options: options("true") }),
+        bool("yesno", { options: options("no", "yes") }),
+        bool("cased", { options: options("False", "True") }),
+      ),
+    );
+    expect(rows(container).map((item) => item.querySelector("label")!.textContent)).toEqual([
+      "flat",
+      "reversed",
+      "named",
+    ]);
+    // Os outros continuam select, e um booleano não tem select nenhum.
+    for (const name of ["three", "one", "yesno", "cased"]) expect(select(container, name)).toBeTruthy();
+    expect(container.querySelectorAll(".ds-panel select")).toHaveLength(4);
+    // O texto ao lado é o rótulo da opção; a ordem não muda quem é ligado.
+    expect(state(container, "reversed")).toEqual({ checked: "true", text: "true" });
+    expect(state(container, "named")).toEqual({ checked: "false", text: "Off" });
+  });
+
+  it("três estados: do meio o clique liga, depois alterna, e o texto volta para \"todos\"", async () => {
+    const container = await mount(url, withControls(flat, rounded));
+    expect(state(container, "flat")).toEqual({ checked: "mixed", text: p.matrixAnyShort });
+    // Em "todos" não há para onde voltar: o texto não é botão.
+    expect(release(container, "flat")).toBeNull();
+    expect(window.location.search).toBe("?component=actions.button");
+
+    await click(toggle(container, "flat"));
+    expect(state(container, "flat")).toEqual({ checked: "true", text: "true" });
+    expect(window.location.search).toBe("?component=actions.button&c.flat=true");
+    await click(toggle(container, "flat"));
+    expect(state(container, "flat")).toEqual({ checked: "false", text: "false" });
+    expect(window.location.search).toBe("?component=actions.button&c.flat=false");
+
+    // `default: "*"`: voltar a "todos" é a ausência do parâmetro.
+    await click(release(container, "flat")!);
+    expect(state(container, "flat")).toEqual({ checked: "mixed", text: p.matrixAnyShort });
+    expect(window.location.search).toBe("?component=actions.button");
+    // O botão do texto deixou de existir; o foco fica na linha, no toggle.
+    expect(document.activeElement).toBe(toggle(container, "flat"));
+
+    // Com outro valor inicial, "todos" é o `*` de sempre.
+    expect(state(container, "rounded")).toEqual({ checked: "false", text: "false" });
+    await click(release(container, "rounded")!);
+    expect(window.location.search).toBe("?component=actions.button&c.rounded=*");
+    expect(state(container, "rounded").checked).toBe("mixed");
+  });
+
+  it("a URL reabre cada estado, e valor inválido cai no padrão com aviso", async () => {
+    const definition = withControls(bool("a"), bool("b"), bool("c"), bool("d"));
+    const container = await mount(`${url}&c.a=true&c.b=false&c.c=*&c.d=maybe`, definition);
+    expect(["a", "b", "c", "d"].map((name) => state(container, name).checked)).toEqual([
+      "true",
+      "false",
+      "mixed",
+      "false",
+    ]);
+    expect(container.querySelector(".ds-diagnostics__trigger")!.getAttribute("data-level")).toBe("warning");
+  });
+
+  it("\"Ver matriz completa\" solta os toggles junto com os selects", async () => {
+    const size = {
+      id: "size",
+      label: "Size",
+      options: [
+        { value: "sm", label: "Small" },
+        { value: "md", label: "Medium" },
+      ],
+    };
+    const container = await mount(url, withControls(size, rounded));
+    await click(button(container, p.matrix));
+    expect(state(container, "rounded").checked).toBe("mixed");
+    expect(select(container, "Size").value).toBe(ALL);
+    expect(button(container, p.matrix).disabled).toBe(true);
+    await click(toggle(container, "rounded"));
+    expect(button(container, p.matrix).disabled).toBe(false);
+  });
+
+  it("o preview recebe os mesmos textos de sempre em `controls` e `freeControls`", async () => {
+    const container = await mount(`${url}&c.rounded=true&${FRAME_PARAM}=1`, withControls(flat, rounded));
+    expect(JSON.parse(container.querySelector("[data-testid='preview-controls']")!.textContent!)).toEqual({
+      flat: "false",
+      rounded: "true",
+    });
+    expect(JSON.parse(container.querySelector("[data-testid='preview-free']")!.textContent!)).toEqual(["flat"]);
+  });
+
+  it("acessibilidade: nome é o rótulo, botões nativos na ordem do Tab, e nada aninhado", async () => {
+    const container = await mount(`${url}&c.flat=true`, withControls(flat));
+    const box = toggle(container, "flat");
+    const label = row(container, "flat").querySelector("label")!;
+    // `<button>` nativo: Tab, Espaço e Enter vêm do navegador (conferidos no e2e do template).
+    expect(box.tagName).toBe("BUTTON");
+    expect(box.type).toBe("button");
+    expect(box.tabIndex).toBe(0);
+    expect(label.htmlFor).toBe(box.id);
+    expect([...box.labels!].map((item) => item.textContent)).toEqual(["flat"]);
+    expect(box.hasAttribute("aria-label")).toBe(false);
+    expect(label.title).toBe("flat — No shadow.");
+
+    // O texto que volta a "todos" tem nome próprio, que contém o que está escrito.
+    const back = release(container, "flat")!;
+    expect(back.type).toBe("button");
+    expect(back.getAttribute("aria-label")).toBe(p.matrixRelease("flat", "true"));
+    expect(back.getAttribute("aria-label")).toContain(back.textContent!);
+    expect(back.closest("label")).toBeNull();
+    expect(back.parentElement!.closest("button")).toBeNull();
+    expect(label.querySelector("button")).toBeNull();
+
+    // Clicar no rótulo é clicar no toggle.
+    await click(label);
+    expect(state(container, "flat").checked).toBe("false");
+  });
+
+  it("o filtro acha pelo rótulo, pelo valor à vista e pelos que não estão à vista", async () => {
+    const container = await mount(url, withControls(flat, rounded));
+    const input = container.querySelector<HTMLInputElement>(".ds-panel .ds-search input")!;
+    const visible = () =>
+      rows(container)
+        .filter((item) => !item.hidden)
+        .map((item) => item.querySelector("label")!.textContent);
+    await act(async () => setInputValue(input, "FLAT"));
+    expect(visible()).toEqual(["flat"]);
+    await act(async () => setInputValue(input, "true"));
+    expect(visible()).toEqual(["flat", "rounded"]);
+    await act(async () => setInputValue(input, p.matrixAny));
+    expect(visible()).toEqual(["flat", "rounded"]);
+    await act(async () => setInputValue(input, "nothing here"));
+    expect(visible()).toEqual([]);
+  });
+
+  it("numa tela o toggle tem só dois estados, e o texto não é botão", async () => {
+    const definition = product({
+      routes: [
+        {
+          path: "/requests",
+          screen: RequestScreen,
+          name: "Request queue",
+          controls: [{ id: "list", title: "List", controls: [bool("dense")] }],
+        },
+      ],
+    });
+    const container = await mount("/requests", definition);
+    expect(state(container, "dense")).toEqual({ checked: "false", text: "false" });
+    expect(release(container, "dense")).toBeNull();
+    await click(toggle(container, "dense"));
+    expect(state(container, "dense")).toEqual({ checked: "true", text: "true" });
+    expect(new URLSearchParams(window.location.search).get("c.dense")).toBe("true");
+    expect(release(container, "dense")).toBeNull();
+    await click(toggle(container, "dense"));
+    expect(new URLSearchParams(window.location.search).has("c.dense")).toBe(false);
   });
 });
 

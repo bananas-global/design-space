@@ -94,15 +94,15 @@ describe("catálogo e fixtures de componente", () => {
     expect(registry.resolveComponentControls("actions.buttons").values).toEqual({
       variant: "primary",
       size: "md",
-      backdrop: "plain",
+      tinted: "false",
     });
     const search = "?component=actions.buttons&fixture=default&c.variant=danger&c.size=lg";
     const controls = parseControls(search, registry);
-    expect(controls.componentControls).toEqual({ variant: "danger", size: "lg", backdrop: "plain" });
+    expect(controls.componentControls).toEqual({ variant: "danger", size: "lg", tinted: "false" });
     expect(serializeControls(controls, registry)).toBe(search);
     // "Todos os valores" de um controle é `c.<id>=*`; a matriz completa é todos em `*`.
     const all = parseControls("?component=actions.buttons&c.variant=danger&c.size=*", registry);
-    expect(all.componentControls).toEqual({ variant: "danger", size: "*", backdrop: "plain" });
+    expect(all.componentControls).toEqual({ variant: "danger", size: "*", tinted: "false" });
     expect(serializeControls(all, registry)).toBe(
       "?component=actions.buttons&fixture=default&c.variant=danger&c.size=*",
     );

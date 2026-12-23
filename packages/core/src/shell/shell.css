@@ -1332,8 +1332,8 @@
   font-size: var(--ds-fs-sm);
 }
 
-/* Variações: uma seção por componente, com o título numa linha e os selects
-   embaixo, cada um com o rótulo em cima. Sem acordeão, sem contagem.
+/* Variações: uma seção por componente, com o título numa linha e os campos
+   embaixo: selects, com o rótulo em cima, e toggles, com o rótulo ao lado. Sem acordeão, sem contagem.
 
    A seção não tem moldura: o select já é uma caixa, e caixa dentro de caixa
    dava duas bordas para ler. Quem separa uma seção da outra é o espaço e o
@@ -1397,6 +1397,140 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
+}
+
+/* Controle booleano: uma linha, com o rótulo à esquerda e o valor e o toggle à
+   direita. A linha é mais alta que o toggle para o alvo do clique não encostar
+   no do vizinho. */
+.ds-vcard__toggle {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.ds-vcard__toggle > .ds-field__label {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  padding-right: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* O valor em texto: com pouco espaço quem encolhe é o rótulo, que tem a dica
+   com o nome inteiro. Fixado num componente ele é um botão, que volta a "todos os
+   valores": igual em repouso, e só responde sob o ponteiro e com o foco. */
+.ds-toggle__value {
+  flex: none;
+  max-width: 50%;
+  height: 24px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: calc(var(--ds-radius) - 4px);
+  background: none;
+  color: var(--ds-muted);
+  font-size: var(--ds-fs-sm);
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ds-toggle__value--release {
+  cursor: pointer;
+}
+
+.ds-toggle__value--release:hover {
+  background: var(--ds-tint-hover);
+  color: var(--ds-fg);
+}
+
+/* O botão tem a altura mínima de um alvo de clique; quem se vê é o trilho. */
+.ds-toggle {
+  flex: none;
+  display: grid;
+  align-items: center;
+  width: 32px;
+  height: 24px;
+  margin-left: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.ds-toggle__track {
+  position: relative;
+  display: block;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--ds-tint);
+}
+
+/* A bolinha e o traço existem nos três estados, e só um está à vista: assim a
+   troca é só de posição e de opacidade. */
+.ds-toggle__track::before,
+.ds-toggle__track::after {
+  content: "";
+  position: absolute;
+  background: var(--ds-muted);
+}
+
+.ds-toggle__track::before {
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+}
+
+.ds-toggle__track::after {
+  top: 8px;
+  left: 11px;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  opacity: 0;
+}
+
+.ds-toggle[aria-checked="true"] > .ds-toggle__track {
+  background: var(--ds-fg);
+}
+
+.ds-toggle[aria-checked="true"] > .ds-toggle__track::before {
+  background: var(--ds-bg);
+  transform: translateX(14px);
+}
+
+.ds-toggle[aria-checked="mixed"] > .ds-toggle__track::before {
+  opacity: 0;
+  transform: translateX(7px);
+}
+
+.ds-toggle[aria-checked="mixed"] > .ds-toggle__track::after {
+  opacity: 1;
+}
+
+.ds-toggle:hover > .ds-toggle__track::before,
+.ds-toggle:hover > .ds-toggle__track::after {
+  background: var(--ds-fg);
+}
+
+.ds-toggle[aria-checked="true"]:hover > .ds-toggle__track::before {
+  background: var(--ds-bg);
+}
+
+/* O anel geral, em volta do trilho em vez do botão invisível. */
+.ds-toggle:focus-visible {
+  outline: 0;
+}
+
+.ds-toggle:focus-visible > .ds-toggle__track {
+  outline: 2px solid var(--ds-fg);
+  outline-offset: 1px;
 }
 
 /* Ação da seção, no cabeçalho: um botão pequeno em texto, que não aumenta a
@@ -2197,6 +2331,10 @@
   .ds-item,
   .ds-input,
   .ds-select,
+  .ds-toggle__value--release,
+  .ds-toggle__track,
+  .ds-toggle__track::before,
+  .ds-toggle__track::after,
   .ds-group-section__head::after {
     transition:
       background-color 120ms ease,

@@ -363,7 +363,7 @@ test.describe("fluxos e controles", () => {
 test.describe("controles de componente", () => {
   const primary = (page: Page) => app(page).getByRole("button", { name: "Confirmar" });
 
-  test("o cartão do componente traz as fixtures e um select por controle", async ({ page }) => {
+  test("o cartão do componente traz as fixtures e um campo por controle", async ({ page }) => {
     await page.goto("/?component=actions.buttons");
     const panel = page.locator(".ds-panel");
     // A seção do componente e, depois dela, uma por grupo de controles.
@@ -371,9 +371,10 @@ test.describe("controles de componente", () => {
     await expect(panel.getByRole("combobox", { name: "Component variations" })).toHaveValue("default");
     await expect(panel.getByRole("combobox", { name: "Variante" })).toHaveValue("primary");
     await expect(panel.getByRole("combobox", { name: "Tamanho" })).toHaveValue("md");
-    // Cada select tem o rótulo visível, em cima dele: os da seção do componente e o do grupo.
-    const labels = panel.locator(".ds-vcard__field > .ds-field__label");
-    await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho", "Fundo"]);
+    await expect(panel.getByRole("checkbox", { name: "Fundo tingido" })).not.toBeChecked();
+    // Cada campo tem o rótulo visível: os da seção do componente e o do grupo.
+    const labels = panel.locator(".ds-vcard .ds-field__label");
+    await expect(labels).toHaveText(["Component variations", "Variante", "Tamanho", "Fundo tingido"]);
     for (const label of await labels.all()) await expect(label).toBeVisible();
   });
 
@@ -504,10 +505,11 @@ test.describe("matriz de um componente", () => {
     // Uma seção por grupo, depois da do componente, com o título dele.
     const view = panel.locator(".ds-vcard").filter({ has: page.getByRole("heading", { name: "Visualização" }) });
     await expect(view).toHaveCount(1);
-    const backdrop = view.getByRole("combobox", { name: "Fundo" });
-    await expect(backdrop).toHaveValue("plain");
-    await backdrop.selectOption("tinted");
-    await expect(page).toHaveURL(/c\.backdrop=tinted/);
+    const tinted = view.getByRole("checkbox", { name: "Fundo tingido" });
+    await expect(tinted).not.toBeChecked();
+    await tinted.click();
+    await expect(tinted).toBeChecked();
+    await expect(page).toHaveURL(/c\.tinted=true/);
     await expect(app(page).getByRole("button", { name: "Confirmar" }).locator("xpath=../..")).toHaveCSS(
       "background-color",
       "rgb(229, 231, 235)",
@@ -516,16 +518,47 @@ test.describe("matriz de um componente", () => {
     // A matriz completa são as propriedades: o fundo fica no valor escolhido.
     const full = panel.getByRole("button", { name: "View full matrix" });
     await full.click();
-    await expect(page).toHaveURL(/c\.variant=\*&c\.size=\*&c\.backdrop=tinted/);
+    await expect(page).toHaveURL(/c\.variant=\*&c\.size=\*&c\.tinted=true/);
     await expect(cells(page)).toHaveCount(12);
     await expect(full).toBeDisabled();
     // Mexer no grupo de fora não reabilita o botão.
-    await backdrop.selectOption("plain");
+    await tinted.click();
+    await expect(page).not.toHaveURL(/c\.tinted/);
     await expect(full).toBeDisabled();
-    // O select ainda oferece "todos os valores", para quem escolher à mão.
-    await backdrop.selectOption("*");
+    // O texto ao lado do toggle ainda leva a "todos os valores", para quem quiser à mão.
+    await view.getByRole("button", { name: /Fundo tingido/ }).click();
     await expect(cells(page)).toHaveCount(24);
     await expect(full).toBeDisabled();
+  });
+
+  test("toggle só pelo teclado: Espaço e Enter alternam, e o texto volta a \"todos\"", async ({ page }) => {
+    await page.goto("/?component=actions.buttons&c.tinted=*");
+    await expect(cells(page)).toHaveCount(2);
+    const panel = page.locator(".ds-panel");
+    const tinted = panel.getByRole("checkbox", { name: "Fundo tingido", exact: true });
+    await expect(tinted).toHaveAttribute("aria-checked", "mixed");
+
+    // O Tab chega nele a partir do select anterior, e o anel aparece no trilho.
+    await panel.getByRole("combobox", { name: "Tamanho" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(tinted).toBeFocused();
+    await expect(tinted.locator(".ds-toggle__track")).toHaveCSS("outline-style", "solid");
+
+    // Do meio, liga; depois alterna.
+    await page.keyboard.press("Space");
+    await expect(tinted).toHaveAttribute("aria-checked", "true");
+    await expect(page).toHaveURL(/c\.tinted=true/);
+    await page.keyboard.press("Enter");
+    await expect(tinted).toHaveAttribute("aria-checked", "false");
+    await expect(page).not.toHaveURL(/c\.tinted/);
+
+    // O texto do valor vem antes do toggle; usado, devolve o foco a ele.
+    await page.keyboard.press("Shift+Tab");
+    await expect(panel.getByRole("button", { name: /Fundo tingido/ })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/c\.tinted=\*/);
+    await expect(tinted).toHaveAttribute("aria-checked", "mixed");
+    await expect(tinted).toBeFocused();
   });
 
   test("trocar de componente não leva a matriz", async ({ page }) => {

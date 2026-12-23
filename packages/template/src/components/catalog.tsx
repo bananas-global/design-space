@@ -17,7 +17,7 @@ type ButtonPreviewData = {
 };
 
 /**
- * Uma dimensão de variação por controle. No painel, cada uma vira um select no
+ * Uma dimensão de variação por controle. No painel, cada uma vira um campo no
  * cartão do componente, e as escolhas se combinam: "Perigo" + "Grande" é
  * `?component=actions.buttons&c.variant=danger&c.size=lg`. O que é propriedade
  * do componente fica aqui; o que é conteúdo fica nas fixtures.
@@ -50,8 +50,11 @@ const buttonProperties: Control[] = [
  * Um grupo dá título a um bloco de controles no painel. Este não é de
  * propriedade do `Button`: é de **como ver** o componente — o fundo sob ele.
  * Com `matrix: false`, o botão "Ver matriz completa" deixa o grupo onde está:
- * a matriz são as combinações das propriedades, não vezes cada fundo. O select
+ * a matriz são as combinações das propriedades, não vezes cada fundo. O campo
  * continua oferecendo "todos os valores" para quem quiser os dois de uma vez.
+ *
+ * Os valores são `false` e `true`, então o painel o desenha como toggle, sem
+ * nada para configurar. O rótulo das opções é o texto ao lado dele.
  */
 const buttonView: ComponentControlGroup = {
   id: "view",
@@ -60,11 +63,11 @@ const buttonView: ComponentControlGroup = {
   matrix: false,
   controls: [
     {
-      id: "backdrop",
-      label: "Fundo",
+      id: "tinted",
+      label: "Fundo tingido",
       options: [
-        { value: "plain", label: "Liso" },
-        { value: "tinted", label: "Tingido" },
+        { value: "false", label: "Não" },
+        { value: "true", label: "Sim" },
       ],
     },
   ],
@@ -73,10 +76,10 @@ const buttonView: ComponentControlGroup = {
 /** Todos os controles do botão numa lista só, como o preview os recebe. */
 const buttonControls: Control[] = [...buttonProperties, ...buttonView.controls];
 
-/** O fundo sob o botão: o que o controle "Fundo" troca. */
-function Backdrop({ tone, children }: { tone: string | undefined; children: ReactNode }) {
+/** O fundo sob o botão: o que o controle "Fundo tingido" troca. */
+function Backdrop({ tinted, children }: { tinted: boolean; children: ReactNode }) {
   return (
-    <div className={`flex flex-wrap items-start gap-4 rounded-lg p-3 ${tone === "tinted" ? "bg-ink-100" : ""}`}>
+    <div className={`flex flex-wrap items-start gap-4 rounded-lg p-3 ${tinted ? "bg-ink-100" : ""}`}>
       {children}
     </div>
   );
@@ -117,7 +120,7 @@ function casesOf(
  * sobra uma combinação só. Como a grade aparece é decisão deste arquivo; o
  * motor só entrega o estado.
  *
- * `controls` e `freeControls` são planos: o controle de um grupo (`backdrop`,
+ * `controls` e `freeControls` são planos: o controle de um grupo (`tinted`,
  * do grupo Visualização) chega como os outros, e o preview não sabe de grupo.
  */
 function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<ButtonPreviewData>) {
@@ -146,10 +149,10 @@ function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<B
           <ul className="m-0 flex list-none flex-wrap items-end gap-x-6 gap-y-5 p-0" aria-label="Matriz de combinações">
             {casesOf(controls, freeControls).map((entry) => (
               <li
-                key={`${entry.values.variant}/${entry.values.size}/${entry.values.backdrop}`}
+                key={`${entry.values.variant}/${entry.values.size}/${entry.values.tinted}`}
                 className="flex flex-col items-start gap-2"
               >
-                <Backdrop tone={entry.values.backdrop}>
+                <Backdrop tinted={entry.values.tinted === "true"}>
                   <Button
                     variant={entry.values.variant as ButtonVariant}
                     size={entry.values.size as ButtonSize}
@@ -163,7 +166,7 @@ function ButtonPreview({ data, controls, freeControls }: ComponentPreviewProps<B
             ))}
           </ul>
         ) : (
-          <Backdrop tone={controls.backdrop}>
+          <Backdrop tinted={controls.tinted === "true"}>
             <Button
               variant={variant}
               size={size}

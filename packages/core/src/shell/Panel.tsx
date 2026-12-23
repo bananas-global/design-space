@@ -5,8 +5,9 @@
  * (persona, rede, tema, idioma, fonte de dados), depois um bloco por grupo de
  * controles da tela e, por último, os cenários como atalhos para combinações.
  * Com um componente do catálogo aberto, o contexto é só tema e idioma, e o bloco
- * dele traz as fixtures e um select por controle; se o componente agrupa
- * controles, cada grupo é um bloco próprio, embaixo. Informações responde "o que eu
+ * dele traz as fixtures e um campo por controle; se o componente agrupa
+ * controles, cada grupo é um bloco próprio, embaixo. O campo é um select, ou um
+ * toggle quando os valores do controle são `false` e `true`. Informações responde "o que eu
  * preciso saber para implementar?" — rota, intenção, comportamento esperado,
  * regras e de onde vem cada componente no sistema real, com o texto pronto para
  * o PR.
@@ -245,7 +246,7 @@ function Variations({
     if (!hasVariations && !hasContext) return <p className="ds-empty">{p.noComponentVariations}</p>;
     const current = componentFixture.fixture;
     // Todo controle de componente tem, além das opções dele, "todos os
-    // valores". O que o preview mostra sai só dos selects: tudo em "todos" é a
+    // valores". O que o preview mostra sai só dos campos: tudo em "todos" é a
     // matriz completa, alguns fixados é a matriz filtrada, todos fixados é uma
     // combinação só.
     const componentValues = Object.fromEntries(
@@ -260,14 +261,13 @@ function Variations({
     // ela não olha para eles.
     const inMatrix = componentMatrixControlsOf(component);
     const fullMatrix = inMatrix.every((control) => componentValues[control.id] === ANY_CONTROL_VALUE);
-    // Um controle é um select, na seção do componente ou na de um grupo.
+    // Um controle é um campo, na seção do componente ou na de um grupo.
     const field = (control: Control) => (
-      <Select
+      <ControlField
         key={control.id}
-        label={control.label}
-        hint={control.description}
+        control={control}
         value={componentValues[control.id]!}
-        options={[{ value: ANY_CONTROL_VALUE, label: p.matrixAny }, ...(control.options ?? [])]}
+        allowAny
         onChange={(value) => onChange({ componentControls: { ...componentValues, [control.id]: value } })}
       />
     );
@@ -384,12 +384,10 @@ function Variations({
             link={linked ? { label: p.openComponent(linked.name), onOpen: () => onOpenComponent(linked.id) } : undefined}
           >
             {group.controls.map((control) => (
-              <Select
+              <ControlField
                 key={control.id}
-                label={control.label}
-                hint={control.description}
+                control={control}
                 value={values[control.id] ?? controlDefault(control)}
-                options={control.options ?? []}
                 onChange={(value) => setControl(control.id, value)}
               />
             ))}
@@ -422,7 +420,7 @@ function Variations({
 
 /**
  * Seção do painel Variações (a classe ainda se chama cartão): o título numa
- * linha só e, embaixo, os selects. Sem moldura — a caixa aqui é o select. No
+ * linha só e, embaixo, os campos. Sem moldura — a caixa aqui é o select. No
  * cabeçalho, à direita, cabem uma ação em texto, que age sobre os campos da
  * seção, e uma seta discreta para o componente no catálogo. A nota do grupo
  * fica no `title` do título — contexto sob demanda, sem ocupar o painel. Fica
@@ -483,8 +481,114 @@ function Card({
 }
 
 /**
- * Todo controle é um select, com o rótulo visível em cima dele: no Contexto, no
- * cartão de um componente do catálogo e nos cartões de grupo de uma tela. O
+ * Controle booleano: as opções são exatamente `false` e `true`, em qualquer
+ * ordem. É a regra inteira do toggle — o produto não configura nada, e o rótulo
+ * das opções não conta. Ver a decisão 0024.
+ */
+function isBooleanControl(control: Control): boolean {
+  const values = (control.options ?? []).map((option) => option.value);
+  return values.length === 2 && values.includes("false") && values.includes("true");
+}
+
+/** Um controle declarado pelo produto: toggle quando é booleano, senão select. */
+function ControlField({
+  control,
+  value,
+  allowAny = false,
+  onChange,
+}: {
+  control: Control;
+  value: string;
+  /** Controle de componente: também pode estar em "todos os valores". */
+  allowAny?: boolean;
+  onChange: (value: string) => void;
+}) {
+  const p = useLabels().panel;
+  if (isBooleanControl(control)) {
+    return <Toggle control={control} value={value} allowAny={allowAny} onChange={onChange} />;
+  }
+  const options = control.options ?? [];
+  return (
+    <Select
+      label={control.label}
+      hint={control.description}
+      value={value}
+      options={allowAny ? [{ value: ANY_CONTROL_VALUE, label: p.matrixAny }, ...options] : options}
+      onChange={onChange}
+    />
+  );
+}
+
+/**
+ * Controle booleano numa linha só: o rótulo à esquerda e, à direita, o valor em
+ * texto e o toggle. Em "todos os valores" o toggle fica no meio, com um traço.
+ *
+ * - É `checkbox`, e não `switch`: `switch` não tem estado misto, e o papel não
+ *   pode mudar conforme o valor.
+ * - Do meio, o clique liga (`true`), como numa caixa de seleção mista: quem
+ *   clica quer ver o componente com a propriedade, e o próximo clique desliga.
+ * - A volta para "todos os valores" é o próprio texto do valor. Ele é um botão
+ *   ao lado do toggle, fora do `<label>`, com nome próprio. Como deixa de ser
+ *   botão depois do clique, o foco passa para o toggle.
+ */
+function Toggle({
+  control,
+  value,
+  allowAny,
+  onChange,
+}: {
+  control: Control;
+  value: string;
+  allowAny: boolean;
+  onChange: (value: string) => void;
+}) {
+  const p = useLabels().panel;
+  const id = useId();
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const { label, description, options } = control;
+  const mixed = allowAny && value === ANY_CONTROL_VALUE;
+  const text = mixed ? p.matrixAnyShort : (options.find((option) => option.value === value)?.label ?? value);
+  // O select tem todas as opções no DOM, e o filtro as acha; aqui só o valor
+  // atual está à vista, então as outras vão no texto do filtro.
+  const filterText = [...(allowAny ? [p.matrixAny] : []), ...options.map((option) => option.label)].join(" ");
+  return (
+    <div className="ds-vcard__toggle" data-ds-filter data-ds-filter-text={filterText}>
+      <label className="ds-field__label" htmlFor={id} title={description ? `${label} — ${description}` : label}>
+        {label}
+      </label>
+      {allowAny && !mixed ? (
+        <button
+          type="button"
+          className="ds-toggle__value ds-toggle__value--release"
+          {...tip(p.matrixRelease(label, text))}
+          onClick={() => {
+            toggleRef.current?.focus();
+            onChange(ANY_CONTROL_VALUE);
+          }}
+        >
+          {text}
+        </button>
+      ) : (
+        <span className="ds-toggle__value">{text}</span>
+      )}
+      <button
+        ref={toggleRef}
+        type="button"
+        role="checkbox"
+        id={id}
+        className="ds-toggle"
+        aria-checked={mixed ? "mixed" : value === "true"}
+        onClick={() => onChange(value === "true" ? "false" : "true")}
+      >
+        <span className="ds-toggle__track" />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Select com o rótulo visível em cima dele: no Contexto, no cartão de um
+ * componente do catálogo e nos cartões de grupo de uma tela. O
  * valor sozinho não diz de que é — "Sucesso", "md", "Todas" —, e dois selects
  * de um mesmo grupo podem ter opções parecidas. O rótulo também é o nome do
  * select para o leitor de tela, entra na dica com a `description` e é
@@ -523,8 +627,8 @@ function Select({
 }
 
 /**
- * Mantido por compatibilidade com a 0.9.0: o painel passou a usar select para
- * todo controle.
+ * Mantido por compatibilidade com a 0.9.0: o painel não tem mais botões
+ * segmentados. Controle é select, ou toggle quando é booleano.
  */
 export function isSegmentedControl(control: Control): boolean {
   const options = control.options ?? [];
@@ -756,14 +860,16 @@ export function isFilterShortcut(
 
 /**
  * Esconde as linhas do painel que não casam com o filtro, sem diferenciar
- * acento nem caixa. Devolve `true` quando o filtro não deixou nada visível.
+ * acento nem caixa. Além do texto à vista, conta o de `data-ds-filter-text`.
+ * Devolve `true` quando o filtro não deixou nada visível.
  */
 export function applyFilter(root: HTMLElement | null, query: string): boolean {
   if (!root) return false;
   const needle = normalizeSearch(query);
   const rows = [...root.querySelectorAll<HTMLElement>("[data-ds-filter]")];
   for (const row of rows) {
-    row.hidden = needle.length > 0 && !normalizeSearch(row.textContent ?? "").includes(needle);
+    const text = `${row.textContent ?? ""} ${row.dataset.dsFilterText ?? ""}`;
+    row.hidden = needle.length > 0 && !normalizeSearch(text).includes(needle);
   }
   for (const group of root.querySelectorAll<HTMLElement>("[data-ds-filter-group]")) {
     const own = [...group.querySelectorAll<HTMLElement>("[data-ds-filter]")];

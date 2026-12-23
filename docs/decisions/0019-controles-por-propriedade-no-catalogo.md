@@ -12,6 +12,8 @@ ela deixou de fora ("os previews do catálogo de componentes não mudam nesta
 versão")
 **Estendida por:** a [0021](0021-grupos-de-controles-no-componente.md), que
 agrupa os controles do componente e deixa um grupo fora do botão do item 8
+**Emendada por:** a [0024](0024-controle-booleano-e-toggle.md): o controle com os
+valores `false` e `true` é toggle, não select
 
 ## Contexto
 

@@ -345,6 +345,22 @@ describe("fronteira visual", () => {
     expect(css).not.toContain("ds-visually-hidden");
   });
 
+  it("toggle: três estados desenhados só com tokens, alvo de 24px e foco em volta do trilho", () => {
+    expect(ruleBody(".ds-toggle")).toContain("height: 24px");
+    expect(ruleBody(".ds-toggle__value")).toContain("height: 24px");
+    expect(ruleBody(".ds-toggle__track")).toContain("background: var(--ds-tint)");
+    expect(ruleBody('.ds-toggle[aria-checked="true"] > .ds-toggle__track')).toContain("background: var(--ds-fg)");
+    // No meio a bolinha some e o traço aparece.
+    expect(ruleBody('.ds-toggle[aria-checked="mixed"] > .ds-toggle__track::before')).toContain("opacity: 0");
+    expect(ruleBody('.ds-toggle[aria-checked="mixed"] > .ds-toggle__track::after')).toContain("opacity: 1");
+    // O anel sai do botão, que é invisível, e vai para o trilho.
+    expect(ruleBody(".ds-toggle:focus-visible > .ds-toggle__track")).toContain("outline: 2px solid var(--ds-fg)");
+    const colors = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)]
+      .filter(([, selector]) => selector!.includes(".ds-toggle"))
+      .flatMap(([, , body]) => [...body!.matchAll(/(?:background|color):\s*([^;]+)/g)].map((match) => match[1]!));
+    expect(colors.filter((value) => value !== "none" && !value.startsWith("var(--ds-"))).toEqual([]);
+  });
+
   it("o item que Enter abre na busca só fica marcado com o foco no campo", () => {
     const marked = selectors().filter((selector) => selector.includes("[data-candidate]"));
     expect(marked).toEqual([

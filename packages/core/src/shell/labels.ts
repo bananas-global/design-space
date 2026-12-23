@@ -176,6 +176,13 @@ export type Labels = {
     matrix: string;
     /** Opção de todo select de controle de componente: "todos os valores". */
     matrixAny: string;
+    /** O mesmo "todos os valores", curto: o texto ao lado de um toggle. */
+    matrixAnyShort: string;
+    /**
+     * Nome e dica do texto ao lado de um toggle com valor fixado, que devolve o
+     * controle a "todos os valores". Comece pelo `value`: é o que está escrito.
+     */
+    matrixRelease: (control: string, value: string) => string;
   };
   info: {
     screen: string;
@@ -456,6 +463,8 @@ export const DEFAULT_LABELS: Labels = {
     openComponent: (component) => `Abrir ${component} no catálogo`,
     matrix: "Ver matriz completa",
     matrixAny: "Todos os valores",
+    matrixAnyShort: "todos",
+    matrixRelease: (control, value) => `${value} — voltar ${control} a todos os valores`,
   },
 
   info: {
@@ -732,6 +741,8 @@ export const EN_US_LABELS: Labels = {
     openComponent: (component) => `Open ${component} in the catalog`,
     matrix: "View full matrix",
     matrixAny: "All values",
+    matrixAnyShort: "all",
+    matrixRelease: (control, value) => `${value} — set ${control} back to all values`,
   },
 
   info: {

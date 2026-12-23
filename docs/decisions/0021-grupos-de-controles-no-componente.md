@@ -9,6 +9,8 @@ quem mantém o motor (ver "Os três critérios")
 a porta aberta em "Por que `Control[]`, e não `ControlGroup[]`"
 **Emenda:** a 0019, no item 8 (o que o botão "Ver matriz completa" solta) e na
 consequência "não há campo para o componente dizer que não suporta a matriz"
+**Emendada por:** a [0024](0024-controle-booleano-e-toggle.md): o controle com os
+valores `false` e `true` é toggle, não select
 
 ## Contexto
 

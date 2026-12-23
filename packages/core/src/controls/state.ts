@@ -384,20 +384,26 @@ export function useDesignSpaceState(
       if (window.location.pathname !== latest.path) return false;
       const search = keepScreenQuery(latest.search, fromFrameUrl(window.location.href).search);
       const url = toFrameUrl(latest.path, search);
-      const written = `${window.location.pathname}${window.location.search}`;
-      if (written !== url) replaceState.call(history, history.state, "", `${url}${window.location.hash}`);
+      const shown = `${window.location.pathname}${window.location.search}`;
+      if (shown !== url) replaceState.call(history, history.state, "", `${url}${window.location.hash}`);
       if (search === latest.search) return true;
       // A tela pode escrever enquanto renderiza. O endereço mais recente muda
       // já, para um `setControl` logo depois partir dele; o estado e o aviso ao
       // pai esperam a renderização terminar.
       const adopted = { path: latest.path, search };
       locationRef.current = adopted;
+      // O endereço de montagem ainda traz `ds-frame=1`, e o do pai pode vir em
+      // outra ordem: tirar um e arrumar a outra não é a tela escrevendo a query.
+      // Avisar o pai disso devolveria a ele o endereço com que o quadro carregou,
+      // por cima do que foi escolhido no painel enquanto isso.
+      const written = search !== keepScreenQuery(latest.search, latest.search);
       queueMicrotask(() => {
         if (locationRef.current !== adopted) return;
         setLocationState(adopted);
+        if (!written) return;
         postFrameMessage(
           window.parent === window ? undefined : window.parent,
-          { ds: 1, type: "navigate", url, replace },
+          { ds: 1, type: "navigate", url, replace, screenQuery: true },
           window.location.origin,
         );
       });

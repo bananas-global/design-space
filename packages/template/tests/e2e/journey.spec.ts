@@ -413,6 +413,28 @@ test.describe("controles de componente", () => {
     await expect(page).not.toHaveURL(/c\.size/);
   });
 
+  test("escolha feita antes de o quadro carregar não se perde", async ({ page }) => {
+    // Segura o documento do quadro até a escolha estar feita.
+    let release = () => {};
+    const chosen = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(/[?&]ds-frame=1/, async (route) => {
+      await chosen;
+      await route.continue();
+    });
+    await page.goto("/?component=actions.buttons", { waitUntil: "commit" });
+    const variant = page.locator(".ds-panel").getByRole("combobox", { name: "Variante" });
+    await variant.selectOption("danger");
+    await expect(page).toHaveURL(/c\.variant=danger/);
+    release();
+
+    // O quadro mostra a escolha, e o chrome concorda com ele depois disso.
+    await expect(primary(page)).toHaveCSS("background-color", "rgb(185, 28, 28)"); // err-600
+    await expect(page).toHaveURL(/c\.variant=danger/);
+    await expect(variant).toHaveValue("danger");
+  });
+
   test("trocar de componente deixa os controles do anterior para trás", async ({ page }) => {
     await page.goto("/?component=actions.buttons&c.variant=danger&c.size=lg");
     await page.locator(".ds-sidebar").getByRole("button", { name: "Status" }).click();

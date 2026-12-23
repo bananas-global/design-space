@@ -70,8 +70,12 @@ export type HighlightCounts = { total: number; outside: number };
 export type FrameMessage =
   /** Quadro → pai: montou, neste endereço. */
   | { ds: 1; type: "ready"; url: string }
-  /** Quadro → pai: a UI do produto navegou. */
-  | { ds: 1; type: "navigate"; url: string; replace: boolean }
+  /**
+   * Quadro → pai: a UI do produto navegou. Com `screenQuery`, ela só escreveu a
+   * própria query — uma aba, um filtro — e os parâmetros do motor em `url` são os
+   * que o quadro conhecia, não uma escolha: o pai mantém os dele.
+   */
+  | { ds: 1; type: "navigate"; url: string; replace: boolean; screenQuery?: boolean }
   /** Quadro → pai: atalho do chrome pressionado com o foco dentro do quadro. */
   | { ds: 1; type: "shortcut"; key: FrameShortcut }
   /**

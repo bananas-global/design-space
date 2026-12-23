@@ -10,12 +10,15 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { keepScreenQuery } from "../controls/state.js";
 import {
   type FrameShortcut,
   type HighlightCounts,
   acceptFrameMessage,
   frameKey,
+  fromFrameUrl,
   postFrameMessage,
+  toFrameUrl,
 } from "../frame/index.js";
 
 export type FrameSyncHandlers = {
@@ -86,6 +89,24 @@ export function useFrameSync(
   }, [desired, frameRef, load, origin, revision]);
 
   useEffect(() => {
+    /**
+     * A tela escreveu a própria query, e o resto do endereço dela pode ser de
+     * antes de uma escolha feita no chrome: do quadro vem só a query da tela, e
+     * os parâmetros do motor ficam os do pai.
+     */
+    const adoptScreenQuery = (url: string, replace: boolean) => {
+      const shown = shownRef.current;
+      // O pai já foi para outra tela: a query é da que está saindo.
+      if (frameKey(url) !== frameKey(shown)) return;
+      const { path, search } = fromFrameUrl(shown);
+      const merged = toFrameUrl(path, keepScreenQuery(search, fromFrameUrl(url).search));
+      shownRef.current = merged;
+      if (merged !== url) {
+        postFrameMessage(frameRef.current?.contentWindow, { ds: 1, type: "location", url: merged }, origin);
+      }
+      handlersRef.current.onNavigate?.(merged, replace);
+    };
+
     const onMessage = (event: MessageEvent) => {
       const message = acceptFrameMessage(event, {
         origin,
@@ -111,6 +132,11 @@ export function useFrameSync(
             );
             return;
           }
+          if (isScreenQueryOf(loadedRef.current, message.url)) {
+            // Também montou onde foi pedido, e a tela já escreveu a própria query.
+            adoptScreenQuery(message.url, true);
+            return;
+          }
           // O quadro chegou sozinho a outro endereço (navegação completa feita
           // pelo produto): ele é a verdade, e o pai adota.
           shownRef.current = message.url;
@@ -119,6 +145,10 @@ export function useFrameSync(
           return;
         }
         case "navigate":
+          if (message.screenQuery) {
+            adoptScreenQuery(message.url, message.replace);
+            return;
+          }
           shownRef.current = message.url;
           on.onNavigate?.(message.url, message.replace);
           return;
@@ -146,4 +176,11 @@ export function useFrameSync(
   }, [frameRef, origin]);
 
   return initialSrc;
+}
+
+/** `url` é `loaded` com outra query da tela: mesmo caminho, mesmos parâmetros do motor. */
+function isScreenQueryOf(loaded: string, url: string): boolean {
+  const from = fromFrameUrl(loaded);
+  const to = fromFrameUrl(url);
+  return from.path === to.path && keepScreenQuery(from.search, to.search) === keepScreenQuery(to.search, to.search);
 }

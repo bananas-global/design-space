@@ -6,6 +6,27 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
+## Não lançado
+
+**Patch.** Nenhum campo, tipo, export ou parâmetro de URL novo.
+
+### Corrigido
+
+- **Escolha feita no painel antes de o quadro terminar de carregar não se perde
+  mais.** Ao montar, o quadro anunciava ao chrome uma navegação que ninguém fez,
+  com o endereço com que ele tinha carregado; se algo tivesse sido escolhido
+  enquanto isso, o chrome voltava atrás na URL e no painel, e o quadro continuava
+  mostrando a escolha. O quadro agora só anuncia o que a tela escreveu de fato.
+  O defeito vem da 0.10.0 e valia também para os quadros do canvas.
+- Tela que grava a própria query ao abrir — uma aba, um filtro — também não
+  desfaz a escolha: o chrome adota a query da tela e mantém os parâmetros do
+  motor que já tinha.
+
+### Migração
+
+Nenhuma. Teste de produto que esperava o quadro carregar antes de mexer no
+painel, só para contornar isto, não precisa mais esperar.
+
 ## 0.17.0 (2026-12-23) — controle booleano é toggle
 
 **Minor.** Nenhum campo, tipo ou export novo, e nada muda na URL, em

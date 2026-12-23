@@ -1817,6 +1817,7 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
           type: "navigate",
           url: `/orders?scenario=orders.cancel&list_tab=list%7Chistory&${FRAME_PARAM}=1`,
           replace: true,
+          screenQuery: true,
         },
         window.location.origin,
       );
@@ -1879,6 +1880,118 @@ describe("0.10.0: a query que a tela escreve sozinha", () => {
     const params = new URLSearchParams(window.location.search);
     expect(params.get("persona")).toBe("requester");
     expect(params.get("list_tab")).toBe("list|history");
+  });
+});
+
+describe("escolha feita no chrome enquanto o quadro carrega", () => {
+  /** O que o quadro diz ao pai. */
+  const say = (frame: HTMLIFrameElement, data: Record<string, unknown>) =>
+    act(async () => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: window.location.origin,
+          source: frame.contentWindow,
+          data: { ds: 1, ...data },
+        }),
+      );
+    });
+  const loaded = `/orders?scenario=orders.cancel&${FRAME_PARAM}=1`;
+
+  it("montar o quadro não anuncia navegação: só o `ready`", () =>
+    withParent(async (parent) => {
+      for (const url of [
+        loaded,
+        // A ordem dos parâmetros e o jeito de escapar também não são mudança.
+        `/orders?aba=a%20b&scenario=orders.cancel&${FRAME_PARAM}=1`,
+      ]) {
+        parent.postMessage.mockClear();
+        await mount(url, walkthroughDefinition());
+        const types = parent.postMessage.mock.calls.map(([message]) => message.type);
+        expect(types, url).toContain("ready");
+        expect(types, url).not.toContain("navigate");
+        act(() => root?.unmount());
+      }
+    }));
+
+  /** Abre a tela e troca a persona antes de o quadro dizer qualquer coisa. */
+  async function chooseBeforeReady() {
+    const container = await mount("/orders?scenario=orders.cancel", walkthroughDefinition());
+    const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
+    await choose(select(container, DEFAULT_LABELS.panel.persona), "requester");
+    const post = vi.spyOn(frame.contentWindow!, "postMessage");
+    return { container, frame, post };
+  }
+  const expectBoth = (container: HTMLElement) => {
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get("persona")).toBe("requester");
+    expect(params.get("aba")).toBe("resumo");
+    expect(select(container, DEFAULT_LABELS.panel.persona).value).toBe("requester");
+  };
+  /** O último estado que o pai entregou ao quadro. */
+  const delivered = (post: { mock: { calls: unknown[][] } }) => {
+    const message = post.mock.calls.at(-1)?.[0] as { type: string; url: string } | undefined;
+    expect(message?.type).toBe("location");
+    return new URL(message!.url, window.location.origin).searchParams;
+  };
+
+  it("o `ready` com o endereço antigo recebe o atual de volta", async () => {
+    const { container, frame, post } = await chooseBeforeReady();
+    await say(frame, { type: "ready", url: loaded });
+    expect(new URLSearchParams(window.location.search).get("persona")).toBe("requester");
+    expect(select(container, DEFAULT_LABELS.panel.persona).value).toBe("requester");
+    expect(delivered(post).get("persona")).toBe("requester");
+  });
+
+  it("a tela grava a própria query depois de montar: ficam a escolha e a query", async () => {
+    const { container, frame, post } = await chooseBeforeReady();
+    await say(frame, { type: "ready", url: loaded });
+    await say(frame, {
+      type: "navigate",
+      url: `/orders?scenario=orders.cancel&aba=resumo&${FRAME_PARAM}=1`,
+      replace: true,
+      screenQuery: true,
+    });
+    expectBoth(container);
+    expect(delivered(post).get("persona")).toBe("requester");
+    expect(delivered(post).get("aba")).toBe("resumo");
+  });
+
+  it("a tela grava a própria query antes do `ready`: ficam a escolha e a query", async () => {
+    const { container, frame, post } = await chooseBeforeReady();
+    await say(frame, { type: "ready", url: `/orders?scenario=orders.cancel&aba=resumo&${FRAME_PARAM}=1` });
+    expectBoth(container);
+    expect(delivered(post).get("persona")).toBe("requester");
+    expect(delivered(post).get("aba")).toBe("resumo");
+  });
+
+  it("a query de uma tela que o pai já trocou não traz a tela de volta", async () => {
+    const container = await mount("/requests?scenario=queue");
+    const frame = container.querySelector<HTMLIFrameElement>("iframe[data-ds-frame]")!;
+    const other = [...container.querySelectorAll<HTMLElement>(".ds-sidebar .ds-item__title")].find(
+      (item) => item.textContent === "Request detail",
+    )!;
+    await click(other.closest("button") ?? other);
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+    await say(frame, {
+      type: "navigate",
+      url: `/requests?scenario=queue&aba=resumo&${FRAME_PARAM}=1`,
+      replace: true,
+      screenQuery: true,
+    });
+    expect(window.location.pathname).toBe("/requests/REQ-1");
+    expect(new URLSearchParams(window.location.search).has("aba")).toBe(false);
+  });
+
+  it("navegação de verdade feita pelo produto continua valendo inteira", async () => {
+    const { frame } = await chooseBeforeReady();
+    await say(frame, { type: "ready", url: loaded });
+    await say(frame, {
+      type: "navigate",
+      url: `/requests?scenario=queue&${FRAME_PARAM}=1`,
+      replace: false,
+    });
+    expect(window.location.pathname).toBe("/requests");
+    expect(new URLSearchParams(window.location.search).has("persona")).toBe(false);
   });
 });
 

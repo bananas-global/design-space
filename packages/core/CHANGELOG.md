@@ -6,7 +6,7 @@ Versionamento semântico. **Patch** para correção sem mudança de contrato,
 Mudança estrutural — pasta obrigatória nova, schema de cenário alterado — exige
 comando explícito e revisável, nunca merge silencioso.
 
-## Não lançado
+## 0.17.1 (2026-12-24) — escolha feita antes de o quadro carregar
 
 **Patch.** Nenhum campo, tipo, export ou parâmetro de URL novo.
 
